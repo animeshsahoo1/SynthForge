@@ -25,6 +25,7 @@ export type DraftAction =
   | { type: 'setMode'; mode: ModeId }
   | { type: 'setSchema'; schema: CanonicalSchema; source: NonNullable<Draft['schemaSource']> }
   | { type: 'patchSchema'; schema: CanonicalSchema }
+  | { type: 'clearSchema' }
   | { type: 'setScenario'; scenario: Scenario }
   | { type: 'confirmClean'; value: boolean }
   | { type: 'confirmDefects'; value: boolean }
@@ -41,6 +42,8 @@ export function draftReducer(d: Draft, a: DraftAction): Draft {
       return { ...EMPTY_DRAFT, mode: a.mode }; // a different mode is a different project
     case 'setSchema':
       return { ...d, schema: a.schema, schemaSource: a.source, cleanConfirmed: false, defectsConfirmed: false, run: null, runDone: false };
+    case 'clearSchema': // back to the import step of the same mode: the scenario and the run belonged to that schema
+      return { ...EMPTY_DRAFT, mode: d.mode };
     case 'patchSchema': // designer edits keep the source label but invalidate downstream confirmations
       return { ...d, schema: a.schema, schemaSource: d.schemaSource ? { ...d.schemaSource, kind: d.schemaSource.kind === 'sample' ? 'designed' : d.schemaSource.kind } : { kind: 'designed', name: a.schema.schema_id }, cleanConfirmed: false, defectsConfirmed: false, run: null, runDone: false };
     case 'setScenario':

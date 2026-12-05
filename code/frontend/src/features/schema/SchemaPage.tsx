@@ -39,6 +39,7 @@ export function SchemaPage() {
                 <div className="flex flex-none flex-wrap items-center gap-2">
                 {issues.length === 0 ? <Badge tone="ok"><IconCheck size={12} /> Valid</Badge> : <Badge tone="bad">{issues.length} {issues.length === 1 ? 'issue' : 'issues'}</Badge>}
                 <Button size="sm" onClick={download}><IconDownload /> Download JSON</Button>
+                <Button size="sm" variant="danger" onClick={() => { dispatch({ type: 'clearSchema' }); toast.push({ tone: 'success', text: 'Schema removed. Load or design another one.' }); }}>Remove schema</Button>
                 <Button size="sm" onClick={() => navigator.clipboard?.writeText(json).then(() => toast.push({ tone: 'success', text: 'Schema copied.' }))}>Copy JSON</Button>
                 </div>
               </Card>
