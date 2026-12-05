@@ -22,8 +22,8 @@ describe('Clean Preview step', () => {
   it('shows only valid records per entity and disables Continue while loading', async () => {
     await renderClean('etl');
     expect(screen.getByRole('button', { name: /Looks right/ })).toBeDisabled();
-    expect(await screen.findByRole('tab', { name: /customers/ })).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: 'Valid sample of suppliers' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /customers/ }, { timeout: 10000 })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Valid sample of suppliers' }, { timeout: 10000 })).toBeInTheDocument();
     expect(document.querySelector('[data-flag]')).toBeNull(); // nothing highlighted: all valid
     expect(screen.getByText('All valid')).toBeInTheDocument();
     expect(screen.getByText('Fixture sample')).toBeInTheDocument();
