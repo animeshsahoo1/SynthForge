@@ -4,13 +4,13 @@ Read this first when picking the work up. Updated at the end of every phase. Det
 
 | | |
 |---|---|
-| **Current phase** | 6 · Rule defects and apply order |
-| **Last completed** | 5 |
-| **Tests** | 62 passed |
+| **Current phase** | 7 · Engine and pack runs (ETL milestone) |
+| **Last completed** | 6 |
+| **Tests** | 70 passed |
 | **Blockers** | none |
 
 ## Next step
-Start phase 6 in [PLAN.md](PLAN.md).
+Start phase 7 in [PLAN.md](PLAN.md).
 
 ## Phase log
 | Phase | Status | Handover |
@@ -21,7 +21,7 @@ Start phase 6 in [PLAN.md](PLAN.md).
 | 3 Planner: row selection | done | handovers/PHASE_3.md |
 | 4 Value defects | done | handovers/PHASE_4.md |
 | 5 Record and relationship defects | done | handovers/PHASE_5.md |
-| 6 Rule defects and apply order | not started | |
+| 6 Rule defects and apply order | done | handovers/PHASE_6.md |
 | 7 Engine and pack runs (ETL milestone) | not started | |
 | 8 Profiles, auto-targeting | not started | |
 | 9 API provider | not started | |

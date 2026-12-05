@@ -101,7 +101,8 @@ def findings(schema, rows):
             if (rel.child, i) not in duplicates and None not in key and key not in parents:
                 found.append((rel.child, i, "referential_integrity"))
     flagged = {(entity, i) for entity, i, _ in found}
-    for rule in schema.rules:
+    for rule in sorted(schema.rules, key=lambda r: r["type"] == "derived_sum"):  # sums last
+        flagged |= {(entity, i) for entity, i, _ in found}  # a line with a rule finding also skips its sum
         e = schema.entity(rule["entity"])
         for i, row in enumerate(rows.get(e.name, [])):
             if (e.name, i) in duplicates:
