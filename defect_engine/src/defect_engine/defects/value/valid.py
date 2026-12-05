@@ -89,9 +89,17 @@ class BoundaryValue(ValueDefect):
         if value is SKIP or problem(value, f) or value is None:
             return SKIP
         entity = ctx.schema.entity(planned.entity)
-        if f.unique and any(r is not row and value_at(r, planned.field) == value for r in ctx.originals[entity.name]):
+        if f.unique and (any(r is not row and value_at(r, planned.field) == value for r in ctx.originals[entity.name])
+                         or (entity.name, planned.field, value) in ctx.cache.get("claimed", ())):
             return SKIP
         return value if still_valid(ctx, entity, row, planned.field, value) else SKIP
+
+    def claim(self, ctx, planned):
+        """A unique field can sit on a given limit in one row only."""
+        f = ctx.schema.entity(planned.entity).field(planned.field)
+        if f.unique:
+            value = self.new_value(ctx, planned, f, ctx.row(planned))
+            ctx.cache.setdefault("claimed", set()).add((planned.entity, planned.field, value))
 
     def _build(self, ctx, planned, f, row):
         side, current = planned.side, self.current(row, planned)

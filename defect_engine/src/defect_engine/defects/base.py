@@ -49,6 +49,9 @@ class Defect:
         """Can this defect be applied to this target and produce exactly its expected check?"""
         raise NotImplementedError
 
+    def claim(self, ctx: Context, planned: Planned) -> None:
+        """Called when the planner takes a target, for defects that use up something shared."""
+
     def apply(self, ctx: Context, planned: Planned) -> list:
         """Change the rows and return the ledger entries."""
         raise NotImplementedError

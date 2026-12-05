@@ -7,6 +7,7 @@ from . import apply
 from .defects import get, record, registered, relationship, rule, value  # noqa: F401  (subpackages register)
 from .defects.base import Context
 from .ledger.positions import finalise
+from .planner import autotarget
 from .planner.allocate import Shortfall, allocate
 from .planner.select import Plan, select
 
@@ -27,10 +28,19 @@ def _eligible(ctx, planned, row) -> bool:
     return get(planned.defect_id).is_eligible(ctx, planned, row)
 
 
+def _claim(ctx, planned) -> None:
+    get(planned.defect_id).claim(ctx, planned)
+
+
 def make_plan(schema, config, catalog: dict, rows: dict, profile: dict) -> Plan:
     """Decide counts and target rows. `rows` are the clean rows per entity."""
     ctx = _context(schema, config, catalog, rows)
+    extra = []
+    if autotarget.needed(config):
+        config, extra = autotarget.expand(ctx, profile)
+        ctx.config = config
     allocation = allocate(schema, config, profile, catalog, ctx.rows)
+    allocation.shortfalls += extra
     unsupported = [a for a in allocation.allocations
                    if a.how.startswith("batch") or a.defect_id not in registered()]
     for a in unsupported:
@@ -39,12 +49,13 @@ def make_plan(schema, config, catalog: dict, rows: dict, profile: dict) -> Plan:
                                                if a.how.startswith("batch") else "no implementation yet"))
     usable = copy.copy(allocation)
     usable.allocations = [a for a in allocation.allocations if a not in unsupported]
-    plan = select(ctx, usable, _eligible)
-    plan.allocation = allocation
+    plan = select(ctx, usable, _eligible, _claim)
+    plan.allocation, plan.config = allocation, config
     return plan
 
 
 def inject(schema, config, catalog: dict, rows: dict, plan: Plan, pack_id: str | None = None) -> Result:
+    config = plan.config or config
     ctx = _context(schema, config, catalog, rows)
     entries = apply.run(ctx, plan.planned)
     ledger = finalise(entries, ctx.rows, schema, config, pack_id or config.config_id)

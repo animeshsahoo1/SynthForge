@@ -98,7 +98,8 @@ def findings(schema, rows):
         parents = {tuple(r.get(k) for k in rel.parent_key) for r in rows[rel.parent]}
         for i, row in enumerate(rows[rel.child]):
             key = tuple(row.get(k) for k in rel.child_key)
-            if (rel.child, i) not in duplicates and None not in key and key not in parents:
+            bad_key = any(field_check(row.get(k), schema.entity(rel.child).field(k)) for k in rel.child_key)
+            if (rel.child, i) not in duplicates and not bad_key and None not in key and key not in parents:
                 found.append((rel.child, i, "referential_integrity"))
     flagged = {(entity, i) for entity, i, _ in found}
     for rule in sorted(schema.rules, key=lambda r: r["type"] == "derived_sum"):  # sums last

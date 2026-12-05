@@ -4,13 +4,13 @@ Read this first when picking the work up. Updated at the end of every phase. Det
 
 | | |
 |---|---|
-| **Current phase** | 8 · Profiles, auto-targeting |
-| **Last completed** | 7 (ETL and web form milestone) |
-| **Tests** | 86 passed |
+| **Current phase** | 9 · API provider |
+| **Last completed** | 8 |
+| **Tests** | 149 passed |
 | **Blockers** | none |
 
 ## Next step
-Start phase 8 in [PLAN.md](PLAN.md).
+Start phase 9 in [PLAN.md](PLAN.md).
 
 ## Phase log
 | Phase | Status | Handover |
@@ -23,7 +23,7 @@ Start phase 8 in [PLAN.md](PLAN.md).
 | 5 Record and relationship defects | done | handovers/PHASE_5.md |
 | 6 Rule defects and apply order | done | handovers/PHASE_6.md |
 | 7 Engine and pack runs (ETL milestone) | done | handovers/PHASE_7.md |
-| 8 Profiles, auto-targeting | not started | |
+| 8 Profiles, auto-targeting | done | handovers/PHASE_8.md |
 | 9 API provider | not started | |
 | 10 Pipeline provider | not started | |
 | 11 Merge preparation | not started | |

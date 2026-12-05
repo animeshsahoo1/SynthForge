@@ -51,7 +51,8 @@ Inferred decisions (D5 base rows, D6 ties and overflow, D8) are documented in th
 
 - Write only inside `defect_engine/`. Do not edit `code/`, `samples/`, `docs/`, root files or other people's folders.
 - After each phase (tests green, handover written), commit **only** `defect_engine/` (`git add defect_engine/`),
-  message `defect_engine: phase <n> <name>`. Never push, never commit other paths. No changes to the root
+  message `defect_engine: phase <n> <name>`. Never commit other paths. Push `arpit/dev` only once the assigned work is complete
+  (asked by the owner on 2026-12-05). No changes to the root
   `.gitignore`; this folder has its own.
 - Things owned by others are **stand-ins** in `src/defect_engine/adapters/`, each marked `# STAND-IN: replaced at merge by <owner>`:
 

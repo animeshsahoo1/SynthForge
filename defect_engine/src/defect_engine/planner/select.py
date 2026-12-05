@@ -12,6 +12,7 @@ class Plan:
     planned: list
     allocation: object  # AllocationResult
     shortfalls: list
+    config: object = None  # the config actually planned (auto-targeted rules included)
 
 
 def _planned(allocation, index=None, sequence=0) -> Planned:
@@ -31,7 +32,7 @@ def _priority(allocation) -> int:
     return 3 if allocation.case_class != "bad" else 4
 
 
-def select(ctx, allocation_result, eligible) -> Plan:
+def select(ctx, allocation_result, eligible, claim=None) -> Plan:
     """eligible(ctx, planned, row) -> bool decides whether a row can take the planned defect."""
     schema, config = ctx.schema, ctx.config
     locks = Locks(schema, ctx.originals)
@@ -75,6 +76,8 @@ def select(ctx, allocation_result, eligible) -> Plan:
             candidate = _planned(a, index, picked)
             if locks.free(candidate, index) and eligible(ctx, candidate, rows[index]):
                 locks.take(candidate, index)
+                if claim:
+                    claim(ctx, candidate)
                 chosen.append(candidate)
                 picked += 1
         if picked < a.requested_rows:
