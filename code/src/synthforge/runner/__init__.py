@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
-from synthforge.writers import ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity
+from synthforge.writers import CHECK_PACK_FORMATS, ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity, write_sql_checks
 
 from . import standins
 
@@ -104,7 +104,11 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
         note(f"writing {fmt}")
         if fmt in SCHEMA_WRITERS:
             writer = SCHEMA_WRITERS[fmt]
-            files.append(writer(layout.schema_file(fmt, schema.get("schema_id", "data")), schema, rows_for))
+            target = layout.schema_file(fmt, schema.get("schema_id", "data"))
+            files.append(writer(target, schema, rows_for))
+            if fmt in CHECK_PACK_FORMATS:     # <schema_id>.checks.sql, never the same name as the data file
+                files.append(write_sql_checks(target.with_name(target.name.rsplit(".", 1)[0] + ".checks.sql"),
+                                              schema, fmt))
             continue
         for name in order:
             info = write_entity(fmt, layout.data_path(fmt, name), entities[name], rows_for(name))

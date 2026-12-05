@@ -17,6 +17,10 @@
   Keys and nulls are enforced on insert: SQLite keeps each refused row in `_synthforge_rejected_rows` with the
   reason; in PostgreSQL each INSERT fails alone. Foreign keys are checked after loading (`NOT VALID` in
   PostgreSQL), so orphan rows stay and are counted. The manifest lists rows inserted, refused, and orphans.
+- **SQL check pack** (`writers/sql_checks.py`): with `sqlite` or `postgres` output, a `<schema_id>.checks.sql` file of
+  queries built from the schema. Each returns the number of rows breaking one rule: primary key, required, unique,
+  foreign key, enum, min/max, length, type (SQLite), pattern (PostgreSQL), refused at load (SQLite). Clean data
+  gives 0 everywhere. `run_sqlite_checks(db, schema)` runs it from Python.
 - **Pack**: the sample-pack layout (`input/`, `output/data/<format>/<entity>.<ext>`, ledger, manifest), copies of the
   schema and config used, a synthetic-data notice, a manifest with the SHA-256 of every file and a pack fingerprint,
   and a ZIP with sorted entries and fixed dates.
