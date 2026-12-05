@@ -35,7 +35,7 @@
     ]
   },
   "distributions": {
-    "room_type": {
+    "booking_request.room_type": {
       "type": "weighted",
       "weights": {
         "SINGLE": 20,
@@ -45,12 +45,12 @@
         "FAMILY": 20
       }
     },
-    "check_in": {
+    "booking_request.check_in": {
       "type": "uniform",
       "start": "2026-12-10",
       "end": "2027-03-31"
     },
-    "nights": {
+    "booking_request.nights": {
       "type": "skewed",
       "min": 1,
       "max": 14,

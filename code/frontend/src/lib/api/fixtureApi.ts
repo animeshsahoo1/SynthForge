@@ -13,7 +13,7 @@ import { pctFor } from '../budget';
 import { ApiError } from './errors';
 import { flatten, parseCsvObjects } from './csv';
 import type {
-  CellFlag, CleanPreview, DefectPreview, Finding, ImportFormat, ImportRequest, ImportResult, ModeId, ModeInfo,
+  CellFlag, CleanPreview, DistributionRule, DefectPreview, Finding, ImportFormat, ImportRequest, ImportResult, ModeId, ModeInfo,
   PreviewRequest, PreviewRow, PreviewTable, ResultFile, RunHandle, RunResults, RunStage, RunStatus, Scenario, SynthForgeApi,
 } from './contract';
 
@@ -167,6 +167,7 @@ async function defaultScenario(mode: ModeId): Promise<Scenario> {
     defects?: { id: string; defect_id: string; count?: number; percentage?: number; target?: { entity?: string; field?: string } }[];
     boundary_cases?: { id: string; target: { entity: string; field?: string } }[];
     outputs?: { formats?: string[] }; date_range?: { start: string; end: string };
+    distributions?: Record<string, Record<string, unknown>>;
   };
   const cfg = await json<Cfg>(`packs/${pack}/generation_config.json`);
   const profile = (await profilesOf()).find((p) => p.profile_id === cfg.profile);
@@ -190,6 +191,7 @@ async function defaultScenario(mode: ModeId): Promise<Scenario> {
       ...(cfg.defects ?? []).map((d) => ({ id: d.id, defectId: d.defect_id, entity: d.target?.entity ?? main, field: d.target?.field, ...(d.count !== undefined ? { count: d.count } : {}), ...(d.percentage !== undefined ? { pct: d.percentage } : {}) })),
       ...(cfg.boundary_cases ?? []).map((b) => ({ id: b.id, defectId: 'BOUNDARY_VALUE', entity: b.target.entity, field: b.target.field })),
     ],
+    distributions: Object.entries(cfg.distributions ?? {}).map(([key, d]) => ({ key, ...d }) as DistributionRule),
     formats: cfg.outputs?.formats ?? ['csv', 'json'],
     dateFrom: cfg.date_range?.start ?? '2026-06-01', dateTo: cfg.date_range?.end ?? '2026-11-20',
   };

@@ -299,3 +299,32 @@ def test_a_designed_schema_with_a_broken_relationship_is_a_clear_422(client):
     bad["relationships"][0]["child_key"] = ["nope"]
     r = client.post("/api/preview/clean", json={"mode": "etl", "schema": bad, "scenario": SCENARIO})
     assert r.status_code == 422 and r.json()["error"]["code"] == "invalid-schema"
+
+
+def test_a_distribution_set_in_the_scenario_shapes_the_data(client):
+    request = payload(client, "etl")
+    dists = request["scenario"]["distributions"]
+    assert {"books.genre", "books.daily_fee"} <= {d["key"] for d in dists}      # the sample's own distributions are listed
+    request["scenario"]["distributions"] = [d for d in dists if d["key"] != "books.genre"] + [
+        {"key": "books.genre", "type": "weighted", "weights": {"FICTION": 1}}]
+    body = client.post("/api/preview/clean", json=request).json()
+    books = next(t for t in body["tables"] if t["entity"] == "books")
+    assert books["rows"] and {r["cells"]["genre"] for r in books["rows"]} == {"FICTION"}
+
+
+def test_removing_a_distribution_in_the_scenario_removes_it_from_the_run(client):
+    request = payload(client, "etl")
+    request["scenario"]["distributions"] = [d for d in request["scenario"]["distributions"] if d["key"] != "books.genre"]
+    body = client.post("/api/preview/clean", json=request).json()
+    books = next(t for t in body["tables"] if t["entity"] == "books")
+    assert len({r["cells"]["genre"] for r in books["rows"]}) > 1                  # no longer forced to one value
+
+
+def test_a_distribution_that_cannot_work_is_a_clear_422(client):
+    request = payload(client, "etl")
+    request["scenario"]["distributions"] = [{"key": "books.daily_fee", "type": "normal", "mean": 1, "stddev": -2}]
+    r = client.post("/api/preview/clean", json=request)
+    assert r.status_code == 422 and "stddev" in r.json()["error"]["message"]
+    request["scenario"]["distributions"] = [{"key": "books.nope", "type": "uniform"}]
+    r = client.post("/api/preview/clean", json=request)
+    assert r.status_code == 422 and "no such field" in r.json()["error"]["message"]

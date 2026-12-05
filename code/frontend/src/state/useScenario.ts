@@ -2,13 +2,16 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Scenario } from '@/lib/api';
 import type { CanonicalSchema } from '@/lib/types';
+import { resolveKey } from '@/lib/distributions';
 import { useDraft } from './draft';
 
 /** Default scenario values keyed to the entities of the user's schema (unknown entities get 100 rows). */
 export function adaptScenario(sc: Scenario, schema: CanonicalSchema): Scenario {
   const volume: Record<string, number> = {};
   for (const e of schema.entities) volume[e.name] = sc.volume[e.name] ?? 100;
-  return { ...sc, volume };
+  // a distribution that names a field the user's schema does not have is dropped, not carried along
+  const distributions = sc.distributions?.filter((d) => resolveKey(schema, d.key));
+  return { ...sc, volume, ...(distributions ? { distributions } : {}) };
 }
 
 /** Makes sure draft.scenario exists (seeded from the mode's defaults) and returns it. */

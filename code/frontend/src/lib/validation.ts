@@ -1,5 +1,6 @@
 import type { CanonicalSchema, Field, Relationship, Rule } from './types';
 import type { Scenario } from './api/contract';
+import { distributionProblem, resolveKey } from './distributions';
 
 export interface Issue { path: string; message: string; entity?: string; field?: string }
 
@@ -145,6 +146,14 @@ export function validateScenario(s: Scenario | null, schema: CanonicalSchema | n
     if (typeof v !== 'number' || Number.isNaN(v) || v < 0 || v > 100) out.push({ path: k, message: 'Percentages must be between 0 and 100.' });
   }
   if (s.badPct + s.anomalyPct + s.boundaryPct > 100) out.push({ path: 'mix', message: 'Bad, anomaly and boundary percentages add up to more than 100.' });
+  const seen = new Set<string>();
+  for (const d of s.distributions ?? []) {
+    if (seen.has(d.key)) out.push({ path: `distributions.${d.key}`, message: `${d.key} has two distributions; keep one.` });
+    seen.add(d.key);
+    // a key the schema does not have is shown in the list and refused by the server for datasets; it does not block here
+    const problem = schema && resolveKey(schema, d.key) ? distributionProblem(d, schema) : null;
+    if (problem) out.push({ path: `distributions.${d.key}`, message: `Distribution ${d.key}: ${problem}` });
+  }
   if (!s.formats.length) out.push({ path: 'formats', message: 'Choose at least one output format.' });
   if (!ISO.test(s.dateFrom) || !ISO.test(s.dateTo)) out.push({ path: 'dates', message: 'Enter the date range as YYYY-MM-DD.' });
   else if (s.dateFrom > s.dateTo) out.push({ path: 'dates', message: 'The start date is after the end date.' });

@@ -122,6 +122,8 @@ def scenario_from_config(config: Mapping, schema: Mapping) -> dict:
             rule["field"] = target["field"]
         rules.append(rule)
     scenario["defects"] = rules
+    scenario["distributions"] = [{"key": key, **{k: v for k, v in dist.items() if v is not None}}
+                                 for key, dist in (config.get("distributions") or {}).items()]
     scenario["formats"] = list((config.get("outputs") or {}).get("formats") or ["csv", "json"])
     dr = config.get("date_range") or {}
     scenario["dateFrom"] = str(dr.get("start") or "2026-01-01")[:10]
@@ -198,6 +200,10 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
             api["valid_cases"] = changed[request] - invalid[request] - batch_valid
         if response in changed and response != request:
             api.setdefault("response_contract_cases", {})["valid"] = changed[response] - invalid[response]
+
+    if "distributions" in scenario:   # the user's list replaces the base config's (the UI shows all of them)
+        cfg["distributions"] = {d["key"]: {k: v for k, v in d.items() if k != "key"}
+                                for d in scenario["distributions"] if d.get("key") and d.get("type")}
 
     outputs = dict(cfg.get("outputs") or {})
     outputs["formats"] = list(scenario.get("formats") or outputs.get("formats") or ["csv", "json"])

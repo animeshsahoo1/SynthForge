@@ -25,7 +25,7 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 - [x] Import format list: Detect from the file (default), canonical JSON, SQL, JSON Schema, OpenAPI (YAML or JSON) and CSV data dictionary; the client-side privacy check follows the chosen or detected format
 - [x] Import report shown after an upload: what was guessed, and what the format could not hold (`ImportReport` in `ImportPanel.tsx`)
 - [x] Schema designer: relationship editor (parent, child, key fields, cardinality, optional parent) and rule editor (compare, product, sum of lines, conditional required, minimum age, maximum duration), with validation that mirrors the backend; renaming a field updates the keys and rules that use it (`RelationshipsPanel.tsx`, `RulesPanel.tsx`). Done by us, not Mrudani
-- [ ] Scenario: distributions per field (uniform, normal, weighted, sequential, skewed) (req 5)
+- [x] Scenario: distributions per field (uniform, normal, weighted, sequential, skewed) with an editor that offers only the kinds that fit the field's type and checks the settings the way the backend does (`DistributionsPanel.tsx`, `lib/distributions.ts`); the scenario carries them to the config (`api/scenario.py`)
 - [ ] Scenario: remove **Parquet** from the format list (skipped on purpose, see BUILD_PLAN decision 6 Dec)
 - [ ] Defect targeting by record position (req 9)
 - [ ] Pipeline and API mode settings (batch windows, endpoint, batch size): the `Scenario` type has no place for them yet
@@ -62,3 +62,5 @@ Fixed while connecting: Validate page badge said "fixture" in live mode (`Valida
 Still open: the UI offers Parquet, and the Import dropdown has only canonical JSON and SQL (see B).
 
 Note: on the machine used on 6 Dec the UI test runner's default pool failed to start (`Vitest failed to find the current suite`, even with the code unchanged); `npx vitest run --pool=vmThreads` runs all 181 tests and passes.
+
+Distribution keys: the generator reads `entity.field`, or a bare `field` only in a one-entity schema. `samples/api/config.json` used bare keys in a two-entity schema, so its distributions were silently ignored; they are now `booking_request.<field>`. (The organisers' P04 config has the same bare keys.)

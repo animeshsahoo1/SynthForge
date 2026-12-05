@@ -31,6 +31,20 @@ export interface DefectRule {
   pct?: number;
 }
 
+export type DistributionType = 'uniform' | 'normal' | 'weighted' | 'sequential' | 'skewed' | 'optional_parent';
+/** How one field's values are spread. ``key`` is ``entity.field`` (or a bare field in a one-entity schema, or ``tags.count`` for an array length). */
+export interface DistributionRule {
+  key: string;
+  type: DistributionType;
+  weights?: Record<string, number>;
+  mean?: number; stddev?: number;
+  min?: number | string; max?: number | string;
+  start?: number | string; end?: string; step?: number; step_minutes?: number;
+  decay?: number;
+  relationship?: string; null_rate?: number;
+  [extra: string]: unknown;
+}
+
 export interface MixOverride { badPct?: number; anomalyPct?: number; boundaryPct?: number }
 
 export interface Scenario {
@@ -44,6 +58,8 @@ export interface Scenario {
   /** entity-level overrides of the dataset percentages (precedence: rule > entity > dataset > profile) */
   entityMix?: Record<string, MixOverride>;
   defects: DefectRule[];
+  /** per-field value distributions; absent in drafts saved before this existed */
+  distributions?: DistributionRule[];
   formats: string[];
   dateFrom: string;
   dateTo: string;

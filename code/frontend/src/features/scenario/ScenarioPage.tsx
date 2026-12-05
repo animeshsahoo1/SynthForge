@@ -8,6 +8,7 @@ import { ClassGlyph } from '@/components/icons';
 import { api, type DefectRule, type Scenario } from '@/lib/api';
 import { classOfDefect, preflight, resolveBudget, MIX_KEY, type MixClass } from '@/lib/budget';
 import { validateScenario } from '@/lib/validation';
+import { DistributionsPanel } from './DistributionsPanel';
 import { useDraft } from '@/state/draft';
 import { useEnsureScenario } from '@/state/useScenario';
 
@@ -86,6 +87,8 @@ export function ScenarioPage() {
                 <Input label="Date to" type="date" value={scenario.dateTo} error={issues.find((i) => i.path === 'dates')?.message} onChange={(ev) => set({ dateTo: ev.target.value })} />
               </div>
             </PanelCard>
+
+            <DistributionsPanel schema={schema} value={scenario.distributions ?? []} onChange={(v) => set({ distributions: v })} />
 
             <PanelCard title="Quality mix">
               <div className="grid gap-3 sm:grid-cols-3">
