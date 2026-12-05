@@ -1,0 +1,202 @@
+{
+  "canonical_version": "1.0",
+  "schema_id": "greenhouse_readings",
+  "schema_version": "2.0.0",
+  "title": "Greenhouse sensor readings (event pipeline)",
+  "description": "Team T38's fictional stream of climate readings from greenhouse sensors, version 2.0.0: humidity as a 0-1 ratio, new optional co2_ppm. No real site, device or person.",
+  "entities": [
+    {
+      "name": "sensor_readings",
+      "description": "One record per reading. Nested object (location) and array (flags).",
+      "primary_key": [
+        "reading_id"
+      ],
+      "stream": {
+        "event_key": "reading_id",
+        "event_time_field": "read_at",
+        "ingest_time_field": "ingested_at",
+        "checkpoint_field": "checkpoint_id",
+        "schema_version_field": "schema_version",
+        "delivery_fields": [
+          "ingested_at",
+          "checkpoint_id"
+        ]
+      },
+      "fields": [
+        {
+          "name": "reading_id",
+          "type": "uuid",
+          "required": true,
+          "description": "Unique reading key. A re-delivered reading keeps its reading_id."
+        },
+        {
+          "name": "sensor_id",
+          "type": "string",
+          "required": true,
+          "pattern": "^GH-[0-9]{4}$",
+          "description": "Fictional sensor."
+        },
+        {
+          "name": "reading_state",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "OK",
+            "CALIBRATING",
+            "OFFLINE"
+          ],
+          "description": "Sensor state; OFFLINE readings carry no temperature (R02)."
+        },
+        {
+          "name": "read_at",
+          "type": "timestamp",
+          "required": true,
+          "min": "2026-01-01T00:00:00Z",
+          "max": "2026-12-31T23:59:59Z",
+          "description": "When the sensor took the reading (UTC)."
+        },
+        {
+          "name": "ingested_at",
+          "type": "timestamp",
+          "required": true,
+          "min": "2026-01-01T00:00:00Z",
+          "max": "2026-12-31T23:59:59Z",
+          "description": "When the pipeline received it (UTC). Delivery field."
+        },
+        {
+          "name": "sequence_no",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 500,
+          "description": "Order of the reading for its sensor."
+        },
+        {
+          "name": "zone",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "NURSERY",
+            "TOMATO",
+            "HERB",
+            "ORCHID"
+          ],
+          "description": "Growing zone."
+        },
+        {
+          "name": "temperature_c",
+          "type": "decimal",
+          "required": false,
+          "min": -5.0,
+          "max": 45.0,
+          "scale": 1,
+          "description": "Air temperature in Celsius."
+        },
+        {
+          "name": "humidity_ratio",
+          "type": "decimal",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "scale": 2,
+          "description": "Relative humidity as a ratio 0-1 (was humidity_pct in 1.0.0)."
+        },
+        {
+          "name": "co2_ppm",
+          "type": "integer",
+          "required": false,
+          "min": 300,
+          "max": 2000,
+          "description": "CO2 in parts per million (new in 2.0.0)."
+        },
+        {
+          "name": "location",
+          "type": "object",
+          "required": true,
+          "description": "Where the sensor hangs.",
+          "fields": [
+            {
+              "name": "house",
+              "type": "string",
+              "required": true,
+              "min_length": 1,
+              "max_length": 20,
+              "pattern": "^House [A-F]$",
+              "description": "Greenhouse."
+            },
+            {
+              "name": "bay",
+              "type": "integer",
+              "required": true,
+              "min": 1,
+              "max": 24,
+              "description": "Bay number."
+            }
+          ]
+        },
+        {
+          "name": "flags",
+          "type": "array",
+          "required": false,
+          "items": {
+            "type": "category",
+            "enum": [
+              "DOOR_OPEN",
+              "MISTING",
+              "SHADE_DOWN",
+              "HEATER_ON"
+            ]
+          },
+          "min_items": 0,
+          "max_items": 4,
+          "description": "Equipment flags at reading time."
+        },
+        {
+          "name": "checkpoint_id",
+          "type": "string",
+          "required": true,
+          "pattern": "^CP-[0-9]{6}$",
+          "description": "Pipeline checkpoint (batch) that delivered the reading. Delivery field."
+        },
+        {
+          "name": "schema_version",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "2.0.0"
+          ],
+          "description": "Record schema version."
+        }
+      ]
+    }
+  ],
+  "relationships": [],
+  "rules": [
+    {
+      "rule_id": "R01",
+      "entity": "sensor_readings",
+      "type": "compare",
+      "left": "ingested_at",
+      "operator": ">=",
+      "right": "read_at",
+      "description": "A reading cannot arrive before it was taken."
+    },
+    {
+      "rule_id": "R02",
+      "entity": "sensor_readings",
+      "type": "status_dependent",
+      "field": "reading_state",
+      "cases": [
+        {
+          "in": [
+            "OFFLINE"
+          ],
+          "empty": [
+            "temperature_c"
+          ]
+        }
+      ],
+      "description": "An OFFLINE sensor reports no temperature."
+    }
+  ]
+}

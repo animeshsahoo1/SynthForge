@@ -17,6 +17,7 @@ from __future__ import annotations
 import random
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
+from graphlib import CycleError, TopologicalSorter
 from math import prod
 from typing import Any
 
@@ -27,8 +28,12 @@ MAX_MINUTES_APART = 120   # ... on timestamps, by up to this many minutes
 
 
 def apply_rules(ctx, schema: Schema, entity: Entity, row: dict[str, Any], rng: random.Random, index: int) -> None:
-    """Fix ``row`` in place so every rule of its entity holds. ``ctx`` builds child rows for sums."""
-    for rule in schema.rules:
+    """Fix ``row`` in place so every rule of its entity holds. ``ctx`` builds child rows for sums.
+
+    Rules that decide whether a field has a value (conditional_required, status_dependent) run first, so a
+    compare or derived rule then sees the field as it will be written.
+    """
+    for rule in _rule_order(schema, entity.name):
         if rule.entity != entity.name:
             continue
         if rule.type == "derived_product":
@@ -69,6 +74,25 @@ def _status_dependent(entity: Entity, rule: Rule, row: dict, rng: random.Random)
         for name, values in case.get("allowed", {}).items():
             if row.get(name) not in values:
                 row[name] = rng.choice(values)
+
+
+_PRESENCE = ("conditional_required", "status_dependent")
+
+
+def _rule_order(schema: Schema, entity_name: str) -> list:
+    """Presence rules first; then compares so that a compare runs after any compare that moves its ``right``
+    field (end >= start after start <= deadline); then the other rules in schema order. A cycle keeps schema order."""
+    mine = [r for r in schema.rules if r.entity == entity_name]
+    presence = [r for r in mine if r.type in _PRESENCE]
+    compares = [r for r in mine if r.type == "compare"]
+    rest = [r for r in mine if r.type not in _PRESENCE and r.type != "compare"]
+    graph = {i: {j for j, other in enumerate(compares) if j != i and other.left == compares[i].right}
+             for i in range(len(compares))}
+    try:
+        order = list(TopologicalSorter(graph).static_order())
+    except CycleError:
+        order = list(range(len(compares)))
+    return presence + [compares[i] for i in order] + rest
 
 
 def _scale_unit(entity: Entity, target: str) -> Decimal:

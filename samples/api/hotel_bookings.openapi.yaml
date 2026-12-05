@@ -189,10 +189,6 @@ components:
       x-rules:
         - id: R01
           rule: check_out is after check_in.
-        - id: R02
-          rule: A stay is at most 30 nights.
-        - id: R03
-          rule: adults + children is at most 5.
         - id: R04
           rule: SINGLE rooms take no children.
     BookingConfirmation:
@@ -265,12 +261,8 @@ components:
           type: string
           format: date-time
       x-rules:
-        - id: R05
-          rule: nights equals check_out minus check_in.
         - id: R06
           rule: total_price equals nights x nightly_rate.
-        - id: R07
-          rule: 'Amounts use the currency''s minor-unit scale.'
     ValidationError:
       type: object
       required:
