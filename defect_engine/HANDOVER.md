@@ -4,13 +4,13 @@ Read this first when picking the work up. Updated at the end of every phase. Det
 
 | | |
 |---|---|
-| **Current phase** | 11 · Merge preparation |
-| **Last completed** | 10 |
+| **Current phase** | all phases done; waiting for merge |
+| **Last completed** | 11 |
 | **Tests** | 184 passed |
 | **Blockers** | none |
 
 ## Next step
-Start phase 11 in [PLAN.md](PLAN.md).
+Merge by following [MERGE_NOTES.md](MERGE_NOTES.md).
 
 ## Phase log
 | Phase | Status | Handover |
@@ -26,7 +26,7 @@ Start phase 11 in [PLAN.md](PLAN.md).
 | 8 Profiles, auto-targeting | done | handovers/PHASE_8.md |
 | 9 API provider | done | handovers/PHASE_9.md |
 | 10 Pipeline provider | done | handovers/PHASE_10.md |
-| 11 Merge preparation | not started | |
+| 11 Merge preparation | done | handovers/PHASE_11.md |
 
 ## Decisions added after the plan
 See "Decisions and deviations" in each phase handover.
