@@ -119,3 +119,24 @@ Limits: the header, malformed-body and unknown-field defects apply to single req
 - **Counts that show the maths:** `defects.explain.explain(...)` gives one sentence per defect rule, for example "orders bad budget: 12% (entity level) of 80 rows = 9.6 -> 10 (round half up); minus 4 row(s) already taken by count/percentage rules = 6; split by weight 1:1:1:1:1 over D11, D12, D13, D14, D15 (largest remainder, ties to the earlier rule) -> 2". It re-derives the planner's numbers and never changes them; on P02 it gives the organisers' `defect_allocation`.
 - **Pre-flight:** `python -m synthforge.planner.preflight config.json` (or `planner.preflight.preflight(schema, config)`) checks before generating and writes nothing. *Problems* stop the run (privacy gate, schema/config errors, rule definitions, a defect naming a missing entity/field/rule/relationship or an unknown id, quality-mix shares over 100%, volume errors). *Warnings* let it run: shortfalls with the engine's own reason (from a dry run on the real clean rows), pipeline defects outside pipeline mode, a target type the defect is not meant for, formats that will be skipped. *Counts* are the planned rows with their maths. Exit code 0 when ok, 1 otherwise.
 - **Clean twin:** `"outputs": {"clean_twin": true}` also writes the rows before any defect to `output/clean/data/<format>/<entity>.<ext>` (per-entity formats), listed in the manifest with `"role": "clean_twin"`. The validator still reads only `output/data/`.
+
+
+## API mode: how cases are counted (phases 17 to 21)
+
+| Config asks for | What the requests get |
+|---|---|
+| A rule with `count` (or `record_positions`) | that many invalid requests, added to `api.valid_cases` (as in sample P04) |
+| A rule with `weight` or `percentage` | valid requests turned invalid, within `bad_pct` (rule > field > entity > dataset > profile) |
+| No `defects` and no `boundary_cases` | the profile's suggested defects, within its percentages |
+| `boundary_cases` on the request entity | one extra request each, with a value exactly on a limit: expected `201`, ledger class `boundary_valid` |
+| `VALUE_OUTLIER` | a valid request (`201`) flagged in the ledger as an anomaly |
+
+- **Batch items and response cases** are listed by rule id (`invalid_items_from`, `invalid_from`); a rule there with no
+  count stands for one row. `RESPONSE_CONTRACT_BREAK` is always a response case.
+- **Refused with a reason** (a shortfall, never a crash): unknown defect ids, pipeline-only defects, defects that add or
+  remove records (duplicates, orphans), request-level faults (malformed JSON, content type, missing header) on a batch
+  item or response case, and rule ids in `invalid_from` that do not exist.
+- **Rule edges:** strict comparisons put the value one step past the other field; `max_duration_minutes` gets exactly
+  the longest duration allowed. Boundary values work on nested fields (`vehicle.model_year`).
+- **See it:** `python scripts/run_api_pack.py` (P04), `--profile negative`, `--profile boundary --valid 20`, or a config
+  path such as `samples/api/config.json`. Prints every case with its expected status and errors, and what was not done.

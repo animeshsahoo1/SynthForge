@@ -1,9 +1,10 @@
 """VALUE_OUTLIER (anomaly) and BOUNDARY_VALUE (boundary_valid): the row stays valid."""
+import copy
 import statistics
 from decimal import Decimal
 
 from ...adapters import rules
-from ...fields import native_like, problem, quantize, value_at
+from ...fields import get_path, native_like, problem, quantize, value_at
 from ..registry import register
 from .base import SKIP, ValueDefect
 from .limits import fit
@@ -24,12 +25,23 @@ def multibyte(length: int) -> str:
 
 
 def still_valid(ctx, entity, row, name, value) -> bool:
-    """Would the row pass its field and rule checks with row[name] = value, after recalculation?"""
-    trial = {**row, name: value}
+    """Would the row pass its field and rule checks with the value at `name` (a field or a dotted path such as
+    vehicle.model_year), after recalculation?"""
+    if "." in name:
+        trial = copy.deepcopy(row)
+        node, key = get_path(trial, name)
+        if node is None:
+            return False
+        node[key] = value
+        if problem(value, entity.field(name)):  # a check on an object does not look inside it
+            return False
+    else:
+        trial = {**row, name: value}
     own = [r for r in ctx.schema.rules if r["entity"] == entity.name and r["type"] != "derived_sum"]
     for rule in own:
         rules.enforce(rule, trial, entity, ctx.schema)
-    changed = [f for f in entity.fields if f.name == name or trial.get(f.name) != row.get(f.name)]
+    top = name.split(".")[0]
+    changed = [f for f in entity.fields if f.name == top or trial.get(f.name) != row.get(f.name)]
     if any(problem(trial.get(f.name), f) for f in changed):
         return False
     return all(rules.check(r, trial, entity, ctx.schema) for r in own)
@@ -42,7 +54,7 @@ class ValueOutlier(ValueDefect):
     check = "outlier"
 
     def new_value(self, ctx, planned, f, row):
-        if "." in planned.field or f.type not in ("integer", "decimal"):
+        if f.type not in ("integer", "decimal"):
             return SKIP
         entity = ctx.schema.entity(planned.entity)
         fence = self._fence(ctx, planned)
@@ -76,7 +88,7 @@ class ValueOutlier(ValueDefect):
         cache = ctx.cache.setdefault("fence", {})
         key = planned.entity, planned.field, k
         if key not in cache:  # computed once, from the clean values
-            values = [r[planned.field] for r in ctx.originals[planned.entity] if r.get(planned.field) is not None]
+            values = [v for v in (value_at(r, planned.field) for r in ctx.originals[planned.entity]) if v is not None]
             cache[key] = iqr_fence(values, k) if len(values) >= 4 else None
         return cache[key]
 
@@ -91,8 +103,6 @@ class BoundaryValue(ValueDefect):
     check = "none"
 
     def new_value(self, ctx, planned, f, row):
-        if "." in planned.field:
-            return SKIP
         value = self._build(ctx, planned, f, row)
         if value is SKIP or problem(value, f) or (value is None and planned.params.get("case") == "required"):
             return SKIP
