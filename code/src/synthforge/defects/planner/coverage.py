@@ -75,22 +75,36 @@ def _blocker(ctx, rule: DefectRule, entity: str):
     return reason or "no clean row can take it"
 
 
-def boundary_cases(ctx) -> tuple:
-    """(boundary rules, one per reachable limit; shortfalls for the limits no row can take)."""
-    cases, unreachable = [], []
+def reach(ctx):
+    """(entity name, limit name, boundary rule or None, reason when None) for every limit."""
+    number = 0
     for entity in ctx.schema.entities:
         if not ctx.originals.get(entity.name):
             continue
         for name, alternatives in limits(ctx.schema, entity):
             reasons = []
             for target, params in alternatives:
-                rule = DefectRule(f"BVA{len(cases) + 1:03d}", "BOUNDARY_VALUE", target, params=params)
+                rule = DefectRule(f"BVA{number + 1:03d}", "BOUNDARY_VALUE", target, params=params)
                 reason = _blocker(ctx, rule, entity.name)
                 if reason is None:
-                    cases.append(rule)
+                    number += 1
+                    yield entity.name, name, rule, ""
                     break
                 reasons.append(f"{target['field']}: {reason}")
             else:
-                unreachable.append(Shortfall("BVA", "BOUNDARY_VALUE", 1, 0,
-                                             f"{entity.name} {name} unreachable ({'; '.join(reasons)})"))
-    return cases, unreachable
+                yield entity.name, name, None, "; ".join(reasons)
+
+
+def unreachable(entity: str, name: str, reason: str) -> Shortfall:
+    return Shortfall("BVA", "BOUNDARY_VALUE", 1, 0, f"{entity} {name} unreachable ({reason})")
+
+
+def boundary_cases(ctx) -> tuple:
+    """(boundary rules, one per reachable limit; shortfalls for the limits no row can take)."""
+    cases, missing = [], []
+    for entity, name, rule, reason in reach(ctx):
+        if rule:
+            cases.append(rule)
+        else:
+            missing.append(unreachable(entity, name, reason))
+    return cases, missing

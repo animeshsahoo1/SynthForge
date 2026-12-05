@@ -1,5 +1,6 @@
 """INCONSISTENT_FIELD_COMBINATION: break one schema rule while every field stays valid."""
 from ...adapters import rules
+from ...fields import problem, value_at
 from ...ledger import LedgerEntry, record_ref
 from ...ledger.format import format_field
 from ..base import Defect
@@ -31,8 +32,31 @@ class InconsistentCombination(Defect):
         rule = ctx.schema.rule(planned.rule)
         entity = ctx.schema.entity(planned.entity)
         others = [r for r in ctx.schema.rules if r["entity"] == entity.name and r["type"] != "derived_sum"]
+        if planned.params.get("case") == "empty":
+            return self._fill(ctx, rule, entity, row, others)
         return rules.violate(rule, row, entity, ctx.schema, ctx.rng("rule", planned.rule_id, planned.index),
-                             child_index(ctx, rule, row), others)
+                             child_index(ctx, rule, row), others, planned.params.get("just_outside", False))
+
+    @staticmethod
+    def _fill(ctx, rule, entity, row, others):
+        """A "must be empty" condition is broken by putting a valid value where none belongs."""
+        if rule["type"] != "conditional_required" or rule.get("otherwise") != "must_be_empty":
+            return None
+        name = rule["field"]
+        f = entity.field(name)
+        if rules.applies(rule, row) or value_at(row, name) is not None or f.unique:
+            return None
+        cache = ctx.cache.setdefault("sample", {})
+        if (entity.name, name) not in cache:  # a valid value another record already holds
+            held = (value_at(r, name) for r in ctx.originals[entity.name])
+            cache[entity.name, name] = next((v for v in held if v is not None and not problem(v, f)), None)
+        value = cache[entity.name, name]
+        trial = {**row, name: value}
+        if value is None or not rules.check(rule, row, entity, ctx.schema) or rules.check(rule, trial, entity, ctx.schema):
+            return None
+        if not all(rules.check(o, trial, entity, ctx.schema) for o in others if o["rule_id"] != rule["rule_id"]):
+            return None
+        return name, value
 
     def is_eligible(self, ctx, planned, row) -> bool:
         return self._violation(ctx, planned, row) is not None

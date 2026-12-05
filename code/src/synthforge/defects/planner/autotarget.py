@@ -45,7 +45,8 @@ def _targets(schema, entity, defect_id):
             yield {"entity": entity.name, "field": path}, {}
 
 
-def _usable(ctx, rule: DefectRule, entity: str) -> bool:
+def usable(ctx, rule: DefectRule, entity: str) -> bool:
+    """Can at least one clean row take this rule?"""
     planned = Planned(rule.id, rule.defect_id, entity, field=rule.target.get("field"), params=dict(rule.params),
                       rule=rule.target.get("rule") or rule.params.get("rule"),
                       relationship=rule.target.get("relationship"), side=rule.params.get("side"))
@@ -91,7 +92,7 @@ def expand(ctx, profile: dict):
                 if target.get("field") in keys_of_delivery:
                     continue
                 rule = DefectRule("AUTO", defect_id, target, weight=weight, params={**params, **extra})
-                if _usable(ctx, rule, entity.name):
+                if usable(ctx, rule, entity.name):
                     mine.append(rule)
                     placed.add(defect_id)
                     if defect_id != "BOUNDARY_VALUE":

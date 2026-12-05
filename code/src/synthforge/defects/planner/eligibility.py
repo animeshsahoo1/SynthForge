@@ -9,7 +9,8 @@ TYPES = {
     "INVALID_TYPE": {"integer", "decimal", "boolean", "date", "timestamp", "uuid", "email", "url"},
     "MALFORMED_DATE": {"date", "timestamp"},
     "OUT_OF_RANGE": {"integer", "decimal", "date", "timestamp", "array"},
-    "EXCESSIVE_LENGTH": {"string", "text"},
+    # The catalog lists string and text; an over-long email or URL that keeps its shape also fails only "length".
+    "EXCESSIVE_LENGTH": {"string", "text", "email", "url"},
     "ILLEGAL_CHARACTERS": {"string", "text"},
     "INVALID_ENUM": {"category", "array", "string"},
     "VALUE_OUTLIER": {"integer", "decimal"},

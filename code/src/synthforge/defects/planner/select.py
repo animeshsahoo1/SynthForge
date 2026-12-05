@@ -13,6 +13,7 @@ class Plan:
     allocation: object  # AllocationResult
     shortfalls: list
     config: object = None  # the config actually planned (auto-targeted rules included)
+    pairs: tuple = ()  # boundary pairs, when planned as pairs
 
 
 def _planned(allocation, index=None, sequence=0) -> Planned:

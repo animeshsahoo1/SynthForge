@@ -119,7 +119,7 @@ class ExcessiveLength(ValueDefect):
         extra = int(planned.params.get("extra", 15))
         if extra < 1:
             return SKIP
-        text = stretch(base if isinstance(base, str) and base.strip() else FILLER, f.max_length + extra, f.pattern)
+        text = fit(base, f.max_length + extra, f)
         return SKIP if text is None else text
 
 

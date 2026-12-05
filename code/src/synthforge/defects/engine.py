@@ -7,7 +7,7 @@ from . import apply
 from .defects import get, record, registered, relationship, rule, value  # noqa: F401  (subpackages register)
 from .defects.base import Context
 from .ledger.positions import finalise, retag
-from .planner import autotarget
+from .planner import autotarget, pairs
 from .planner.profile import clean as clean_profile
 from .planner.allocate import Shortfall, allocate
 from .planner.select import Plan, select
@@ -37,9 +37,13 @@ def make_plan(schema, config, catalog: dict, rows: dict, profile: dict) -> Plan:
     """Decide counts and target rows. `rows` are the clean rows per entity."""
     profile = clean_profile(profile)
     ctx = _context(schema, config, catalog, rows)
-    extra = []
+    extra, paired = [], ()
     if autotarget.needed(config):
-        config, extra = autotarget.expand(ctx, profile)
+        how = pairs.mode(config, profile)
+        if how == "off":
+            config, extra = autotarget.expand(ctx, profile)
+        else:
+            config, extra, paired = pairs.expand(ctx, profile, how)
         ctx.config = config
     allocation = allocate(schema, config, profile, catalog, ctx.rows)
     allocation.shortfalls += extra
@@ -52,7 +56,7 @@ def make_plan(schema, config, catalog: dict, rows: dict, profile: dict) -> Plan:
     usable = copy.copy(allocation)
     usable.allocations = [a for a in allocation.allocations if a not in unsupported]
     plan = select(ctx, usable, _eligible, _claim)
-    plan.allocation, plan.config = allocation, config
+    plan.allocation, plan.config, plan.pairs = allocation, config, paired
     return plan
 
 
@@ -61,8 +65,12 @@ def inject(schema, config, catalog: dict, rows: dict, plan: Plan, pack_id: str |
     ctx = _context(schema, config, catalog, rows)
     entries = apply.run(ctx, plan.planned)
     ledger = finalise(entries, ctx.rows, schema, config, pack_id or config.config_id)
+    pairs.link(plan.pairs, ledger)
+    report = _report(ctx, plan, ledger)
+    if plan.pairs:
+        report["pairs"] = pairs.table(plan.pairs, ledger)
     retag(ctx.rows)
-    return Result(ctx.rows, ledger, _report(ctx, plan, ledger))
+    return Result(ctx.rows, ledger, report)
 
 
 def _report(ctx, plan, ledger) -> dict:
