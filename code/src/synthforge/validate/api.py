@@ -1,0 +1,210 @@
+"""API mode: check request and response payloads and their expected outcomes.
+
+Findings come from the request bodies, batch items and response-contract cases.
+The responses and the outcome sheet are then compared with those findings; any
+disagreement is a problem, which fails the run.
+"""
+
+import csv
+
+from .checks import validate_records
+from .readers import read_json, read_jsonl
+
+BATCH_ID = "BATCH-01"
+ECHOED = ("customer_ref", "service_code", "start_time", "end_time")
+
+
+def _entity_names(schema):
+    """(request entity, success response entity) from the schema's endpoints."""
+    for endpoint in schema.get("api", {}).get("endpoints", []):
+        response = endpoint.get("responses", {}).get("201")
+        if response:
+            return endpoint["request"], response
+    names = [e["name"] for e in schema["entities"]]
+    return names[0], names[-1]
+
+
+def _read(path, reader, files, problems, empty):
+    try:
+        content = reader(path)
+    except (OSError, ValueError) as error:
+        files.append({"file": path.name, "format": path.suffix[1:], "records": 0,
+                      "parsed_ok": False, "error": str(error)})
+        problems.append(f"cannot read data/{path.name}: {type(error).__name__}")
+        return empty
+    files.append({"file": path.name, "format": path.suffix[1:],
+                  "records": len(content) if isinstance(content, list) else 1,
+                  "parsed_ok": True})
+    return content
+
+
+def _read_object(path):
+    import json
+
+    content = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(content, dict):
+        raise ValueError("expected an object")
+    return content
+
+
+def _read_rows(path):
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _dict(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _error_names(errors):
+    """{"path:check"} from a response's error list."""
+    names = set()
+    for error in errors if isinstance(errors, list) else []:
+        error = _dict(error)
+        check = error.get("check")
+        if check == "rule":
+            check = f"rule:{error.get('rule_id')}"
+        names.add(f"{error.get('path')}:{check}")
+    return names
+
+
+def validate_api(data_dir, schema):
+    """Return (data, findings, files, problems) for an API output folder."""
+    files, problems = [], []
+    request_entity, response_entity = _entity_names(schema)
+
+    def read(name, reader, empty):
+        return _read(data_dir / name, reader, files, problems, empty)
+
+    requests = read("requests.jsonl", read_jsonl, [])
+    responses = read("responses.jsonl", read_jsonl, [])
+    batch = _dict(read("batch_request.json", _read_object, {}))
+    batch_response = _dict(read("batch_response.json", _read_object, {}))
+    contracts = read("response_contract_cases.jsonl", read_jsonl, [])
+    outcomes = read("expected_validation_outcomes.csv", _read_rows, [])
+
+    def body(container, case):
+        value = _dict(container).get("body")
+        if not isinstance(value, dict):
+            problems.append(f"{case}: body is not an object")
+            return {}
+        return value
+
+    bodies, refs, classes = [], [], {}
+    for line in requests:
+        case = str(line.get("case_id"))
+        refs.append(case)
+        bodies.append(body(line.get("request"), case))
+        classes[case] = line.get("case_class")
+    items = _dict(batch.get("body")).get("items")
+    for index, item in enumerate(items if isinstance(items, list) else []):
+        case = f"{BATCH_ID}#{index}"
+        refs.append(case)
+        if not isinstance(item, dict):
+            problems.append(f"{case}: item is not an object")
+        bodies.append(_dict(item))
+
+    contract_refs, contract_bodies = [], []
+    for line in contracts:
+        case = str(line.get("case_id"))
+        contract_refs.append(case)
+        contract_bodies.append(body(line.get("response"), case))
+        classes[case] = line.get("case_class")
+
+    data = {request_entity: bodies, response_entity: contract_bodies}
+    case_refs = {request_entity: refs, response_entity: contract_refs}
+    findings = validate_records(schema, data, True, refs=case_refs)
+
+    errors = {case: set() for case in refs + contract_refs}
+    for finding in findings:
+        errors[finding.record_ref].add(f"{finding.field}:{finding.check}")
+    if len(errors) != len(refs) + len(contract_refs):
+        problems.append("case ids are not unique")
+
+    for case, kind in classes.items():
+        if kind != ("invalid" if errors[case] else "valid"):
+            problems.append(f"{case}: marked {kind} but validation disagrees")
+
+    _check_responses(schema, request_entity, response_entity, bodies, refs, errors,
+                     responses, batch_response, problems)
+    _check_outcomes(outcomes, errors, set(contract_refs), problems)
+    return data, findings, files, problems
+
+
+def _check_responses(schema, request_entity, response_entity, bodies, refs, errors,
+                     responses, batch_response, problems):
+    by_case = {str(r.get("case_id")): _dict(r.get("response")) for r in responses}
+    request_by_case = dict(zip(refs, bodies))
+    success_bodies = {}
+
+    def compare(case, response):
+        status = 422 if errors[case] else 201
+        if response.get("status") != status:
+            problems.append(f"{case}: response status {response.get('status')}, "
+                            f"expected {status}")
+        elif status == 422:
+            listed = _error_names(_dict(response.get("body", response)).get("errors"))
+            if listed != errors[case]:
+                problems.append(f"{case}: response errors {sorted(listed)}, "
+                                f"found {sorted(errors[case])}")
+
+    for case in refs:
+        if case.startswith(f"{BATCH_ID}#"):
+            continue
+        if case not in by_case:
+            problems.append(f"{case}: no response")
+            continue
+        compare(case, by_case[case])
+        if by_case[case].get("status") == 201:
+            success_bodies[case] = _dict(by_case[case].get("body"))
+    problems.extend(f"{case}: response without a request"
+                    for case in by_case if case not in request_by_case)
+
+    batch_cases = [c for c in refs if c.startswith(f"{BATCH_ID}#")]
+    results = _dict(batch_response.get("body")).get("results")
+    results = {_dict(r).get("index"): _dict(r)
+               for r in (results if isinstance(results, list) else [])}
+    if batch_cases:
+        if batch_response.get("status") != 207:
+            problems.append(f"batch status {batch_response.get('status')}, expected 207")
+        if sorted(results, key=str) != sorted(range(len(batch_cases)), key=str):
+            problems.append("batch results do not match the batch items one to one")
+        for index, case in enumerate(batch_cases):
+            result = results.get(index)
+            if result is None:
+                continue
+            compare(case, result)
+
+    # Success bodies must follow the response contract and echo the request.
+    cases = list(success_bodies)
+    contract_findings = validate_records(
+        schema, {response_entity: [success_bodies[c] for c in cases]}, True,
+        refs={response_entity: cases})
+    problems.extend(f"{f.record_ref}: 201 body fails {f.field}:{f.check}"
+                    for f in contract_findings)
+    for case in cases:
+        for name in ECHOED:
+            sent = request_by_case[case].get(name)
+            if sent is not None and success_bodies[case].get(name) != sent:
+                problems.append(f"{case}: 201 body does not echo {name}")
+
+
+def _check_outcomes(outcomes, errors, contract_cases, problems):
+    listed = set()
+    for row in outcomes:
+        case = row.get("case_id")
+        listed.add(case)
+        if case not in errors:
+            problems.append(f"{case}: in the outcome sheet but not in the data")
+            continue
+        failed = bool(errors[case])
+        if case in contract_cases:
+            status = "violates" if failed else "conforms"
+        else:
+            status = "422" if failed else "201"
+        expected = set(filter(None, (row.get("expected_errors") or "").split(";")))
+        if (row.get("expected_status") != status or expected != errors[case]
+                or row.get("case_class") != ("invalid" if failed else "valid")):
+            problems.append(f"{case}: outcome sheet disagrees with validation")
+    problems.extend(f"{case}: missing from the outcome sheet"
+                    for case in errors if case not in listed)
