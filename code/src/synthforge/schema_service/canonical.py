@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Union
 
@@ -52,14 +53,33 @@ def _path(loc: tuple) -> str:
     return out or "(schema)"
 
 
+FORMATS = ("canonical_json", "json_schema", "openapi", "csv_dictionary", "csv_template", "sql_ddl")
+
+
 def detect_format(text: str) -> str:
-    """Guess the format of schema text: ``canonical_json`` or ``sql_ddl``."""
-    head = text.lstrip("\ufeff \t\r\n")
+    """Guess the format of schema text: canonical_json, json_schema, openapi, csv_dictionary, csv_template or sql_ddl."""
+    head = text.lstrip("﻿ \t\r\n")
     if head.startswith("{"):
+        try:
+            data = json.loads(head)
+        except json.JSONDecodeError:
+            return "canonical_json"  # the canonical loader reports the line and column of the error
+        if isinstance(data, dict):
+            if "openapi" in data or "swagger" in data:
+                return "openapi"
+            if "entities" not in data and any(k in data for k in ("$schema", "properties", "$defs", "definitions", "allOf")):
+                return "json_schema"
         return "canonical_json"
-    if "create table" in text.lower():
+    if re.search(r"^\s*(openapi|swagger)\s*:", head, re.M | re.I):
+        return "openapi"
+    if re.search(r"\bcreate\s+table\b", text, re.I):
         return "sql_ddl"
-    raise SchemaImportError(["(schema): not canonical JSON and no CREATE TABLE found"])
+    first = head.split("\n", 1)[0]
+    if "," in first or ";" in first:
+        from .csv_import import is_dictionary
+        return "csv_dictionary" if is_dictionary(text) else "csv_template"
+    raise SchemaImportError(["(schema): format not recognised; expected canonical JSON, JSON Schema, OpenAPI "
+                             "(YAML or JSON), SQL DDL (CREATE TABLE) or a CSV data dictionary / template"])
 
 
 def load_canonical(source: Union[str, bytes, Path, dict[str, Any]]) -> Schema:

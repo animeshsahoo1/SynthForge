@@ -430,3 +430,17 @@ failures disagree and the accuracy criterion (20 %) suffers. The data is not wro
 - The only "unexplained" findings are the config's own `outlier` check (IQR, k=1.5) on `loan_items.days`, which is a skewed
   distribution with a long tail, so natural values (27 to 32) are flagged beside the planted 38 to 42. Not a bug; a config choice.
 - Validator needs `pyarrow` to read Parquet (organisers' P01 pack). Add it to the requirements.
+
+
+## 15. Schema importers (added 5 Dec)
+
+`import_schema(path_or_text, schema_id=None, entity_name=None)` now reads six formats and detects the format from the content:
+canonical JSON, SQL DDL, **JSON Schema**, **OpenAPI 3 (YAML or JSON)**, **CSV data dictionary** and **CSV template**.
+Each one returns the canonical `Schema` and a report (`guesses`, `skipped`). Tested against the organisers' files in `code/test/schema_data/test_format_importers.py`:
+the imported model equals the canonical JSON in every field the generator or validator reads, and the JSON Schema import generates the same rows as the canonical one.
+
+What the formats cannot carry (all listed in the report, never silent):
+- **Entity name**: JSON Schema, CSV and OpenAPI-inline have none; it is guessed (`shipment_event`, `event_registration`). Pass `entity_name="shipment_events"` to match a config.
+- **Rules**: read from `x-rules` (OpenAPI) and `Rule R01: a >= b` in a JSON Schema description. A CSV dictionary only *names* rules (`R01`), so they are listed to be added in the rule designer.
+- **Date and timestamp ranges** in OpenAPI (JSON Schema uses `x-minimum` / `x-maximum`), key and stream settings (guessed from names), and relationships between entities.
+- A **template** (header plus sample rows) has only guessed types; ranges, patterns and categories need a data dictionary.
