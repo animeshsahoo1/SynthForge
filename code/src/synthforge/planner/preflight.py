@@ -69,6 +69,8 @@ def _check_defects(schema: Mapping, config: Mapping, catalog: dict, problems: li
                            if r.get("relationship_id") == target["relationship"]), None)
         if entity is None and len(entities) == 1:
             entity = next(iter(entities))
+        if entity is None and "batch" in target:      # a whole batch (BATCH_SIZE_VIOLATION), not one entity
+            continue
         if entity not in entities:
             problems.append(_problem(where, f"target entity {entity!r} is not in the schema"))
             continue

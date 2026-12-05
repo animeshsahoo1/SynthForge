@@ -47,7 +47,10 @@ def test_four_configs_one_per_use_case():
 
 def test_copies_match_their_originals():
     for copy, original in (("etl_library_loans.json", "etl/config_defects.json"),
-                           ("api_hotel_bookings.json", "api/api_hotel_bookings_negative.json")):
+                           ("api_hotel_bookings.json", "api/api_hotel_bookings_negative.json"),
+                           ("api_hotel_bookings.json", "api/config.json"),
+                           ("form_workshop_signup.json", "form/config.json"),
+                           ("pipeline_greenhouse_readings.json", "pipeline/config.json")):
         assert (ROOT / "samples/configs" / copy).read_text() == (ROOT / "samples" / original).read_text(), copy
 
 
@@ -133,3 +136,15 @@ def test_compare_cycle_keeps_schema_order_without_crashing():
                     {"rule_id": "C2", "entity": "t", "type": "compare", "left": "done_at", "operator": ">=", "right": "sent_at"}]
     rows = list(generate(cyc, {"schema": {"path": "o"}, "seed": 1, "volume": {"t": 20}}, "t"))
     assert len(rows) == 20
+
+
+@pytest.mark.parametrize("mode", ["etl", "pipeline", "api", "form"])
+def test_big_sample_is_the_same_use_case_at_a_large_volume(mode):
+    """samples/<mode>/config_big.json is written by scripts/make_big_samples.py; it keeps the schema and defect types."""
+    small = json.loads((ROOT / "samples" / mode / ("config_defects.json" if mode == "etl" else "config.json")).read_text(encoding="utf-8"))
+    big = json.loads((ROOT / "samples" / mode / "config_big.json").read_text(encoding="utf-8"))
+    assert big["schema"] == small["schema"] and big["config_id"] == small["config_id"] + "-big"
+    assert [d["defect_id"] for d in big["defects"]] == [d["defect_id"] for d in small["defects"]]
+    assert big["seed"] != small["seed"]
+    schema = json.loads((ROOT / big["schema"]["path"]).read_text(encoding="utf-8"))
+    assert preflight(schema, big, plan=False)["problems"] == []

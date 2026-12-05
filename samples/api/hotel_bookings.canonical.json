@@ -132,7 +132,8 @@
           },
           "min_items": 0,
           "max_items": 5,
-          "description": "Optional extras, no repeats."
+          "description": "Optional extras, no repeats.",
+          "unique_items": true
         },
         {
           "name": "promo_code",

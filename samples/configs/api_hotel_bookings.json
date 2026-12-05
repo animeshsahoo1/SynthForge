@@ -20,13 +20,15 @@
         "B01",
         "B02",
         "B03"
-      ]
+      ],
+      "max_items": 25
     },
     "response_contract_cases": {
       "valid": 3,
       "invalid_from": [
         "C01",
-        "C02"
+        "C02",
+        "D21"
       ]
     }
   },
@@ -231,6 +233,99 @@
       "count": 1,
       "params": {
         "value": "ON_HOLD"
+      }
+    },
+    {
+      "id": "D14",
+      "defect_id": "ARRAY_DUPLICATE_ITEMS",
+      "target": {
+        "entity": "booking_request",
+        "field": "extras"
+      },
+      "count": 1,
+      "expected_status": 422
+    },
+    {
+      "id": "D15",
+      "defect_id": "UNKNOWN_FIELD",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "name": "discount_pct"
+      },
+      "expected_status": 422
+    },
+    {
+      "id": "D16",
+      "defect_id": "MALFORMED_JSON",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "variant": "trailing_comma"
+      },
+      "expected_status": 400
+    },
+    {
+      "id": "D17",
+      "defect_id": "WRONG_CONTENT_TYPE",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "value": "text/plain"
+      },
+      "expected_status": 415
+    },
+    {
+      "id": "D18",
+      "defect_id": "MISSING_REQUIRED_HEADER",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "header": "Idempotency-Key"
+      },
+      "expected_status": 400
+    },
+    {
+      "id": "D19",
+      "defect_id": "IDEMPOTENCY_REPLAY",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "expected_status": [
+        201,
+        409
+      ]
+    },
+    {
+      "id": "D20",
+      "defect_id": "BATCH_SIZE_VIOLATION",
+      "target": {
+        "batch": "extra"
+      },
+      "count": 1,
+      "params": {
+        "side": "above"
+      },
+      "expected_status": 413
+    },
+    {
+      "id": "D21",
+      "defect_id": "RESPONSE_CONTRACT_BREAK",
+      "target": {
+        "entity": "booking_confirmation"
+      },
+      "count": 1,
+      "params": {
+        "variant": "missing_required"
       }
     }
   ],

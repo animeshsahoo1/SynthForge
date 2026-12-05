@@ -7,7 +7,10 @@ def build_report(schema, config, data, findings, ledger, files, problems,
                  rows, missed, unexplained):
     """rows are the ledger rows that expect a finding."""
     failures = [f for f in findings if not f.flag]
-    bad_rows = {(f.entity, f.record_position) for f in failures if f.record_position}
+    # API mode: a body that does not parse leaves no row, so later requests shift down and share a position with it;
+    # the request id (API-007, BATCH-01#3, ...) is what tells the rows apart there.
+    by_ref = config.get("mode") == "api"
+    bad_rows = {(f.entity, (f.record_ref if by_ref and f.record_ref else f.record_position)) for f in failures if f.record_position}
     bad_per_entity = Counter(entity for entity, _ in bad_rows)
     total = sum(map(len, data.values()))
     expected = Counter((r["entity"], r["expected_check"]) for r in rows)

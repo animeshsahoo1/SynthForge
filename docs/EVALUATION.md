@@ -4,7 +4,7 @@ Made by `python -m synthforge.report.evaluate` (or `python scripts/evaluate.py`)
 
 | Config | Mode | Records | Planted | Validator | Conformance | Recall | Precision | Quality mix | Ref. integrity | Formats | Reproducible | Coverage | Result |
 |---|---|---:|---:|---|---:|---:|---:|---|---|---|---|---:|---|
-| `api_hotel_bookings.json` | api | 37 | 18 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 6/6 parse, csv, json, jsonl | yes | n/a | PASS |
+| `api_hotel_bookings.json` | api | 44 | 26 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 8/8 parse, csv, json, jsonl | yes | n/a | PASS |
 | `etl_library_loans.json` | dataset | 582 | 59 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | all match | 26/26 parse, csv, json, jsonl, sql_insert, xlsx, xml | yes | 10.9% | PASS |
 | `form_workshop_signup.json` | dataset | 120 | 21 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 4/4 parse, csv, json, xlsx, xml | yes | 26.4% | PASS |
 | `pipeline_greenhouse_readings.json` | pipeline | 564 | 108 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 11/11 parse, jsonl | yes | n/a | PASS |
@@ -21,14 +21,14 @@ Made by `python -m synthforge.report.evaluate` (or `python scripts/evaluate.py`)
 
 ## `api_hotel_bookings.json` (API-hotel-bookings-negative)
 
-Seed 20261207, fingerprint `0dc608efe620825f…`.
+Seed 20261207, fingerprint `2cd59c6a0686137d…`.
 
 | Entity | Expected validity | Measured |
 |---|---:|---:|
-| booking_request | 50.0% | 50.0% |
-| booking_confirmation | 60.0% | 60.0% |
+| booking_request | 39.5% | 39.5% |
+| booking_confirmation | 50.0% | 50.0% |
 
-Planted row defects 18, caught 18, false alarms 0, wrong check name 0, batch-level defects 0.
+Planted row defects 26, caught 26, false alarms 0, wrong check name 0, batch-level defects 0.
 
 ## `etl_library_loans.json` (ETL-library-loans-defects)
 

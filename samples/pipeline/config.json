@@ -1,16 +1,16 @@
 {
-  "config_id": "P03-shipment-events-pipeline",
+  "config_id": "PIPE-greenhouse-readings",
   "config_version": "1.0.0",
   "mode": "pipeline",
-  "description": "Event pipeline mode: 12 hourly partitions with checkpoints, a missing batch, re-delivered duplicates, late events, a volume spike, a timestamp gap, a distribution shift and schema drift to version 2.0.0.",
+  "description": "Pipeline mode for Team T38's fictional greenhouse sensor stream: 12 hourly batches with a missing batch, a volume spike, a timestamp gap, a distribution shift, duplicates, late arrivals, schema drift to 2.0.0 and value defects, with checkpoint ids.",
   "schema": {
-    "path": "samples/pipeline/shipment_event.v1.canonical.json",
+    "path": "samples/pipeline/greenhouse_readings.v1.canonical.json",
     "format": "canonical_json"
   },
-  "seed": 20261124,
+  "seed": 20261208,
   "profile": "anomaly_rich",
   "pipeline": {
-    "stream": "shipment_events",
+    "stream": "sensor_readings",
     "start": "2026-11-24T00:00:00Z",
     "batches": 12,
     "batch_minutes": 60,
@@ -19,51 +19,33 @@
       0,
       50
     ],
-    "shipments": 60,
     "allowed_lateness_minutes": 60,
-    "checkpoint_start": 101,
+    "checkpoint_start": 201,
     "partitioning": "ingest_date=YYYY-MM-DD/hour=HH/part-00000.jsonl",
     "checkpoint_log": "_checkpoints.jsonl"
   },
   "distributions": {
-    "event_type": {
-      "type": "weighted",
-      "weights": {
-        "PICKED_UP": 15,
-        "IN_TRANSIT": 45,
-        "OUT_FOR_DELIVERY": 20,
-        "DELIVERED": 17,
-        "EXCEPTION": 3
-      }
-    },
-    "carrier_code": {
-      "type": "weighted",
-      "weights": {
-        "CX1": 40,
-        "CX2": 30,
-        "CX3": 20,
-        "CX4": 10
-      }
-    },
-    "weight_kg": {
+    "humidity_pct": {
       "type": "normal",
-      "mean": 6,
-      "stddev": 1.5,
-      "min": 0.1,
-      "max": 70
+      "mean": 65,
+      "stddev": 6,
+      "min": 40,
+      "max": 90
     },
-    "tags.count": {
+    "temperature_c": {
+      "type": "normal",
+      "mean": 22,
+      "stddev": 2,
+      "min": 12,
+      "max": 32
+    },
+    "reading_state": {
       "type": "weighted",
       "weights": {
-        "0": 50,
-        "1": 35,
-        "2": 15
+        "OK": 85,
+        "CALIBRATING": 10,
+        "OFFLINE": 5
       }
-    },
-    "ingest_delay_seconds": {
-      "type": "uniform",
-      "min": 5,
-      "max": 540
     }
   },
   "quality_mix": {
@@ -84,10 +66,10 @@
         "from_batch": 10
       },
       "params": {
-        "to_schema": "samples/pipeline/shipment_event.v2.canonical.json",
+        "to_schema": "samples/pipeline/greenhouse_readings.v2.canonical.json",
         "changes": [
-          "weight_kg renamed to weight_grams (integer grams)",
-          "new optional field temperature_c"
+          "humidity_pct replaced by humidity_ratio (0-1)",
+          "new optional field co2_ppm"
         ]
       }
     },
@@ -116,11 +98,11 @@
       "defect_id": "DISTRIBUTION_SHIFT",
       "target": {
         "batch": 3,
-        "field": "weight_kg"
+        "field": "humidity_pct"
       },
       "params": {
-        "mean": 24,
-        "stddev": 2
+        "mean": 97,
+        "stddev": 1
       }
     },
     {
@@ -152,7 +134,7 @@
       "id": "S08",
       "defect_id": "INVALID_ENUM",
       "target": {
-        "field": "event_type",
+        "field": "zone",
         "batches": [
           0,
           1,
@@ -164,14 +146,14 @@
       },
       "count": 3,
       "params": {
-        "value": "LOST"
+        "value": "CACTUS"
       }
     },
     {
       "id": "S09",
       "defect_id": "OUT_OF_RANGE",
       "target": {
-        "field": "weight_kg",
+        "field": "temperature_c",
         "batches": [
           0,
           1,
@@ -190,7 +172,7 @@
       "id": "S10",
       "defect_id": "MALFORMED_DATE",
       "target": {
-        "field": "event_time",
+        "field": "read_at",
         "batches": [
           0,
           1,
@@ -206,7 +188,7 @@
       "id": "S11",
       "defect_id": "MISSING_FIELD",
       "target": {
-        "field": "shipment_id",
+        "field": "sensor_id",
         "batches": [
           0,
           1,
@@ -236,9 +218,9 @@
     },
     {
       "id": "S13",
-      "defect_id": "ILLEGAL_CHARACTERS",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
       "target": {
-        "field": "location.city",
+        "rule": "R02",
         "batches": [
           0,
           1,
@@ -248,10 +230,23 @@
           9
         ]
       },
-      "count": 1,
-      "params": {
-        "chars": "<>"
-      }
+      "count": 2
+    },
+    {
+      "id": "S14",
+      "defect_id": "ENUM_CASE_MISMATCH",
+      "target": {
+        "field": "zone",
+        "batches": [
+          0,
+          1,
+          2,
+          4,
+          6,
+          9
+        ]
+      },
+      "count": 2
     }
   ],
   "anomaly_checks": [
@@ -262,9 +257,9 @@
     },
     {
       "check": "distribution_drift",
-      "field": "weight_kg",
+      "field": "humidity_pct",
       "method": "batch mean > factor x median of batch means",
-      "factor": 2,
+      "factor": 1.3,
       "min_values": 10
     },
     {

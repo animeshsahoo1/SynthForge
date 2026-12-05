@@ -4,15 +4,15 @@
     "config_id": "API-hotel-bookings-negative",
     "mode": "api",
     "seed": 20261207,
-    "records": 37,
-    "ledger_rows": 18,
+    "records": 44,
+    "ledger_rows": 26,
     "validator": {
       "status": "PASS",
       "missed": 0,
       "unexplained": 0
     },
     "schema_conformance": {
-      "untouched_rows": 19,
+      "untouched_rows": 18,
       "unexplained_findings": 0,
       "rate": 1.0
     },
@@ -125,22 +125,70 @@
           "defect_id": "INVALID_ENUM",
           "requested": 1,
           "actual": 1
+        },
+        {
+          "id": "D14",
+          "defect_id": "ARRAY_DUPLICATE_ITEMS",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D15",
+          "defect_id": "UNKNOWN_FIELD",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D16",
+          "defect_id": "MALFORMED_JSON",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D17",
+          "defect_id": "WRONG_CONTENT_TYPE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D18",
+          "defect_id": "MISSING_REQUIRED_HEADER",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D19",
+          "defect_id": "IDEMPOTENCY_REPLAY",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D20",
+          "defect_id": "BATCH_SIZE_VIOLATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D21",
+          "defect_id": "RESPONSE_CONTRACT_BREAK",
+          "requested": 1,
+          "actual": 1
         }
       ],
       "rules_short": [],
       "expected_validity": {
-        "booking_request": 0.5,
-        "booking_confirmation": 0.6
+        "booking_request": 0.3947,
+        "booking_confirmation": 0.5
       },
       "measured_validity": {
-        "booking_request": 0.5,
-        "booking_confirmation": 0.6
+        "booking_request": 0.3947,
+        "booking_confirmation": 0.5
       },
       "validity_match": true
     },
     "anomaly_accuracy": {
-      "planted": 18,
-      "caught": 18,
+      "planted": 26,
+      "caught": 26,
       "missed": 0,
       "recall": 1.0,
       "precision": 1.0,
@@ -150,8 +198,8 @@
     },
     "referential_integrity": [],
     "formats": {
-      "files": 6,
-      "parsed_ok": 6,
+      "files": 8,
+      "parsed_ok": 8,
       "formats": [
         "csv",
         "json",
@@ -160,7 +208,7 @@
       "problems": []
     },
     "reproducible": true,
-    "fingerprint": "0dc608efe620825f2a86611c5c169ea5b1e6c6195c14af34ace9fccbcd5bc660"
+    "fingerprint": "2cd59c6a0686137d4cd56b0179e01f3ed96fbb14c19fffccd7f73403776a5855"
   },
   {
     "config": "etl_library_loans.json",
