@@ -19,6 +19,7 @@ npm run dev        # http://localhost:5173
 | `npm run dev` | Dev server. Proxies `/api` to `http://localhost:8080` (used in live mode). |
 | `npm run build` | Type-check, then production build into `dist/`. |
 | `npm test` | Vitest (offline): unit, component and end-to-end journey tests for all four modes. |
+| `npm run e2e` | Real-browser end-to-end test (system Chrome via playwright-core) of all four modes through the production build. Run `npm run build` first. Screenshots go to `e2e/screens/` (git-ignored); set `E2E_SHOTS` to change it. |
 | `npm run typecheck` | `tsc --noEmit` only. |
 | `npm run preview` | Serve the production build locally. |
 
