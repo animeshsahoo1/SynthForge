@@ -53,14 +53,24 @@ def _value(f: Mapping[str, Any], rng: random.Random, i: int) -> Any:
     return f"{f.get('name', 'v')}-{i}"
 
 
-def generate(schema: Mapping[str, Any], config: Mapping[str, Any], entity_name: str) -> Iterable[dict]:
+def generate_chunk(schema: Mapping[str, Any], config: Mapping[str, Any], entity_name: str,
+                   start: int, stop: int) -> Iterable[dict]:
+    """Rows number start..stop-1. Each row is seeded by its own number, so any split gives the same rows."""
     entity = next(e for e in schema["entities"] if e["name"] == entity_name)
     seed = config.get("seed", 0)
-    for i in range(entity_volume(config, entity_name)):
+    for i in range(start, stop):
         row: dict[str, Any] = {"_row_id": i, "_position": i + 1}
         for f in entity.get("fields", []):
             row[f["name"]] = _value(f, _rng(seed, entity_name, i, f["name"]), i)
         yield row
+
+
+def volume(schema: Mapping[str, Any], config: Mapping[str, Any], entity_name: str) -> int:
+    return entity_volume(config, entity_name)
+
+
+def generate(schema: Mapping[str, Any], config: Mapping[str, Any], entity_name: str) -> Iterable[dict]:
+    return generate_chunk(schema, config, entity_name, 0, entity_volume(config, entity_name))
 
 
 def make_plan(schema: Mapping[str, Any], config: Mapping[str, Any]) -> dict:

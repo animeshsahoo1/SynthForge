@@ -7,6 +7,7 @@ Target from the problem setter: **100,000+ rows in under 30 seconds**.
 ```bash
 PYTHONPATH=code/src python scripts/bench.py 100000 csv
 PYTHONPATH=code/src python scripts/bench.py 100000 csv json jsonl sql
+SYNTHFORGE_WORKERS=4 PYTHONPATH=code/src python scripts/bench.py 100000 csv     # parallel generation
 ```
 
 The script runs the whole runner (generate → inject → write → manifest) on one 10-field table
@@ -27,6 +28,17 @@ stand-ins for generation and injection (the real generator will replace them, so
 | 100,000 | SQLite database + PostgreSQL script | 7.5 | 46.1 MB |
 | 100,000 | XLSX + XML | 10.4 | 52.3 MB |
 
+Parallel generation (`config.runner.workers`), 100,000 rows, same machine (10 cores):
+
+| Workers | CSV | CSV + JSON + JSONL + SQL |
+|---|---|---|
+| 1 | 6.8 s | 10.2 s |
+| 2 | 3.4 s | |
+| 4 | 2.3 s | 5.9 s |
+| 8 | 1.9 s | |
+
+Output files are byte for byte the same whatever the number of workers (tested).
+
 Where the time goes (100,000 rows): writing CSV takes 0.8 s, JSON 1.4 s, JSON Lines 1.3 s. The rest is generation,
 so faster generation gives the largest gain.
 
@@ -39,7 +51,13 @@ so faster generation gives the largest gain.
 - **Same output however it is produced.** A test checks that the cached path and the regenerate path give the same
   pack fingerprint.
 
+- **Parallel generation, same output.** With `runner.workers` > 1 (or `"auto"`), rows are generated in chunks
+  (`runner.chunk_rows`, default 10,000) by a process pool and handed on in their original order; injection and
+  writing stay in one process. At most 2 x workers chunks are in flight, so memory stays bounded. It needs the
+  generator to offer `generate_chunk(schema, config, entity, start, stop)` and `volume(...)`; without them the
+  runner uses one process.
+
 ## Next steps (not built)
 
-- Parallel generation in chunks (process pool), with per-chunk seeds so output is unchanged.
+- Module 1's generator can add `generate_chunk` and `volume` (rows seeded by their own number) to get the speed-up.
 - Re-measure with the real generator, injector and validator after integration.

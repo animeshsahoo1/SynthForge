@@ -2,13 +2,15 @@
 
 Usage:  PYTHONPATH=code/src python scripts/bench.py [rows] [formats...]
         PYTHONPATH=code/src python scripts/bench.py 100000 csv
+        SYNTHFORGE_WORKERS=4 PYTHONPATH=code/src python scripts/bench.py 100000 csv   (parallel generation)
 
 Measures the full runner (generate -> inject -> write -> manifest) with whatever stage
-functions are wired in runner.Stages (stand-ins until the real modules land), single process.
+functions are wired in runner.Stages (stand-ins until the real modules land).
 """
 
 from __future__ import annotations
 
+import os
 import platform
 import sys
 import tempfile
@@ -38,7 +40,8 @@ SCHEMA = {
 def main() -> None:
     rows = int(sys.argv[1]) if len(sys.argv) > 1 else 100_000
     formats = sys.argv[2:] or ["csv"]
-    config = {"config_id": "bench", "seed": 1, "volume": {"transactions": rows}, "outputs": {"formats": formats}}
+    config = {"config_id": "bench", "seed": 1, "volume": {"transactions": rows}, "outputs": {"formats": formats},
+              "runner": {"workers": int(os.environ.get("SYNTHFORGE_WORKERS", "1"))}}
     with tempfile.TemporaryDirectory() as tmp:
         start = time.perf_counter()
         result = run(SCHEMA, config, Path(tmp) / "pack")
@@ -46,7 +49,7 @@ def main() -> None:
         size = sum(f["bytes"] for f in result.files)
     print(f"rows={rows} formats={','.join(formats)} seconds={seconds:.2f} "
           f"rows_per_s={rows * len(formats) / seconds:,.0f} bytes={size:,} "
-          f"python={platform.python_version()} machine={platform.machine()}")
+          f"workers={config['runner']['workers']} python={platform.python_version()} machine={platform.machine()}")
 
 
 if __name__ == "__main__":

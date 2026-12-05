@@ -25,6 +25,7 @@ from synthforge.pack import PackLayout, build_manifest, write_ledger, write_mani
 from synthforge.writers import CHECK_PACK_FORMATS, ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity, write_sql_checks
 
 from . import standins
+from .parallel import chunk_rows, make_pool, parallel_rows, worker_count
 
 
 DEFAULT_CACHE_ROWS = 200_000   # per entity; above this, extra formats regenerate from the seed
@@ -36,6 +37,15 @@ class Stages:
     generate: Callable[[Mapping, Mapping, str], Iterable[dict]] = standins.generate
     inject: Callable[..., tuple[Iterable[dict], list]] = standins.inject
     validate: Callable[[Path], Mapping[str, Any] | None] | None = None
+    # optional, for parallel generation (runner.parallel); None = single process only
+    volume: Callable[[Mapping, Mapping, str], int] | None = standins.volume
+    generate_chunk: Callable[..., Iterable[dict]] | None = standins.generate_chunk
+
+    def __post_init__(self) -> None:
+        # a custom generate without its own chunk functions must not be paired with the stand-in's
+        if self.generate is not standins.generate and self.generate_chunk is standins.generate_chunk:
+            self.generate_chunk = None
+            self.volume = None
 
 
 @dataclass
@@ -77,14 +87,22 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
     cache_limit = int((config.get("runner") or {}).get("cache_rows_up_to", DEFAULT_CACHE_ROWS))
     cache: dict[str, list[dict]] = {}
 
+    workers = worker_count(config)
+    pool = make_pool(workers) if workers > 1 and stages.generate_chunk and stages.volume else None
+
+    def generated(name: str) -> Iterable[dict]:
+        if pool is None:
+            return stages.generate(schema, config, name)
+        return parallel_rows(pool, stages.generate_chunk, schema, config, name,
+                             stages.volume(schema, config, name), chunk_rows(config), 2 * workers)
+
     def rows_for(name: str) -> Iterable[dict]:
         if name in cache:                      # small entity: reuse first pass for other formats
             yield from cache[name]
             return
         first = name not in first_pass_done
         first_pass_done.add(name)
-        rows, ledger_out = stages.inject(schema, config, plan, name,
-                                         stages.generate(schema, config, name))
+        rows, ledger_out = stages.inject(schema, config, plan, name, generated(name))
         kept: list[dict] | None = [] if first and cache_limit > 0 else None
         n = 0
         for row in rows:
@@ -100,20 +118,11 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
             if kept is not None:
                 cache[name] = kept
 
-    for fmt in supported:
-        note(f"writing {fmt}")
-        if fmt in SCHEMA_WRITERS:
-            writer = SCHEMA_WRITERS[fmt]
-            target = layout.schema_file(fmt, schema.get("schema_id", "data"))
-            files.append(writer(target, schema, rows_for))
-            if fmt in CHECK_PACK_FORMATS:     # <schema_id>.checks.sql, never the same name as the data file
-                files.append(write_sql_checks(target.with_name(target.name.rsplit(".", 1)[0] + ".checks.sql"),
-                                              schema, fmt))
-            continue
-        for name in order:
-            info = write_entity(fmt, layout.data_path(fmt, name), entities[name], rows_for(name))
-            counts.setdefault(name, info["records"])
-            files.append(info)
+    try:
+        _write_all(supported, note, layout, schema, entities, order, rows_for, counts, files)
+    finally:
+        if pool is not None:
+            pool.shutdown(cancel_futures=True)
 
     files.append(write_ledger(layout.ledger_path, ledger, pack_id=str(config.get("config_id", ""))))
     manifest = build_manifest(layout=layout, schema=schema, config=config, files=files,
@@ -133,3 +142,20 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
 
     zip_path = write_zip(layout.root, layout.root.parent / f"{layout.root.name}.zip") if make_zip else None
     return RunResult(layout.root, manifest, files, len(ledger), skipped, zip_path)
+
+
+def _write_all(supported, note, layout, schema, entities, order, rows_for, counts, files) -> None:
+    for fmt in supported:
+        note(f"writing {fmt}")
+        if fmt in SCHEMA_WRITERS:
+            writer = SCHEMA_WRITERS[fmt]
+            target = layout.schema_file(fmt, schema.get("schema_id", "data"))
+            files.append(writer(target, schema, rows_for))
+            if fmt in CHECK_PACK_FORMATS:     # <schema_id>.checks.sql, never the same name as the data file
+                files.append(write_sql_checks(target.with_name(target.name.rsplit(".", 1)[0] + ".checks.sql"),
+                                              schema, fmt))
+            continue
+        for name in order:
+            info = write_entity(fmt, layout.data_path(fmt, name), entities[name], rows_for(name))
+            counts.setdefault(name, info["records"])
+            files.append(info)

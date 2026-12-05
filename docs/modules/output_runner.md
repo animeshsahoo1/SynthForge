@@ -6,7 +6,8 @@
 
 - **Runner** (`runner.run`): plan → generate → inject → write → manifest → validate, streaming rows to disk.
   Entities up to 200,000 rows are generated once for all formats; larger ones are regenerated from the seed per
-  format, so memory stays flat and the output is identical.
+  format, so memory stays flat and the output is identical. With `runner.workers` > 1, generation runs in a process
+  pool in ordered chunks (same bytes as one process); see `docs/PERFORMANCE.md`.
 - **Writers**: CSV, JSON, JSON Lines, SQL INSERT (parents first), XLSX and XML (standard library only). API files (requests, responses, expected outcomes,
   batch, contract cases) and pipeline files (hourly partitions, checkpoint log).
   Conventions follow the organisers' samples: dotted columns for nested objects, `|`-joined arrays, empty cell for
