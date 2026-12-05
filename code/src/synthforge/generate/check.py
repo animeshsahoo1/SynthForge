@@ -44,7 +44,8 @@ def _check_volumes(schema: Schema, config: Config, problems: list[str]) -> None:
         volume = config.volume.get(entity.name)
         where = f"volume.{entity.name}"
         if volume is None:
-            problems.append(f"{where}: no volume given for entity {entity.name!r}")
+            if entity.name not in _period_entities(config):
+                problems.append(f"{where}: no volume given for entity {entity.name!r}")
         elif isinstance(volume, int):
             if volume < 0:
                 problems.append(f"{where}: {volume} is negative")
@@ -57,6 +58,13 @@ def _check_volumes(schema: Schema, config: Config, problems: list[str]) -> None:
             problems.append(f"volume.{rel.child}: {child} rows need parents, but {rel.parent} has 0 rows ({rel.relationship_id})")
         if isinstance(child, int) and isinstance(parent, int) and rel.cardinality == "one_to_one" and child > parent:
             problems.append(f"volume.{rel.child}: {child} rows but only {parent} {rel.parent} for one-to-one {rel.relationship_id}")
+
+
+def _period_entities(config: Config) -> set[str]:
+    """Entities whose size comes from period_seeding (see relations.PeriodPlan)."""
+    raw = (config.model_extra or {}).get("period_seeding")
+    items = raw if isinstance(raw, list) else [raw] if raw else []
+    return {str(i["field"]).split(".", 1)[0] for i in items if isinstance(i, dict) and isinstance(i.get("field"), str)}
 
 
 def _check_child_volume(schema: Schema, entity: str, volume: ChildVolume, where: str, problems: list[str]) -> None:
