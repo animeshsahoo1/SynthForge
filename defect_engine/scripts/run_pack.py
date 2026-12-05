@@ -8,9 +8,24 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from defect_engine import engine  # noqa: E402
-from defect_engine.adapters import packs  # noqa: E402
+from defect_engine.adapters import api_rows, packs  # noqa: E402
 from defect_engine.catalog import load_catalog  # noqa: E402
 from defect_engine.ledger import write_ledger  # noqa: E402
+from defect_engine.providers import api  # noqa: E402
+
+
+def write_json(path: Path, content) -> None:
+    path.write_text(json.dumps(content, indent=2, default=str) + "
+", encoding="utf-8", newline="
+")
+
+
+def run_api(pack, schema, config, catalog, out):
+    rows = api_rows.read_api_pack(packs.pack_dir(pack), schema)
+    result = api.run(schema, config, catalog, rows, packs.profile(config.profile), pack_id=pack)
+    write_ledger(out / "anomaly_ledger.csv", result.ledger)
+    write_json(out / "cases.json", result.cases)
+    return result
 
 
 def run(pack: str, seed=None, out: Path | None = None):
@@ -19,6 +34,9 @@ def run(pack: str, seed=None, out: Path | None = None):
         config.seed = seed
     schema = packs.pack_schema(pack)
     catalog = load_catalog(packs.SAMPLE / "02_generation_config" / "defect_catalog.json")
+    out = out or ROOT / "out" / pack
+    if config.mode == "api":
+        return run_api(pack, schema, config, catalog, out)
     rows = packs.clean_rows(pack)
     plan = engine.make_plan(schema, config, catalog, rows, packs.profile(config.profile))
     result = engine.inject(schema, config, catalog, rows, plan, pack_id=pack)

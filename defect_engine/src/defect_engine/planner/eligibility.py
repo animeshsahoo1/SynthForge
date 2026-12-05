@@ -19,8 +19,8 @@ NO_ABSENT_KEYS = {"csv", "xlsx"}
 
 
 def protected_fields(schema, entity: str) -> set:
-    """Keys whose change would cascade: primary keys and keys other tables point at."""
-    names = set(schema.entity(entity).primary_key)
+    """Keys whose change would cascade: keys other tables point at, and keys that tie a line to a summed parent."""
+    names = summed_child_keys(schema, entity)
     for r in schema.relationships:
         if r.parent == entity:
             names.update(r.parent_key)
@@ -69,6 +69,8 @@ def reason_never(schema, config, planned) -> str | None:
         return f"{planned.field} is optional, so no check would fail"
     if defect != "BROKEN_FOREIGN_KEY" and planned.field in protected_fields(schema, entity.name):
         return f"{planned.field} is a key; changing it would cascade"
+    if defect in ("VALUE_OUTLIER", "BOUNDARY_VALUE") and planned.field in entity.primary_key:
+        return f"{planned.field} is the primary key"
     if defect in ("VALUE_OUTLIER", "BOUNDARY_VALUE") and planned.field in derived_targets(schema, entity.name):
         return f"{planned.field} is derived and would be recalculated"
     if defect == "BROKEN_FOREIGN_KEY":
