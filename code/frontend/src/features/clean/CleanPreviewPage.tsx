@@ -7,7 +7,7 @@ import { ClassLegend, DataTable } from '@/components/DataTable';
 import { api } from '@/lib/api';
 import { useDraft } from '@/state/draft';
 import { useEnsureScenario } from '@/state/useScenario';
-import { RelationshipDiagram } from './RelationshipDiagram';
+import { ChenDiagram } from './ChenDiagram';
 
 export function CleanPreviewPage() {
   const { draft, dispatch } = useDraft();
@@ -51,10 +51,10 @@ export function CleanPreviewPage() {
         </PanelCard>
       )}
 
-      {schema.relationships.length > 0 && (
-        <PanelCard title="Relationship view">
-          <RelationshipDiagram schema={schema} counts={counts} />
-          <div className="mt-3 overflow-x-auto">
+      {schema.entities.length > 0 && (
+        <PanelCard title="Entity-relationship diagram (Chen notation)">
+          <ChenDiagram schema={schema} counts={counts} />
+          {schema.relationships.length > 0 && <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[30rem] text-left text-sm">
               <caption className="sr-only">Relationships</caption>
               <thead className="border-b border-line text-xs uppercase text-muted"><tr><th className="py-1.5 pr-3">Id</th><th className="pr-3">Parent</th><th className="pr-3">Child</th><th className="pr-3">Cardinality</th><th>Parent required</th></tr></thead>
@@ -62,7 +62,7 @@ export function CleanPreviewPage() {
                 <tr key={r.relationship_id} className="border-b border-line/60"><td className="py-1.5 pr-3 font-mono">{r.relationship_id}</td><td className="pr-3">{r.parent}</td><td className="pr-3">{r.child}</td><td className="pr-3">{r.cardinality.replace(/_/g, ' ')}</td><td>{r.optional_parent ? 'Optional' : 'Required'}</td></tr>
               ))}</tbody>
             </table>
-          </div>
+          </div>}
         </PanelCard>
       )}
     </StepFrame>

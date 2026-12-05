@@ -51,7 +51,7 @@ describe('Clean Preview step', () => {
 
   it('renders the relationship view (diagram and table) for relational schemas', async () => {
     await renderClean('etl');
-    expect(await screen.findByRole('img', { name: /Entity relationship diagram: suppliers to products/ })).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: /Entity relationship diagram in Chen notation.*suppliers to products/ })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Relationships' })).toBeInTheDocument();
   });
 
