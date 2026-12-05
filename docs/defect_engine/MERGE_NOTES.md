@@ -1,6 +1,8 @@
 # Merge notes
 
-Everything needed to merge this folder into `code/src/synthforge/`. Nothing here has been done yet.
+**Status (5 Dec): merged.** The package now lives in `code/src/synthforge/defects/` (stand-ins `schema.py`, `config.py`, `rng.py`, `rows.py`, `rules.py`, `events.py`, `api_rows.py` are still in `adapters/`; the runner stages in `code/src/synthforge/planner/` feed it module 1's rows). See `docs/modules/defects.md` for what changed and what is open.
+
+Original plan, kept for reference (paths below are his, before the move):
 
 ## Steps
 

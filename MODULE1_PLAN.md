@@ -373,3 +373,8 @@ ETL flow. Inputs fail with a clear `path: reason` message; outputs are exactly w
 - **For module 3:** the organisers' configs name the SQL format `sql_insert` (output path `output/data/sql_insert/<schema>_inserts.sql`),
   but the writer is registered as `sql` and its path is `data/sql/<schema_id>.sql`, so `sql_insert` is reported as skipped.
   XML, Parquet and XLSX writers are not built yet (their own note says so).
+
+- **Defect engine (module 2), merged 5 Dec:** `arpit/dev` is merged and lives in `synthforge/defects/`; `synthforge/planner/` feeds it our rows
+  and gives the runner `make_plan` and `inject`. Fixed on the way: dates as real objects, and out-of-range values on unique fields.
+  `python -m synthforge.planner ../samples/etl/config_defects.json` shows the defects. Details and open items: `docs/modules/defects.md`.
+
