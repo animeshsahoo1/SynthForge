@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from ..adapters.rng import stream
+from .eligibility import summed_child_keys
 from .precedence import budget, resolve, round_half_up, scoped
 
 BATCH_DEFECTS = {"MISSING_BATCH", "VOLUME_SPIKE", "TIMESTAMP_GAP", "DISTRIBUTION_SHIFT", "SCHEMA_DRIFT"}
@@ -83,6 +84,8 @@ class _Orphans:
 
     def candidates(self, rule):
         rel = self.schema.relationship(rule.target["relationship"])
+        if summed_child_keys(self.schema, rel.parent):  # removing it would also break its own parent's total
+            return rel, [], {}
         children = {}
         for i, row in enumerate(self.rows[rel.child]):
             children.setdefault(tuple(row.get(k) for k in rel.child_key), []).append(i)
