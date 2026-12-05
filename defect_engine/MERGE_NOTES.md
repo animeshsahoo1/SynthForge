@@ -35,3 +35,15 @@ Filled in as phases finish; completed in phase 11. Nothing here is done before m
 | G13 | 1, 5 | Good-data % field and UI input |
 | G18 | 4 | Root-cause handling for duplicate-key copies |
 | Shortfalls | 3, 4 | Structure `requested`, `actual`, `reason` in manifest and report |
+
+## Current interface (after phase 7)
+
+```python
+plan   = engine.make_plan(schema, config, catalog, rows, profile)          # rows: {entity: [row dict]}
+result = engine.inject(schema, config, catalog, rows, plan, pack_id=None)  # input rows are not modified
+result.rows      # {entity: [row dict]} after injection, in output order
+result.ledger    # [LedgerEntry]; write with ledger.write_ledger(path, result.ledger)
+result.report    # record_counts, applied_rules, quality_mix, expected_failures_by_check, shortfalls
+```
+
+Also move at merge: `apply.py`, `engine.py`, `fields.py` (check whether person 1 or 4 already has equivalents).

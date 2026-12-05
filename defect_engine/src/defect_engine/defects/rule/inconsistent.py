@@ -6,16 +6,8 @@ from ..base import Defect
 from ..registry import register
 
 
-def children_of(schema, rule, parent, rows) -> list:
-    if rule["type"] != "derived_sum":
-        return []
-    rel = schema.relationship(rule["relationship"])
-    key = tuple(parent.get(k) for k in rel.parent_key)
-    return [r for r in rows[rel.child] if tuple(r.get(k) for k in rel.child_key) == key]
-
-
 def child_index(ctx, rule, parent) -> list:
-    """Same as children_of, indexed once so eligibility stays linear on large data."""
+    """Child rows of a derived-sum parent, indexed once so the engine stays linear on large data."""
     if rule["type"] != "derived_sum":
         return []
     rel = ctx.schema.relationship(rule["relationship"])

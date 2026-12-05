@@ -1,0 +1,49 @@
+"""Run the engine on a sample pack's config.  python scripts/run_pack.py P02 [--seed N]"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from defect_engine import engine  # noqa: E402
+from defect_engine.adapters import packs  # noqa: E402
+from defect_engine.catalog import load_catalog  # noqa: E402
+from defect_engine.ledger import write_ledger  # noqa: E402
+
+
+def run(pack: str, seed=None, out: Path | None = None):
+    config = packs.pack_config(pack)
+    if seed is not None:
+        config.seed = seed
+    schema = packs.pack_schema(pack)
+    catalog = load_catalog(packs.SAMPLE / "02_generation_config" / "defect_catalog.json")
+    rows = packs.clean_rows(pack)
+    plan = engine.make_plan(schema, config, catalog, rows, packs.profile(config.profile))
+    result = engine.inject(schema, config, catalog, rows, plan, pack_id=pack)
+    out = out or ROOT / "out" / pack
+    write_ledger(out / "anomaly_ledger.csv", result.ledger)
+    for name, content in (("report.json", result.report), ("rows.json", result.rows)):
+        (out / name).write_text(json.dumps(content, indent=2, default=str) + "\n", encoding="utf-8", newline="\n")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pack", help="P01, P02, P05 or a full pack folder name")
+    parser.add_argument("--seed", type=int)
+    args = parser.parse_args()
+    names = [p.name for p in (packs.SAMPLE / "03_sample_packs").iterdir() if p.name.startswith(args.pack)]
+    if len(names) != 1:
+        parser.error(f"no single sample pack matches {args.pack!r}")
+    result = run(names[0], args.seed)
+    bad = sum(m["bad_rows"] for m in result.report["quality_mix"])
+    print(f"{names[0]}: {len(result.ledger)} ledger rows, {bad} bad rows, "
+          f"{len(result.report['shortfalls'])} shortfalls -> {ROOT / 'out' / names[0]}")
+    for s in result.report["shortfalls"]:
+        print(f"  {s['rule_id']} {s['defect_id']}: {s['actual']}/{s['requested']} ({s['reason']})")
+
+
+if __name__ == "__main__":
+    main()

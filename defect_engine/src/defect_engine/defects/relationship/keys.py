@@ -49,15 +49,19 @@ class BrokenForeignKey(RelationshipDefect):
             return None
         f = ctx.schema.entity(planned.entity).field(planned.field)
         parent_field = rel.parent_key[rel.child_key.index(planned.field)]
-        taken = {r.get(parent_field) for r in ctx.originals[rel.parent]}
-        taken |= {r.get(planned.field) for r in ctx.originals[planned.entity]}
+        cache = ctx.cache.setdefault("keys", {})
+        if (rel.relationship_id, planned.field) not in cache:  # collected once
+            used = {r.get(parent_field) for r in ctx.originals[rel.parent]}
+            used |= {r.get(planned.field) for r in ctx.originals[planned.entity]}
+            cache[rel.relationship_id, planned.field] = used, max((v for v in used if isinstance(v, int)), default=0)
+        taken, highest = cache[rel.relationship_id, planned.field]
         rng = ctx.rng("key", planned.rule_id, planned.entity, planned.index)
         current = row[planned.field]
         for _ in range(100):
             if f.type == "uuid":
                 value = str(uuid.UUID(int=rng.getrandbits(128), version=4))
             elif f.type == "integer":
-                value = max(v for v in taken if isinstance(v, int)) + rng.randint(1, 1000)
+                value = highest + rng.randint(1, 1000)
             else:  # same shape: swap letters for letters and digits for digits, keeping any fixed prefix
                 keep = len(re.match(r"(?:[A-Za-z]+-)?", current).group()) if f.pattern else 0
                 keep = keep if keep and f.pattern.startswith("^" + current[:keep]) else 0

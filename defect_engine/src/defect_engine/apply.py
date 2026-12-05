@@ -4,18 +4,28 @@ Valid cases therefore stay valid, and bad defects are never "repaired".
 """
 from .adapters import rules
 from .defects import get
-from .defects.rule.inconsistent import children_of
+from .defects.rule.inconsistent import child_index
 from .ledger import record_ref
 
 
+def _parent_of(ctx, rel, child: dict):
+    """The parent row of a child, through an index built once."""
+    cache = ctx.cache.setdefault("parents", {})
+    if rel.relationship_id not in cache:
+        cache[rel.relationship_id] = {tuple(r.get(k) for k in rel.parent_key): r for r in ctx.originals[rel.parent]}
+    return cache[rel.relationship_id].get(tuple(child.get(k) for k in rel.child_key))
+
+
 def recalculate(ctx, entity_name: str, row: dict) -> str:
-    """Restore derived values that depend on a changed row. Returns a ledger note, or ''."""
+    """Restore derived values that depend on a changed row. Returns a ledger note, or ''.
+
+    Only used before bad defects, so no row has been added or removed yet.
+    """
     schema = ctx.schema
     entity = schema.entity(entity_name)
     changed = []
     for rule in schema.rules:
-        if rule["entity"] == entity_name and rules.enforce(rule, row, entity, schema,
-                                                           children_of(schema, rule, row, ctx.rows)):
+        if rule["entity"] == entity_name and rules.enforce(rule, row, entity, schema, child_index(ctx, rule, row)):
             changed.append(rule["target"])
     for rule in schema.rules:
         if rule["type"] != "derived_sum":
@@ -23,12 +33,9 @@ def recalculate(ctx, entity_name: str, row: dict) -> str:
         rel = schema.relationship(rule["relationship"])
         if rel.child != entity_name:
             continue
-        parent_entity = schema.entity(rel.parent)
-        key = tuple(row.get(k) for k in rel.child_key)
-        for parent in ctx.rows[rel.parent]:
-            if tuple(parent.get(k) for k in rel.parent_key) == key and \
-                    rules.enforce(rule, parent, parent_entity, schema, children_of(schema, rule, parent, ctx.rows)):
-                changed.append(f"the {rule['target']} of {rel.parent} {record_ref(parent, parent_entity)}")
+        parent, parent_entity = _parent_of(ctx, rel, row), schema.entity(rel.parent)
+        if parent is not None and rules.enforce(rule, parent, parent_entity, schema, child_index(ctx, rule, parent)):
+            changed.append(f"the {rule['target']} of {rel.parent} {record_ref(parent, parent_entity)}")
     return f"{' and '.join(changed)} recalculated" if changed else ""
 
 
