@@ -1,0 +1,65 @@
+import { useMemo } from 'react';
+import { StepFrame } from '@/app/StepFrame';
+import { Badge, Button, Card, useToast } from '@/components/ui';
+import { EmptyState } from '@/components/feedback';
+import { IconCheck, IconDownload } from '@/components/icons';
+import { useDraft } from '@/state/draft';
+import { validateSchema } from '@/lib/validation';
+import { ImportPanel } from './ImportPanel';
+import { Designer } from './Designer';
+
+export function SchemaPage() {
+  const { draft, dispatch } = useDraft();
+  const toast = useToast();
+  const schema = draft.schema;
+  const issues = useMemo(() => validateSchema(schema), [schema]);
+  const mode = draft.mode!; // StepGuard guarantees a mode
+  const json = useMemo(() => (schema ? JSON.stringify(schema, null, 2) : ''), [schema]);
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `${schema!.schema_id}.canonical.json` });
+    a.click(); URL.revokeObjectURL(url);
+  };
+  return (
+    <StepFrame id="schema">
+      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+        <ImportPanel mode={mode} onSchema={(s, source) => dispatch({ type: 'setSchema', schema: s, source })} />
+        <div className="min-w-0 space-y-4">
+          {!schema ? (
+            <EmptyState title="No schema yet">Load the bundled sample for this mode, upload a canonical JSON file, or design one from scratch. Your schema appears here for editing.</EmptyState>
+          ) : (
+            <>
+              <Card className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{schema.title ?? schema.schema_id}</p>
+                  <p className="text-xs text-muted">{draft.schemaSource ? `Source: ${draft.schemaSource.kind} (${draft.schemaSource.name})` : ''} · {schema.entities.length} entities · {schema.relationships.length} relationships · {schema.rules.length} rules</p>
+                </div>
+                {issues.length === 0 ? <Badge tone="ok"><IconCheck size={12} /> Valid</Badge> : <Badge tone="bad">{issues.length} {issues.length === 1 ? 'issue' : 'issues'}</Badge>}
+                <Button size="sm" onClick={download}><IconDownload /> Download JSON</Button>
+                <Button size="sm" onClick={() => navigator.clipboard?.writeText(json).then(() => toast.push({ tone: 'success', text: 'Schema copied.' }))}>Copy JSON</Button>
+              </Card>
+              {issues.length > 0 && (
+                <div role="alert" className="rounded-md border border-bad/50 bg-bad-bg p-3 text-[13px] text-bad">
+                  <strong>Fix these before continuing:</strong>
+                  <ul className="ml-4 mt-1 list-disc">{issues.slice(0, 8).map((i) => <li key={i.path + i.message}><span className="font-mono">{i.path}</span>: {i.message}</li>)}</ul>
+                  {issues.length > 8 && <p className="mt-1">…and {issues.length - 8} more.</p>}
+                </div>
+              )}
+              <Designer schema={schema} issues={issues} onChange={(s) => dispatch({ type: 'patchSchema', schema: s })} />
+              {schema.relationships.length > 0 && (
+                <Card>
+                  <h2 className="mb-2 font-semibold">Relationships</h2>
+                  <ul className="space-y-1 text-sm">{schema.relationships.map((r) => <li key={r.relationship_id}><span className="font-mono">{r.relationship_id}</span> {r.parent} → {r.child} <Badge>{r.cardinality}</Badge>{r.optional_parent && <Badge tone="info" className="ml-1">optional parent</Badge>}</li>)}</ul>
+                </Card>
+              )}
+              <details className="rounded-lg border border-line bg-surface p-3">
+                <summary className="cursor-pointer font-medium">Canonical JSON (read-only mirror)</summary>
+                <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto rounded bg-surface-2 p-3 font-mono text-xs">{json}</pre>
+              </details>
+            </>
+          )}
+        </div>
+      </div>
+    </StepFrame>
+  );
+}

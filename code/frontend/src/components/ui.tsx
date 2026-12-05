@@ -110,7 +110,7 @@ export const TabPanel = ({ id, children }: { id: string; children: ReactNode }) 
 );
 
 /* ---------- Dialog (modal, focus trap, Escape) ---------- */
-export function Dialog({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
+export function Dialog({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -134,7 +134,7 @@ export function Dialog({ open, onClose, title, children, footer }: { open: boole
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-xl">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={cx('max-h-[90vh] w-full overflow-y-auto rounded-lg border border-line bg-surface p-5 shadow-xl', wide ? 'max-w-2xl' : 'max-w-md')}>
         <h2 id={titleId} className="mb-2 text-lg font-semibold">{title}</h2>
         <div className="text-sm">{children}</div>
         {footer && <div className="mt-4 flex justify-end gap-2">{footer}</div>}
@@ -204,4 +204,18 @@ export function useToast() {
   const c = useContext(ToastCtx);
   if (!c) throw new Error('useToast must be used inside <ToastProvider>');
   return c;
+}
+
+/* ---------- Checkbox ---------- */
+export function Checkbox({ label, hint, className, ...rest }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
+        <input id={id} type="checkbox" {...rest} className="size-4 accent-[var(--primary)]" />
+        <span>{label}</span>
+      </label>
+      {hint && <p className="ml-6 text-xs text-muted">{hint}</p>}
+    </div>
+  );
 }
