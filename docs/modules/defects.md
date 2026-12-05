@@ -61,9 +61,8 @@ Subclass `Defect` (or `ValueDefect`) and register it. Batch defects are function
 
 ## Open items
 
-- **Random stream:** `adapters/rng.py` is still the engine's own SHA-256 stream. Switching to `synthforge.rng.stream` (as the merge
-  notes planned) made three pipeline-mode tests fail before the fixes above (`test_profile_only_stream`, seed 7); re-try the swap,
-  it may now pass. Either way rows picked will change.
+- **Random stream:** done. `adapters/rng.py` now re-exports `synthforge.rng.stream`, so the whole project has one random source. The swap
+  exposed one placement case in the profile-only batch picker (a timestamp gap beside a missing batch), fixed and tested.
 - **Ledger ids** (L0001...) come from the engine's order; the runner writes entity by entity, so ids in the file are not in order
   (still unique).
 - **Memory:** whole tables are held in memory (fine to a few hundred thousand rows).

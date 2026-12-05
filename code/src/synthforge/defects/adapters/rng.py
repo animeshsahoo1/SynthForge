@@ -1,10 +1,4 @@
-# STAND-IN: replaced at merge by person 1 (synthforge.rng.stream)
-import hashlib
-import json
-import random
+"""The project's seeded random streams (module 1). Kept as a module so the engine's imports do not change."""
+from synthforge.rng import stream
 
-
-def stream(seed, *parts) -> random.Random:
-    """Independent generator for (seed, parts). Stable across processes and runs."""
-    key = json.dumps([str(seed), *map(str, parts)], ensure_ascii=False)
-    return random.Random(int.from_bytes(hashlib.sha256(key.encode("utf-8")).digest(), "big"))
+__all__ = ["stream"]

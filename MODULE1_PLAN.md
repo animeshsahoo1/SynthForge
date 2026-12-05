@@ -415,3 +415,9 @@ failures disagree and the accuracy criterion (20 %) suffers. The data is not wro
    duplicate once). Do not change the data: it matches the organisers' sample.
 4. Add the contract test Arpit listed: same config and seed give a byte-identical ledger and data, and every ledger row
    reconciles with the validator's findings. Put it in `code/test/contracts/`.
+
+- **Arpit's issue list (5 Dec), all seven handled:** date shape (his suite runs on text and on our row shape: 809 tests), unique-field bad values,
+  event time and the custom-profile placeholders, row tags, API and pipeline tags, and the schema/config adapters
+  (`make_plan`, `make_api_plan`, `make_pipeline_plan` take dicts or models). Module 1 now generates pipeline events (`generate/stream.py`)
+  and API bodies, so those configs no longer fail with "no volume". Random stream swapped to `synthforge.rng`. Details: `docs/modules/defects.md`.
+

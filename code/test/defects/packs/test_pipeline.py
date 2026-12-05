@@ -109,3 +109,15 @@ def test_events_carry_the_delivery_tags():
             assert (row["_batch"], row["_position"], row["_row_id"]) == (batch_of[path], line, f"{path}:{line}")
             ids.append(row["_row_id"])
     assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("seed", range(1, 25))
+def test_a_timestamp_gap_is_never_next_to_a_missing_batch(seed):
+    """Auto-placed batch defects: a gap beside a missing batch would be indistinguishable from it (seed 7 hit this)."""
+    raw = dict(pack_config(P03).raw)
+    raw.update(profile="anomaly_rich", defects=[], seed=seed)
+    _, _, result = run(config=parse_config(raw))
+    batch = lambda e: int(e.record_ref.split("-")[1]) - 101
+    missing = {batch(e) for e in result.ledger if e.defect_id == "MISSING_BATCH"}
+    gaps = {batch(e) for e in result.ledger if e.defect_id == "TIMESTAMP_GAP"}
+    assert not any(abs(m - g) <= 1 for m in missing for g in gaps)

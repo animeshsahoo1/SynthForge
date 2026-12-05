@@ -17,6 +17,7 @@ from ..planner.allocate import Shortfall, allocate
 from ..planner.select import select
 from .. import apply as row_apply
 
+APART = {"MISSING_BATCH", "TIMESTAMP_GAP"}  # defects on batches that must not sit next to each other
 ORDER = ("VOLUME_SPIKE", "TIMESTAMP_GAP", "DISTRIBUTION_SHIFT", "DUPLICATE_RECORD", "LATE_OR_OUT_OF_ORDER_EVENT")
 
 
@@ -60,6 +61,8 @@ def _profile_rules(stream, ctx, config, profile, total) -> tuple:
             shortfalls.append(Shortfall("AUTO", defect, 1, 0, "no free batch left"))
             continue
         batch = free.pop()
+        if defect in APART:  # a gap right next to a missing batch cannot be told from it: keep them apart
+            free = [b for b in free if abs(b - batch) > 1]
         if defect == "DUPLICATE_RECORD":
             rules.append(DefectRule(number, defect, {"to_batch": batch}, count=count))
         elif defect == "LATE_OR_OUT_OF_ORDER_EVENT":
