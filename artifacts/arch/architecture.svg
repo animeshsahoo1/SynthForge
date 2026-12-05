@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="760" viewBox="0 0 1240 760" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1240" height="760" fill="#ffffff"/>
+<text x="30" y="40" font-size="24" font-weight="bold" fill="#0f172a">SynthForge: architecture and data flow</text>
+<text x="30" y="64" font-size="14" fill="#475569">Definitions in, synthetic test data out. Every step is seeded, so one config and seed always give the same pack.</text>
+<rect x="30" y="95" width="250" height="150" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+<text x="42" y="119" font-size="15" font-weight="bold" fill="#334155">Inputs (definitions only)</text>
+<text x="42" y="141" font-size="12.5" fill="#1e293b">Schema: canonical JSON, SQL DDL,</text>
+<text x="42" y="159" font-size="12.5" fill="#1e293b">JSON Schema, OpenAPI, CSV dictionary</text>
+<text x="42" y="177" font-size="12.5" fill="#1e293b">Generation config: volume, seed,</text>
+<text x="42" y="195" font-size="12.5" fill="#1e293b">distributions, quality mix, defects,</text>
+<text x="42" y="213" font-size="12.5" fill="#1e293b">boundary cases, formats, mode</text>
+<rect x="320" y="95" width="250" height="150" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="332" y="119" font-size="15" font-weight="bold" fill="#15803d">Privacy gate + pre-flight</text>
+<text x="332" y="141" font-size="12.5" fill="#1e293b">Rejects uploaded data and</text>
+<text x="332" y="159" font-size="12.5" fill="#1e293b">sensitive fields (definitions only)</text>
+<text x="332" y="177" font-size="12.5" fill="#1e293b">Model, rule and defect-target checks</text>
+<text x="332" y="195" font-size="12.5" fill="#1e293b">Dry run: shortfalls before writing</text>
+<text x="332" y="213" font-size="12.5" fill="#1e293b">Schema assistant: suggestions</text>
+<rect x="610" y="95" width="280" height="150" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<text x="622" y="119" font-size="15" font-weight="bold" fill="#1d4ed8">Generator  (person 1)</text>
+<text x="622" y="141" font-size="12.5" fill="#1e293b">Importers -&gt; one canonical model</text>
+<text x="622" y="159" font-size="12.5" fill="#1e293b">Values by type, pattern, semantic type,</text>
+<text x="622" y="177" font-size="12.5" fill="#1e293b">249 ISO country codes, distributions</text>
+<text x="622" y="195" font-size="12.5" fill="#1e293b">Keys, 1:1 / 1:N / optional parents</text>
+<text x="622" y="213" font-size="12.5" fill="#1e293b">Rules held: compare, derived, status</text>
+<rect x="930" y="95" width="280" height="150" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="942" y="119" font-size="15" font-weight="bold" fill="#b45309">Defect engine  (person 2)</text>
+<text x="942" y="141" font-size="12.5" fill="#1e293b">Planner: profile &lt; dataset &lt; entity</text>
+<text x="942" y="159" font-size="12.5" fill="#1e293b">&lt; rule; quotas and shortfalls</text>
+<text x="942" y="177" font-size="12.5" fill="#1e293b">27 defect types, boundary values,</text>
+<text x="942" y="195" font-size="12.5" fill="#1e293b">anomalies; one row per defect</text>
+<text x="942" y="213" font-size="12.5" fill="#1e293b">Answer key: anomaly ledger</text>
+<line x1="280" y1="170" x2="320" y2="170" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<line x1="570" y1="170" x2="610" y2="170" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<line x1="890" y1="170" x2="930" y2="170" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<rect x="930" y="300" width="280" height="165" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="942" y="324" font-size="15" font-weight="bold" fill="#15803d">Run modes  (person 3)</text>
+<text x="942" y="346" font-size="12.5" fill="#1e293b">dataset: tables with relationships</text>
+<text x="942" y="364" font-size="12.5" fill="#1e293b">api: requests, batch, responses,</text>
+<text x="942" y="382" font-size="12.5" fill="#1e293b">  contract cases, expected outcomes</text>
+<text x="942" y="400" font-size="12.5" fill="#1e293b">pipeline: batches, checkpoints,</text>
+<text x="942" y="418" font-size="12.5" fill="#1e293b">  late events, spikes, drift v1 -&gt; v2</text>
+<text x="942" y="436" font-size="12.5" fill="#1e293b">Clean twin of the data (optional)</text>
+<rect x="610" y="300" width="280" height="165" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="622" y="324" font-size="15" font-weight="bold" fill="#15803d">Writers  (person 3)</text>
+<text x="622" y="346" font-size="12.5" fill="#1e293b">CSV, JSON, JSONL, XML,</text>
+<text x="622" y="364" font-size="12.5" fill="#1e293b">SQL INSERT, XLSX (one sheet each),</text>
+<text x="622" y="382" font-size="12.5" fill="#1e293b">SQLite, PostgreSQL</text>
+<text x="622" y="400" font-size="12.5" fill="#1e293b">Streamed; decimals at their scale;</text>
+<text x="622" y="418" font-size="12.5" fill="#1e293b">defects written as-is, never repaired</text>
+<rect x="320" y="300" width="250" height="165" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+<text x="332" y="324" font-size="15" font-weight="bold" fill="#15803d">Output pack  (person 3)</text>
+<text x="332" y="346" font-size="12.5" fill="#1e293b">input/: schema + config copies</text>
+<text x="332" y="364" font-size="12.5" fill="#1e293b">output/data/&lt;format&gt;/...</text>
+<text x="332" y="382" font-size="12.5" fill="#1e293b">anomaly_ledger.csv</text>
+<text x="332" y="400" font-size="12.5" fill="#1e293b">manifest.json: SHA-256 per file,</text>
+<text x="332" y="418" font-size="12.5" fill="#1e293b">fingerprint, expected quality; ZIP</text>
+<line x1="1070" y1="245" x2="1070" y2="300" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<text x="1076.0" y="266.5" font-size="11.5" fill="#475569">rows + ledger</text>
+<line x1="930" y1="382" x2="890" y2="382" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<line x1="610" y1="382" x2="570" y2="382" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<rect x="30" y="300" width="250" height="165" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="42" y="324" font-size="15" font-weight="bold" fill="#6d28d9">Validator  (person 4)</text>
+<text x="42" y="346" font-size="12.5" fill="#1e293b">Re-reads every format</text>
+<text x="42" y="364" font-size="12.5" fill="#1e293b">Schema checks, keys, references,</text>
+<text x="42" y="382" font-size="12.5" fill="#1e293b">rules (R01...), outliers, batches</text>
+<text x="42" y="400" font-size="12.5" fill="#1e293b">Reconciles with the ledger:</text>
+<text x="42" y="418" font-size="12.5" fill="#1e293b">missed 0, unexplained 0 -&gt; PASS</text>
+<line x1="320" y1="382" x2="280" y2="382" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<rect x="30" y="520" width="250" height="150" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="42" y="544" font-size="15" font-weight="bold" fill="#6d28d9">Quality report  (person 4)</text>
+<text x="42" y="566" font-size="12.5" fill="#1e293b">quality_report.json / .md</text>
+<text x="42" y="584" font-size="12.5" fill="#1e293b">validity per entity, per check,</text>
+<text x="42" y="602" font-size="12.5" fill="#1e293b">per rule, per relationship</text>
+<text x="42" y="620" font-size="12.5" fill="#1e293b">fills manifest results</text>
+<line x1="155" y1="465" x2="155" y2="520" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<rect x="320" y="520" width="250" height="150" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="332" y="544" font-size="15" font-weight="bold" fill="#6d28d9">Evaluation + reports</text>
+<text x="332" y="566" font-size="12.5" fill="#1e293b">Constraint coverage</text>
+<text x="332" y="584" font-size="12.5" fill="#1e293b">Check scorer: recall, precision,</text>
+<text x="332" y="602" font-size="12.5" fill="#1e293b">false alarms for your own checks</text>
+<text x="332" y="620" font-size="12.5" fill="#1e293b">EVALUATION.md for 4 sample configs</text>
+<line x1="280" y1="595" x2="320" y2="595" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<rect x="610" y="520" width="280" height="150" rx="10" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+<text x="622" y="544" font-size="15" font-weight="bold" fill="#b91c1c">Config store</text>
+<text x="622" y="566" font-size="12.5" fill="#1e293b">Saved configs with versions</text>
+<text x="622" y="584" font-size="12.5" fill="#1e293b">Clone, diff, export / import</text>
+<text x="622" y="602" font-size="12.5" fill="#1e293b">Rerun with changes</text>
+<text x="622" y="620" font-size="12.5" fill="#1e293b">Feeds a saved config + seed back in</text>
+<rect x="930" y="520" width="280" height="150" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+<text x="942" y="544" font-size="15" font-weight="bold" fill="#334155">Sample configs (fictional)</text>
+<text x="942" y="566" font-size="12.5" fill="#1e293b">ETL: library loans (6 tables)</text>
+<text x="942" y="584" font-size="12.5" fill="#1e293b">Pipeline: greenhouse sensors</text>
+<text x="942" y="602" font-size="12.5" fill="#1e293b">API: hotel bookings</text>
+<text x="942" y="620" font-size="12.5" fill="#1e293b">Web form: workshop sign-up</text>
+<line x1="930" y1="595" x2="890" y2="595" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<rect x="30" y="705" width="16" height="16" rx="3" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/><text x="52" y="718" font-size="12.5" fill="#334155">Schema and data</text>
+<rect x="205" y="705" width="16" height="16" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text x="227" y="718" font-size="12.5" fill="#334155">Defect engine</text>
+<rect x="380" y="705" width="16" height="16" rx="3" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text x="402" y="718" font-size="12.5" fill="#334155">Output and runner</text>
+<rect x="555" y="705" width="16" height="16" rx="3" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/><text x="577" y="718" font-size="12.5" fill="#334155">Rules and validator</text>
+<rect x="730" y="705" width="16" height="16" rx="3" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/><text x="752" y="718" font-size="12.5" fill="#334155">Store</text>
+<rect x="905" y="705" width="16" height="16" rx="3" fill="#f1f5f9" stroke="#334155" stroke-width="2"/><text x="927" y="718" font-size="12.5" fill="#334155">Inputs / samples</text>
+</svg>
