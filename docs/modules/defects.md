@@ -22,6 +22,24 @@ One set of defects. `providers/api.py` lays them over requests, batch items and 
 `providers/pipeline.py` over timed batches and adds batch defects (spike, gap, shift, re-delivery, late event,
 schema drift, missing batch). Web forms use dataset mode.
 
+## Web form mode
+A web form is `mode: dataset` with one table, so it uses the same engine. Two settings in the generation config:
+
+| Key | Values | Default |
+|---|---|---|
+| `boundary_pairs` | `within_budget`, `all`, `off` | `within_budget` for a profile with just-outside testing, else `off` |
+| `bad_inputs` | `off`, `within_budget`, `all` | `off` |
+
+- **Limits:** every field bound, length, item count and rule edge gets a boundary value that passes, or a stated reason
+  why no row can take it.
+- **Pairs:** each limit also gets a value just outside it that fails, where the catalog has a way to build one. Pairs are
+  planned when the config names no `defects` or `boundary_cases`.
+- **Form-style bad inputs:** wrong-case and padded choices, spaces or a tab only, malformed email and URL, disallowed
+  characters, each failing one check; plus text of exactly `max_length` multi-byte characters, which must pass.
+- **Where to see them:** `report["pairs"]` and `report["bad_inputs"]` on the plan; ledger notes name the limit or style.
+- **Run:** `python scripts/run_web_form.py` (the sample registration form, all pairs and styles, about 160 rows);
+  `--keep --pairs off --inputs off` runs the sample config as written.
+
 ## Determinism
 All randomness comes from named streams derived from the seed. Reruns of the five sample configs are byte-identical.
 

@@ -1,0 +1,11 @@
+{
+  "config_id": "library-card-form",
+  "mode": "dataset",
+  "schema": {"path": "code/test/defects/fixtures/forms/library_card.canonical.json", "format": "canonical_json"},
+  "seed": 7,
+  "profile": "boundary",
+  "volume": {"applications": 160},
+  "boundary_pairs": "all",
+  "bad_inputs": "all",
+  "outputs": {"formats": ["csv", "json", "xlsx"]}
+}
