@@ -1,0 +1,161 @@
+{
+  "config_id": "T38-API-hotel-bookings",
+  "config_version": "1.0.0",
+  "mode": "api",
+  "description": "API demo (runnable subset): valid and invalid booking requests (one defect each) with expected status codes, a mixed batch and response-contract cases. The full negative config is api_hotel_bookings_negative.json (needs the extra API defect types).",
+  "schema": {
+    "path": "samples/api/hotel_bookings_core.canonical.json",
+    "format": "canonical_json",
+    "also_available_as": "samples/api/hotel_bookings.openapi.yaml"
+  },
+  "seed": 20261207,
+  "profile": "negative",
+  "api": {
+    "endpoint": "POST /v1/bookings",
+    "valid_cases": 10,
+    "batch": {
+      "endpoint": "POST /v1/bookings:batch",
+      "valid_items": 6,
+      "invalid_items_from": [
+        "D03",
+        "D06",
+        "D08"
+      ]
+    },
+    "response_contract_cases": {
+      "valid": 3,
+      "invalid_from": []
+    },
+    "exports": [
+      "requests.jsonl",
+      "responses.jsonl",
+      "expected_validation_outcomes.csv"
+    ]
+  },
+  "distributions": {
+    "room_type": {
+      "type": "weighted",
+      "weights": {
+        "SINGLE": 20,
+        "DOUBLE": 35,
+        "TWIN": 15,
+        "SUITE": 10,
+        "FAMILY": 20
+      }
+    },
+    "check_in": {
+      "type": "uniform",
+      "start": "2026-12-10",
+      "end": "2027-03-31"
+    },
+    "nights": {
+      "type": "skewed",
+      "min": 1,
+      "max": 14,
+      "decay": 0.6
+    }
+  },
+  "quality_mix": {
+    "dataset": {
+      "bad_pct": 60
+    },
+    "note": "Each invalid request carries exactly one defect and one expected status."
+  },
+  "defects": [
+    {
+      "id": "D01",
+      "defect_id": "MISSING_FIELD",
+      "target": {
+        "entity": "booking_request",
+        "field": "hotel_code"
+      },
+      "count": 1,
+      "expected_status": 422
+    },
+    {
+      "id": "D02",
+      "defect_id": "NULL_VALUE",
+      "target": {
+        "entity": "booking_request",
+        "field": "guest.last_name"
+      },
+      "count": 1,
+      "expected_status": 422
+    },
+    {
+      "id": "D03",
+      "defect_id": "INVALID_TYPE",
+      "target": {
+        "entity": "booking_request",
+        "field": "adults"
+      },
+      "count": 1,
+      "params": {
+        "variants": [
+          "\"2\""
+        ]
+      },
+      "expected_status": 422
+    },
+    {
+      "id": "D04",
+      "defect_id": "MALFORMED_DATE",
+      "target": {
+        "entity": "booking_request",
+        "field": "check_in"
+      },
+      "count": 1,
+      "expected_status": 422
+    },
+    {
+      "id": "D05",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "booking_request",
+        "field": "room_type"
+      },
+      "count": 1,
+      "params": {
+        "value": "PENTHOUSE"
+      },
+      "expected_status": 422
+    },
+    {
+      "id": "D06",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "booking_request",
+        "rule": "R01"
+      },
+      "count": 1,
+      "expected_status": 422
+    },
+    {
+      "id": "D07",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "booking_request",
+        "rule": "R03"
+      },
+      "count": 1,
+      "expected_status": 422
+    },
+    {
+      "id": "D08",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "booking_request",
+        "rule": "R04"
+      },
+      "count": 1,
+      "expected_status": 422
+    }
+  ],
+  "outputs": {
+    "formats": [
+      "jsonl",
+      "json",
+      "csv"
+    ]
+  }
+}

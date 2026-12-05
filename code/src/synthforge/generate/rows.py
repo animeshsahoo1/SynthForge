@@ -192,7 +192,15 @@ class GenerationContext:
         item = f.items
         if item.type == "category" and item.enum and size <= len(item.enum):
             return rng.sample(item.enum, size)  # a small set of labels: no label twice in one array
-        return [self._nested(entity, item, rng, index, f"{path}[]") for _ in range(size)]
+        out: list = []
+        for _ in range(size):
+            value = self._nested(entity, item, rng, index, f"{path}[]")
+            for _ in range(_MAX_REDRAWS if f.unique_items else 0):
+                if value not in out:
+                    break
+                value = self._nested(entity, item, rng, index, f"{path}[]")
+            out.append(value)
+        return out
 
     def _nested(self, entity: Entity, spec: FieldSpec, rng, index: int, path: str) -> Any:
         """A value inside a container: no keys or uniqueness, but distributions and nesting apply."""

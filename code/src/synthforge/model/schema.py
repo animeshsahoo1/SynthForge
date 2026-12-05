@@ -40,6 +40,7 @@ class FieldSpec(BaseModel):
     items: Optional["FieldSpec"] = None
     min_items: Optional[int] = None
     max_items: Optional[int] = None
+    unique_items: Optional[bool] = None  # no value twice in the array
     fields: Optional[list["Field"]] = None  # nested object
     csv_delimiter: Optional[str] = None
     semantic_type: Optional[str] = None  # generation hint, e.g. person.email

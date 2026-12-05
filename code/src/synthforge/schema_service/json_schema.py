@@ -197,6 +197,8 @@ def convert_node(ctx: Context, raw: Any, path: str, required: bool = False) -> d
             spec["type"] = "array"
             spec["items"] = convert_node(ctx, node["items"], f"{path}[]")
             spec["items"].pop("required", None)
+            if node.get("uniqueItems") is True:
+                spec["unique_items"] = True
             for src, dst in (("minItems", "min_items"), ("maxItems", "max_items")):
                 if node.get(src) is not None:
                     spec[dst] = node[src]

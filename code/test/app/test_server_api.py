@@ -1,0 +1,211 @@
+"""API server: samples, catalog, import with the privacy gate, previews, runs (all four modes), results, errors."""
+
+import json
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from synthforge.api import jobs as jobs_module
+from synthforge.api.app import create_app
+
+SCHEMAS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "fixtures" / "sample" / "schemas"
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    jobs_module.RUNS_DIR = tmp_path_factory.mktemp("runs")
+    return TestClient(create_app())
+
+
+def payload(client, mode):
+    schema = client.get(f"/api/samples/{mode}/schema").json()
+    return {"mode": mode, "schema": schema, "scenario": client.get(f"/api/samples/{mode}/scenario").json()}
+
+
+def wait(client, run_id, seconds=120):
+    for _ in range(seconds * 4):
+        status = client.get(f"/api/runs/{run_id}/status").json()
+        if status["state"] != "running":
+            return status
+        time.sleep(0.25)
+    raise AssertionError("run did not finish")
+
+
+# ---- basics ------------------------------------------------------------------------------------
+
+def test_health_and_root(client):
+    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/").status_code == 200
+
+
+def test_catalog_has_defects_and_nine_profiles(client):
+    body = client.get("/api/catalog").json()
+    assert len(body["defects"]) == 22 and len(body["profiles"]) == 9
+    assert {"defect_id", "name", "class"} <= set(body["defects"][0])
+
+
+@pytest.mark.parametrize("mode", ["etl", "pipeline", "api", "form"])
+def test_every_mode_has_a_sample_schema_and_scenario(client, mode):
+    schema = client.get(f"/api/samples/{mode}/schema").json()
+    scenario = client.get(f"/api/samples/{mode}/scenario").json()
+    assert schema["entities"] and scenario["volume"] and scenario["formats"]
+    assert {"profileId", "seed", "badPct", "defects", "dateFrom", "dateTo"} <= set(scenario)
+
+
+def test_unknown_mode_is_a_404_with_the_error_envelope(client):
+    r = client.get("/api/samples/nope/schema")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "sample-missing"
+
+
+# ---- import ------------------------------------------------------------------------------------
+
+def imported(client, name, text):
+    return client.post("/api/schemas/import", json={"name": name, "text": text, "format": "canonical_json"}).json()
+
+
+@pytest.mark.skipif(not SCHEMAS.exists(), reason="sample schemas not present")
+@pytest.mark.parametrize("name,entities", [
+    ("relational_etl/retail_orders.sql", 6), ("relational_etl/retail_orders.canonical.json", 6),
+    ("event_pipeline/shipment_event.v1.schema.json", 1), ("api_contract/appointments.openapi.yaml", 2),
+    ("web_form/event_registration.data_dictionary.csv", 1)])
+def test_import_each_format(client, name, entities):
+    result = imported(client, Path(name).name, (SCHEMAS / name).read_text(encoding="utf-8"))
+    assert result["ok"] and len(result["schema"]["entities"]) == entities
+
+
+def test_import_reports_what_it_guessed(client):
+    text = (SCHEMAS / "event_pipeline/shipment_event.v1.schema.json").read_text(encoding="utf-8")
+    assert any("entity named" in w for w in imported(client, "shipment_event.v1.schema.json", text)["warnings"])
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("INSERT INTO t VALUES (1);\nCREATE TABLE t (a int);", "definitions-only"),
+    ('{"schema_id": "x", "password": "hunter2hunter2"}', "no-credentials"),
+])
+def test_import_privacy_gate_refuses_with_a_rule(client, text, rule):
+    result = imported(client, "x.sql", text)
+    assert result["ok"] is False and result["rejection"]["rule"] == rule and result["rejection"]["message"]
+
+
+def test_import_unreadable_schema_is_a_rejection_not_an_error(client):
+    empty = json.dumps({"canonical_version": "1.0", "schema_id": "x", "schema_version": "1.0.0",
+                        "entities": [{"name": "t", "primary_key": ["id"], "fields": [{"name": "name", "type": "string"}]}]})
+    result = imported(client, "x.json", empty)
+    assert result["ok"] is False and result["rejection"]["code"] == "cannot-import"
+
+
+def test_import_bad_body_is_400(client):
+    assert client.post("/api/schemas/import", json={"name": "x"}).status_code == 400
+
+
+# ---- previews ----------------------------------------------------------------------------------
+
+def test_clean_preview_has_tables_without_flags(client):
+    body = client.post("/api/preview/clean", json=payload(client, "etl")).json()
+    assert body["source"] == "live" and len(body["tables"]) == 6
+    assert all(not r["flags"] and not r["rowFlags"] for t in body["tables"] for r in t["rows"])
+
+
+@pytest.mark.parametrize("mode", ["etl", "pipeline", "api", "form"])
+def test_defect_preview_flags_cells_with_their_ledger_entry(client, mode):
+    body = client.post("/api/preview/defects", json=payload(client, mode)).json()
+    flags = [f for t in body["tables"] for r in t["rows"] for f in r["flags"].values()]
+    assert flags and sum(body["counts"].values()) >= len(flags)
+    assert {"ledgerId", "class", "defectId", "defectName", "field", "original", "injected", "expectedCheck",
+            "explanation"} <= set(flags[0])
+
+
+def test_pipeline_defects_without_a_row_are_findings(client):
+    body = client.post("/api/preview/defects", json=payload(client, "pipeline")).json()
+    assert {"MISSING_BATCH", "VOLUME_SPIKE"} <= {f["defectId"] for f in body["findings"]}
+
+
+def test_preview_uses_the_users_changes(client):
+    request = payload(client, "etl")
+    request["scenario"]["defects"] = []
+    request["scenario"]["entityMix"] = {}
+    request["scenario"]["badPct"] = request["scenario"]["anomalyPct"] = 0
+    body = client.post("/api/preview/defects", json=request).json()
+    assert body["counts"] == {"bad": 0, "anomaly": 0, "boundary_valid": 0} and body["tables"] == []
+
+
+def test_bad_request_and_bad_schema(client):
+    assert client.post("/api/preview/clean", json={"mode": "etl"}).status_code == 400
+    request = payload(client, "etl")
+    request["schema"]["entities"][0]["fields"] = []
+    r = client.post("/api/preview/clean", json=request)
+    assert r.status_code == 422 and r.json()["error"]["code"] in ("invalid-schema", "invalid-scenario")
+
+
+def test_too_many_deliberate_rows_is_a_clear_422(client):
+    request = payload(client, "etl")
+    request["scenario"]["defects"][0]["count"] = 10_000
+    r = client.post("/api/preview/defects", json=request)
+    assert r.status_code == 422 and r.json()["error"]["message"]
+
+
+# ---- runs --------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module", params=["etl", "pipeline", "api", "form"])
+def finished(client, request):
+    run = client.post("/api/runs", json=payload(client, request.param)).json()["runId"]
+    assert wait(client, run)["state"] == "succeeded"
+    return request.param, run
+
+
+def test_run_status_when_done(client, finished):
+    _, run = finished
+    status = client.get(f"/api/runs/{run}/status").json()
+    assert status["progress"] == 1 and all(s["state"] == "done" for s in status["stages"]) and status["simulated"] is False
+
+
+def test_results_have_files_tables_ledger_and_pass_the_validator(client, finished):
+    mode, run = finished
+    body = client.get(f"/api/runs/{run}").json()
+    assert body["source"] == "live" and body["summary"]["status"] == "PASS"
+    assert body["summary"]["missed_defects"] == 0 and body["summary"]["unexplained_findings"] == 0
+    assert body["tables"] and body["ledger"] and body["zipUrl"]
+    kinds = {f["kind"] for f in body["files"]}
+    assert {"data", "ledger", "manifest", "report", "config"} <= kinds
+    assert all(len(f["sha256"]) == 64 for f in body["files"] if f["kind"] == "data")
+
+
+def test_report_has_the_keys_the_ui_needs(client, finished):
+    _, run = finished
+    report = client.get(f"/api/runs/{run}/report").json()
+    assert {"requested"} <= set(report["volume"][0]) and {"requested_rows"} <= set(report["defects_by_type"][0])
+    assert {"class"} <= set(report["checks"][0]) and "reproducibility" in report
+    assert all("violations_expected" in r for r in report["rule_conformance"] + report["referential_integrity"])
+
+
+def test_files_and_zip_download(client, finished):
+    _, run = finished
+    first = client.get(f"/api/runs/{run}").json()["files"][0]["fileId"]
+    got = client.get(f"/api/runs/{run}/files/{first}").json()
+    assert got["filename"] and got["content"]
+    assert client.get(f"/api/runs/{run}/zip").content[:2] == b"PK"
+    assert client.get(f"/api/runs/{run}/files/nope").status_code == 404
+
+
+def test_same_scenario_gives_identical_files(client):
+    first = client.post("/api/runs", json=payload(client, "form")).json()["runId"]
+    second = client.post("/api/runs", json=payload(client, "form")).json()["runId"]
+    wait(client, first), wait(client, second)
+    hashes = lambda run: {f["name"]: f["sha256"] for f in client.get(f"/api/runs/{run}").json()["files"] if f["kind"] == "data"}
+    assert hashes(first) == hashes(second) and hashes(first)
+
+
+def test_unknown_run_and_unfinished_run(client):
+    assert client.get("/api/runs/run-nope/status").status_code == 404
+    run = client.post("/api/runs", json=payload(client, "pipeline")).json()["runId"]
+    early = client.get(f"/api/runs/{run}")
+    assert early.status_code in (200, 409)
+    wait(client, run)
+
+
+def test_cancel_stops_a_run(client):
+    run = client.post("/api/runs", json=payload(client, "etl")).json()["runId"]
+    assert client.post(f"/api/runs/{run}/cancel").status_code == 200
+    assert wait(client, run)["state"] in ("cancelled", "succeeded")  # a very fast run may finish first

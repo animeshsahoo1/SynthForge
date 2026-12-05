@@ -108,6 +108,8 @@ def _check_array(where: str, f, value: list, problems: list[str]) -> None:
         problems.append(f"{where}: {len(value)} items is under {f.min_items}")
     if f.max_items is not None and len(value) > f.max_items:
         problems.append(f"{where}: {len(value)} items is over {f.max_items}")
+    if f.unique_items and len({repr(v) for v in value}) != len(value):
+        problems.append(f"{where}: has a repeated item but items must be unique")
     for i, item in enumerate(value):
         _check_value(f"{where}[{i}]", f.items, item, problems, required=True)
 

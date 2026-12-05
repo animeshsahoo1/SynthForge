@@ -1,0 +1,292 @@
+{
+  "config_id": "ETL-library-loans-demo-defects",
+  "config_version": "1.0.0",
+  "description": "Relational ETL demo with planted bad rows (no outlier rule, so the validator has nothing unexplained). The scenario builder adds or changes defects.",
+  "schema": {
+    "path": "samples/etl/library_loans.canonical.json",
+    "format": "canonical_json",
+    "also_available_as": "samples/etl/library_loans.sql"
+  },
+  "seed": 20261206,
+  "profile": "mixed_quality",
+  "volume": {
+    "publishers": 8,
+    "books": 60,
+    "members": 50,
+    "library_cards": {
+      "relationship": "REL2",
+      "per_parent_probability": 0.8
+    },
+    "loans": {
+      "relationship": "REL3",
+      "per_parent": {
+        "min": 0,
+        "max": 4
+      }
+    },
+    "loan_items": {
+      "relationship": "REL4",
+      "per_parent": {
+        "min": 1,
+        "max": 5
+      }
+    }
+  },
+  "date_range": {
+    "field": "loans.loaned_on",
+    "start": "2026-03-01",
+    "end": "2026-11-15"
+  },
+  "distributions": {
+    "publishers.country_code": {
+      "type": "weighted",
+      "weights": {
+        "US": 30,
+        "GB": 20,
+        "IN": 15,
+        "DE": 10,
+        "FR": 10,
+        "CA": 10,
+        "AU": 5
+      }
+    },
+    "books.genre": {
+      "type": "weighted",
+      "weights": {
+        "FICTION": 35,
+        "HISTORY": 15,
+        "SCIENCE": 15,
+        "CHILDREN": 20,
+        "BIOGRAPHY": 10,
+        "TRAVEL": 5
+      }
+    },
+    "books.daily_fee": {
+      "type": "normal",
+      "mean": 1.2,
+      "stddev": 0.8,
+      "min": 0.1,
+      "max": 5.0
+    },
+    "books.publisher_id": {
+      "type": "optional_parent",
+      "relationship": "REL1",
+      "null_rate": 0.1
+    },
+    "members.member_no": {
+      "type": "sequential",
+      "start": 500001,
+      "step": 1
+    },
+    "library_cards.tier": {
+      "type": "weighted",
+      "weights": {
+        "BASIC": 60,
+        "PLUS": 30,
+        "PREMIUM": 10
+      }
+    },
+    "loans.status": {
+      "type": "weighted",
+      "weights": {
+        "ACTIVE": 20,
+        "RETURNED": 60,
+        "OVERDUE": 15,
+        "LOST": 5
+      }
+    },
+    "loan_items.days": {
+      "type": "skewed",
+      "min": 1,
+      "max": 42,
+      "decay": 0.95
+    },
+    "loan_items.item_condition": {
+      "type": "weighted",
+      "weights": {
+        "GOOD": 75,
+        "WORN": 20,
+        "DAMAGED": 5
+      }
+    }
+  },
+  "outputs": {
+    "formats": [
+      "csv",
+      "json",
+      "jsonl",
+      "xml",
+      "sql_insert",
+      "parquet",
+      "xlsx"
+    ],
+    "file_naming": "data/<format>/<entity>.<ext>"
+  },
+  "quality_mix": {
+    "precedence": "rule (count | percentage | record_positions) > entity > dataset > profile",
+    "dataset": {
+      "bad_pct": 8,
+      "anomaly_pct": 0
+    },
+    "entities": {
+      "members": {
+        "bad_pct": 10
+      },
+      "loans": {
+        "bad_pct": 16
+      }
+    }
+  },
+  "defects": [
+    {
+      "id": "D01",
+      "defect_id": "NULL_VALUE",
+      "target": {
+        "entity": "members",
+        "field": "full_name"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D02",
+      "defect_id": "INVALID_TYPE",
+      "target": {
+        "entity": "members",
+        "field": "email"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D03",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "target": {
+        "entity": "members",
+        "field": "full_name"
+      },
+      "weight": 1,
+      "params": {
+        "chars": "<>"
+      }
+    },
+    {
+      "id": "D04",
+      "defect_id": "DUPLICATE_KEY",
+      "target": {
+        "entity": "members"
+      },
+      "count": 1
+    },
+    {
+      "id": "D05",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "books",
+        "field": "daily_fee"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D06",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "target": {
+        "entity": "books",
+        "field": "title"
+      },
+      "weight": 1,
+      "params": {
+        "extra": 15
+      }
+    },
+    {
+      "id": "D07",
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "target": {
+        "entity": "library_cards",
+        "field": "member_id",
+        "relationship": "REL2"
+      },
+      "count": 1
+    },
+    {
+      "id": "D08",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "loans",
+        "field": "status"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D09",
+      "defect_id": "MALFORMED_DATE",
+      "target": {
+        "entity": "loans",
+        "field": "loaned_on"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D10",
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "target": {
+        "entity": "loans",
+        "field": "member_id",
+        "relationship": "REL3"
+      },
+      "count": 2
+    },
+    {
+      "id": "D11",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "loans",
+        "rule": "R02"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D12",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "loans",
+        "rule": "R03"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D13",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "loans",
+        "rule": "R04"
+      },
+      "weight": 1
+    },
+    {
+      "id": "D14",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "loan_items",
+        "field": "days"
+      },
+      "weight": 1
+    }
+  ],
+  "anomaly_checks": [
+    {
+      "check": "outlier",
+      "entity": "loan_items",
+      "field": "days",
+      "method": "iqr",
+      "k": 1.5
+    }
+  ],
+  "defect_options": {
+    "defects_per_row": 1,
+    "apply_order": [
+      "anomalies",
+      "recalculate derived fields",
+      "bad defects"
+    ]
+  }
+}
