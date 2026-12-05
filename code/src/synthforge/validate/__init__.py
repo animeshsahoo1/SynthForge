@@ -68,17 +68,28 @@ def _compare_formats(entities, results, problems):
             problems.append(f"record counts differ between {primary} and {name}")
             continue
         if _signature(other_findings) != _signature(findings):
-            problems.append(f"findings differ between {primary} and {name}")
+            only_a = _signature(findings) - _signature(other_findings)
+            only_b = _signature(other_findings) - _signature(findings)
+            sample = next(iter(list(only_a) + list(only_b)), None)
+            hint = f" (e.g. {sample[0]} record {sample[1]} {sample[2]})" if sample else ""
+            problems.append(f"findings differ between {primary} and {name}{hint}")
         for entity, records in data.items():
             if entity not in entities:
                 continue
             fields = entities[entity]["fields"]
-            position = next(
-                (i for i, (a, b) in enumerate(zip(records, other[entity]), 1)
-                 if canonical_record(fields, a) != canonical_record(fields, b)), None)
-            if position:
+            diverging = None
+            for i, (a, b) in enumerate(zip(records, other[entity]), 1):
+                ca = canonical_record(fields, a)
+                cb = canonical_record(fields, b)
+                if ca != cb:
+                    bad_field = next((f["name"] for f in fields
+                                      if ca.get(f["name"]) != cb.get(f["name"])), "?")
+                    diverging = (i, bad_field)
+                    break
+            if diverging:
                 problems.append(
-                    f"values differ between {primary} and {name}: {entity} record {position}")
+                    f"values differ between {primary} and {name}: "
+                    f"{entity} record {diverging[0]} field {diverging[1]}")
 
 
 def _validate_dataset(out_dir, schema, config):
@@ -150,6 +161,11 @@ def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
     quality_report.json / .md and fills the manifest's ``results``.
     """
     out_dir = Path(out_dir)
+    # Accept either the pack root or the output/ folder inside it: a runner
+    # that writes input/, output/ and SYNTHETIC_DATA_NOTICE.md side by side
+    # hands us the pack root, not the output/ folder the validator reads.
+    if not (out_dir / "data").is_dir() and (out_dir / "output" / "data").is_dir():
+        out_dir = out_dir / "output"
     schema_source = schema
     schema, config = _load(schema), _load(config)
     entities = {e["name"]: e for e in schema["entities"]}
@@ -186,6 +202,10 @@ def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
         ledger = []
         problems.append(f"cannot read anomaly_ledger.csv: {error}")
     missed, unexplained = reconcile(findings, ledger)
+    if findings and not ledger:
+        problems.append(
+            "ledger is empty but findings exist: either no defects were planted "
+            "or the injector did not record them in anomaly_ledger.csv")
     report = build_report(schema, config, data, findings, ledger, files, problems,
                           expected_rows(ledger), missed, unexplained)
 
