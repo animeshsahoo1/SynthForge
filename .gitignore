@@ -9,3 +9,6 @@ build/
 target/
 .DS_Store
 docs/Data and FAQs/UC08_SynthForge_Sample_Data
+out/
+demo_output/
+.playwright-mcp/

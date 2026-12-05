@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react';
 import type { CanonicalSchema } from '@/lib/types';
-import type { ModeId, RunHandle, Scenario } from '@/lib/api';
+import type { ModeId, RunHandle, SavedConfig, Scenario } from '@/lib/api';
 import { STEPS, type StepId } from '@/lib/journey';
 import { validateScenario, validateSchema } from '@/lib/validation';
 
@@ -14,9 +14,11 @@ export interface Draft {
   defectsConfirmed: boolean;
   run: RunHandle | null;
   runDone: boolean;
+  /** the saved configuration this draft was opened from or last saved as (null: never saved) */
+  config?: { id: string; name: string; version: number } | null;
 }
 
-export const EMPTY_DRAFT: Draft = { mode: null, schema: null, schemaSource: null, scenario: null, cleanConfirmed: false, defectsConfirmed: false, run: null, runDone: false };
+export const EMPTY_DRAFT: Draft = { mode: null, schema: null, schemaSource: null, scenario: null, cleanConfirmed: false, defectsConfirmed: false, run: null, runDone: false, config: null };
 const KEY = 'synthforge.draft.v1';
 
 export type DraftAction =
@@ -28,6 +30,8 @@ export type DraftAction =
   | { type: 'confirmDefects'; value: boolean }
   | { type: 'setRun'; run: RunHandle | null }
   | { type: 'runDone'; value: boolean }
+  | { type: 'loadConfig'; config: SavedConfig }
+  | { type: 'setConfigRef'; config: Draft['config'] }
   | { type: 'reset' };
 
 export function draftReducer(d: Draft, a: DraftAction): Draft {
@@ -45,6 +49,9 @@ export function draftReducer(d: Draft, a: DraftAction): Draft {
     case 'confirmDefects': return { ...d, defectsConfirmed: a.value };
     case 'setRun': return { ...d, run: a.run, runDone: false };
     case 'runDone': return { ...d, runDone: a.value };
+    case 'loadConfig': // a saved configuration brings its own schema and scenario: start at the Scenario step
+      return { ...EMPTY_DRAFT, mode: a.config.mode, schema: a.config.schema, schemaSource: { kind: 'upload', name: a.config.name }, scenario: a.config.scenario, cleanConfirmed: true, config: { id: a.config.id, name: a.config.name, version: a.config.version } };
+    case 'setConfigRef': return { ...d, config: a.config };
     case 'reset': return EMPTY_DRAFT;
   }
 }

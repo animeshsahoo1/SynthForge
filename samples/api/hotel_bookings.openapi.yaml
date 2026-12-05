@@ -1,0 +1,325 @@
+openapi: '3.0.3'
+info:
+  title: Hotel room booking API (API contract) (fictional)
+  version: '1.0.0'
+  description: Team T38 fictional booking API. booking_request is the POST body; booking_confirmation is the 201 response body. Also given as hotel_bookings.openapi.yaml. Cross-field rules are listed as x-rules.
+servers:
+  - url: 'https://api.example.test'
+paths:
+  /v1/bookings:
+    post:
+      summary: Create one booking
+      operationId: createBooking
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Must equal request_id; a repeat returns 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingConfirmation'
+        '409':
+          description: Duplicate request_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '422':
+          description: Request failed validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+  '/v1/bookings:batch':
+    post:
+      summary: Create up to 25 bookings
+      operationId: createBookingsBatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - items
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 25
+                  items:
+                    $ref: '#/components/schemas/BookingRequest'
+      responses:
+        '207':
+          description: Per-item results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResult'
+        '413':
+          description: More than 25 items
+  '/v1/bookings/{booking_id}':
+    get:
+      summary: Fetch a booking
+      operationId: getBooking
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingConfirmation'
+        '404':
+          description: Not found
+components:
+  schemas:
+    BookingRequest:
+      type: object
+      required:
+        - request_id
+        - guest_ref
+        - hotel_code
+        - room_type
+        - check_in
+        - check_out
+        - adults
+        - children
+        - guest
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        guest_ref:
+          type: string
+          pattern: '^GST-[0-9]{6}$'
+        hotel_code:
+          type: string
+          pattern: '^HTL-[A-Z]{3}$'
+        room_type:
+          type: string
+          enum:
+            - SINGLE
+            - DOUBLE
+            - TWIN
+            - SUITE
+            - FAMILY
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+        adults:
+          type: integer
+          minimum: 1
+          maximum: 4
+        children:
+          type: integer
+          minimum: 0
+          maximum: 3
+          default: 0
+        guest:
+          type: object
+          properties:
+            first_name:
+              type: string
+              pattern: '^[A-Za-z][A-Za-z .''-]*$'
+              minLength: 1
+              maxLength: 40
+              description: Given name.
+            last_name:
+              type: string
+              pattern: '^[A-Za-z][A-Za-z .''-]*$'
+              minLength: 1
+              maxLength: 40
+              description: Family name.
+            email:
+              type: string
+              format: email
+              maxLength: 100
+              description: Reserved domain only (example.test).
+            phone:
+              type: string
+              pattern: '^\+1-555-01[0-9]{2}$'
+              description: Reserved fictional range.
+          required:
+            - first_name
+            - last_name
+            - email
+          additionalProperties: false
+        extras:
+          type: array
+          items:
+            type: string
+            enum:
+              - BREAKFAST
+              - PARKING
+              - LATE_CHECKOUT
+              - AIRPORT_TRANSFER
+              - SPA
+          minItems: 0
+          maxItems: 5
+          uniqueItems: true
+        promo_code:
+          type: string
+          pattern: '^[A-Z]{4}[0-9]{2}$'
+        special_requests:
+          type: string
+          maxLength: 500
+      x-rules:
+        - id: R01
+          rule: check_out is after check_in.
+        - id: R04
+          rule: SINGLE rooms take no children.
+    BookingConfirmation:
+      type: object
+      required:
+        - booking_id
+        - request_id
+        - status
+        - hotel_code
+        - room_type
+        - check_in
+        - check_out
+        - nights
+        - nightly_rate
+        - total_price
+        - currency
+        - created_at
+      properties:
+        booking_id:
+          type: string
+          format: uuid
+        request_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - CONFIRMED
+            - PENDING_PAYMENT
+            - WAITLISTED
+        hotel_code:
+          type: string
+          pattern: '^HTL-[A-Z]{3}$'
+        room_type:
+          type: string
+          enum:
+            - SINGLE
+            - DOUBLE
+            - TWIN
+            - SUITE
+            - FAMILY
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+        nights:
+          type: integer
+          minimum: 1
+          maximum: 30
+        nightly_rate:
+          type: number
+          minimum: 40
+          maximum: 900
+          x-scale: 2
+        total_price:
+          type: number
+          minimum: 40
+          maximum: 27000
+          x-scale: 2
+        currency:
+          type: string
+          enum:
+            - USD
+            - EUR
+            - GBP
+            - JPY
+        created_at:
+          type: string
+          format: date-time
+      x-rules:
+        - id: R06
+          rule: total_price equals nights x nightly_rate.
+    ValidationError:
+      type: object
+      required:
+        - errors
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - path
+              - check
+              - message
+            properties:
+              path:
+                type: string
+              check:
+                type: string
+              message:
+                type: string
+    ConflictError:
+      type: object
+      required:
+        - error
+        - request_id
+      properties:
+        error:
+          type: string
+          enum:
+            - DUPLICATE_REQUEST
+        request_id:
+          type: string
+          format: uuid
+    BatchResult:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required:
+              - index
+              - status
+            properties:
+              index:
+                type: integer
+                minimum: 0
+              status:
+                type: integer
+                enum:
+                  - 201
+                  - 409
+                  - 422
+              booking_id:
+                type: string
+                format: uuid
+              errors:
+                $ref: '#/components/schemas/ValidationError'

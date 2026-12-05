@@ -1,0 +1,339 @@
+{
+  "config_id": "API-hotel-bookings-negative",
+  "config_version": "1.0.0",
+  "mode": "api",
+  "description": "API mode for Team T38's fictional hotel booking API: valid and invalid POST /v1/bookings bodies (each invalid one has exactly one defect), a mixed batch request, response bodies, response-contract cases and the expected validation outcome of each.",
+  "schema": {
+    "path": "samples/api/hotel_bookings.canonical.json",
+    "format": "canonical_json",
+    "also_available_as": "samples/api/hotel_bookings.openapi.yaml"
+  },
+  "seed": 20261207,
+  "profile": "negative",
+  "api": {
+    "endpoint": "POST /v1/bookings",
+    "valid_cases": 10,
+    "batch": {
+      "endpoint": "POST /v1/bookings:batch",
+      "valid_items": 6,
+      "invalid_items_from": [
+        "B01",
+        "B02",
+        "B03"
+      ],
+      "max_items": 25
+    },
+    "response_contract_cases": {
+      "valid": 3,
+      "invalid_from": [
+        "C01",
+        "C02",
+        "D21"
+      ]
+    }
+  },
+  "distributions": {
+    "room_type": {
+      "type": "weighted",
+      "weights": {
+        "SINGLE": 20,
+        "DOUBLE": 35,
+        "TWIN": 15,
+        "SUITE": 10,
+        "FAMILY": 20
+      }
+    },
+    "check_in": {
+      "type": "uniform",
+      "start": "2027-01-05",
+      "end": "2027-03-31"
+    }
+  },
+  "quality_mix": {
+    "note": "Each invalid single request has exactly one defect; counts below."
+  },
+  "defects": [
+    {
+      "id": "D01",
+      "defect_id": "MISSING_FIELD",
+      "target": {
+        "entity": "booking_request",
+        "field": "hotel_code"
+      },
+      "count": 1
+    },
+    {
+      "id": "D02",
+      "defect_id": "NULL_VALUE",
+      "target": {
+        "entity": "booking_request",
+        "field": "guest.last_name"
+      },
+      "count": 1
+    },
+    {
+      "id": "D03",
+      "defect_id": "INVALID_TYPE",
+      "target": {
+        "entity": "booking_request",
+        "field": "adults"
+      },
+      "count": 1
+    },
+    {
+      "id": "D04",
+      "defect_id": "MALFORMED_DATE",
+      "target": {
+        "entity": "booking_request",
+        "field": "check_in"
+      },
+      "count": 1
+    },
+    {
+      "id": "D05",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "booking_request",
+        "field": "room_type"
+      },
+      "count": 1,
+      "params": {
+        "value": "PENTHOUSE"
+      }
+    },
+    {
+      "id": "D06",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "booking_request",
+        "rule": "R01"
+      },
+      "count": 1
+    },
+    {
+      "id": "D07",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "booking_request",
+        "rule": "R04"
+      },
+      "count": 1
+    },
+    {
+      "id": "D08",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "booking_request",
+        "field": "adults"
+      },
+      "count": 1,
+      "params": {
+        "mode": "just_outside",
+        "side": "above"
+      }
+    },
+    {
+      "id": "D09",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "target": {
+        "entity": "booking_request",
+        "field": "special_requests"
+      },
+      "count": 1,
+      "params": {
+        "extra": 1
+      }
+    },
+    {
+      "id": "D10",
+      "defect_id": "ENUM_CASE_MISMATCH",
+      "target": {
+        "entity": "booking_request",
+        "field": "room_type"
+      },
+      "count": 1
+    },
+    {
+      "id": "D11",
+      "defect_id": "WHITESPACE_PADDING",
+      "target": {
+        "entity": "booking_request",
+        "field": "promo_code"
+      },
+      "count": 1
+    },
+    {
+      "id": "D12",
+      "defect_id": "ARRAY_SIZE_VIOLATION",
+      "target": {
+        "entity": "booking_request",
+        "field": "extras"
+      },
+      "count": 1
+    },
+    {
+      "id": "D13",
+      "defect_id": "MALFORMED_FORMAT",
+      "target": {
+        "entity": "booking_request",
+        "field": "guest.email"
+      },
+      "count": 1
+    },
+    {
+      "id": "B01",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "booking_request",
+        "field": "room_type"
+      },
+      "count": 1,
+      "params": {
+        "value": "BUNK"
+      }
+    },
+    {
+      "id": "B02",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "booking_request",
+        "field": "children"
+      },
+      "count": 1,
+      "params": {
+        "mode": "just_outside",
+        "side": "above"
+      }
+    },
+    {
+      "id": "B03",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "booking_request",
+        "rule": "R01"
+      },
+      "count": 1
+    },
+    {
+      "id": "C01",
+      "defect_id": "MISSING_FIELD",
+      "target": {
+        "entity": "booking_confirmation",
+        "field": "booking_id"
+      },
+      "count": 1
+    },
+    {
+      "id": "C02",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "booking_confirmation",
+        "field": "status"
+      },
+      "count": 1,
+      "params": {
+        "value": "ON_HOLD"
+      }
+    },
+    {
+      "id": "D14",
+      "defect_id": "ARRAY_DUPLICATE_ITEMS",
+      "target": {
+        "entity": "booking_request",
+        "field": "extras"
+      },
+      "count": 1,
+      "expected_status": 422
+    },
+    {
+      "id": "D15",
+      "defect_id": "UNKNOWN_FIELD",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "name": "discount_pct"
+      },
+      "expected_status": 422
+    },
+    {
+      "id": "D16",
+      "defect_id": "MALFORMED_JSON",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "variant": "trailing_comma"
+      },
+      "expected_status": 400
+    },
+    {
+      "id": "D17",
+      "defect_id": "WRONG_CONTENT_TYPE",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "value": "text/plain"
+      },
+      "expected_status": 415
+    },
+    {
+      "id": "D18",
+      "defect_id": "MISSING_REQUIRED_HEADER",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "header": "Idempotency-Key"
+      },
+      "expected_status": 400
+    },
+    {
+      "id": "D19",
+      "defect_id": "IDEMPOTENCY_REPLAY",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "expected_status": [
+        201,
+        409
+      ]
+    },
+    {
+      "id": "D20",
+      "defect_id": "BATCH_SIZE_VIOLATION",
+      "target": {
+        "batch": "extra"
+      },
+      "count": 1,
+      "params": {
+        "side": "above"
+      },
+      "expected_status": 413
+    },
+    {
+      "id": "D21",
+      "defect_id": "RESPONSE_CONTRACT_BREAK",
+      "target": {
+        "entity": "booking_confirmation"
+      },
+      "count": 1,
+      "params": {
+        "variant": "missing_required"
+      }
+    }
+  ],
+  "outputs": {
+    "formats": [
+      "jsonl",
+      "json",
+      "csv"
+    ]
+  }
+}

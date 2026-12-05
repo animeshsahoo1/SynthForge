@@ -7,6 +7,9 @@ import { ClassGlyph } from '@/components/icons';
 import { api, type DefectRule, type Scenario } from '@/lib/api';
 import { preflight, resolveBudget, MIX_KEY, type MixClass } from '@/lib/budget';
 import { validateScenario } from '@/lib/validation';
+import { DistributionsPanel } from './DistributionsPanel';
+import { WebFormPanel } from './WebFormPanel';
+import { SaveBar } from '@/features/configs/SaveBar';
 import { useDraft } from '@/state/draft';
 import { useEnsureScenario } from '@/state/useScenario';
 import { capacityWarnings } from '@/lib/capacity';
@@ -15,7 +18,7 @@ import { DefectRules } from './DefectRules';
 
 const FORMATS = [
   { id: 'csv', label: 'CSV', required: true }, { id: 'json', label: 'JSON', required: true }, { id: 'jsonl', label: 'JSONL', required: true }, { id: 'sql_insert', label: 'SQL INSERT', required: true },
-  { id: 'xml', label: 'XML' }, { id: 'xlsx', label: 'XLSX' }, { id: 'parquet', label: 'Parquet' },
+  { id: 'xml', label: 'XML' }, { id: 'xlsx', label: 'XLSX' },
 ];
 const CLS: { id: MixClass; label: string; key: 'badPct' | 'anomalyPct' | 'boundaryPct' }[] = [
   { id: 'bad', label: 'Bad (must fail)', key: 'badPct' }, { id: 'anomaly', label: 'Anomaly (valid, flagged)', key: 'anomalyPct' }, { id: 'boundary_valid', label: 'Boundary (valid, must pass)', key: 'boundaryPct' },
@@ -91,6 +94,8 @@ export function ScenarioPage() {
               </div>
             </PanelCard>
 
+            <DistributionsPanel schema={schema} value={scenario.distributions ?? []} onChange={(v) => set({ distributions: v })} />
+
             <PanelCard title="Quality mix">
               <div className="grid gap-3 sm:grid-cols-3">
                 {CLS.map((c) => <Input key={c.id} label={`${c.label} %`} type="number" min={0} max={100} step="0.5" value={show(scenario[c.key])} error={issues.find((i) => i.path === c.key)?.message} onChange={(ev) => set({ [c.key]: num(ev.target.value) } as Partial<Scenario>)} />)}
@@ -115,12 +120,16 @@ export function ScenarioPage() {
             <DefectRules catalog={catalog} pending={catalogQ.isPending} error={catalogQ.isError ? catalogQ.error : undefined} onRetry={() => catalogQ.refetch()}
               scenario={scenario} schema={schema} mode={draft.mode ?? undefined} set={set} setRule={setRule} addRule={addRule} />
 
+            {draft.mode === 'form' && <WebFormPanel scenario={scenario} onChange={set} />}
+
             <PanelCard title="Output formats">
               <div className="flex flex-wrap gap-x-5">
                 {FORMATS.map((f) => <Checkbox key={f.id} label={f.label} checked={scenario.formats.includes(f.id)} onChange={(ev) => set({ formats: ev.target.checked ? [...scenario.formats, f.id] : scenario.formats.filter((x) => x !== f.id) })} />)}
               </div>
               {issues.find((i) => i.path === 'formats') && <p role="alert" className="text-[13px] text-bad">{issues.find((i) => i.path === 'formats')!.message}</p>}
             </PanelCard>
+
+            <SaveBar blocked={errors.length > 0} />
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start" aria-label="Budget and pre-flight">

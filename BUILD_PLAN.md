@@ -180,10 +180,12 @@ steps". Listed by module so each person can grab their own.
 |---|---|
 | 1 | JSON Schema, OpenAPI, CSV dictionary importers; format auto-detection and import report; period seeding (November alone equals November in a full-year run) |
 | 2 | Clean twin; pre-flight with reasons; "counts that show the maths"; ~10 extra defect types (FAQ Q24) |
-| 3 | XLSX, XML, Parquet; parallel runner (process pool); benchmark + `docs/PERFORMANCE.md`; output as real tables (SQLite with PK/FK, PostgreSQL script); SQL check pack; privacy content scans |
+| 3 | XLSX, XML (done); **Parquet: skipped on purpose (decision 6 Dec), 4+ other formats are enough for req 11**; parallel runner (process pool); benchmark + `docs/PERFORMANCE.md`; output as real tables (SQLite with PK/FK, PostgreSQL script); SQL check pack; privacy content scans |
 | 4 | Constraint coverage; check scorer ("test your tests"); evaluation script |
 | 5 | Relationship diagram (graph); explained red cells; config diff; copy as curl |
 | Anyone | Schema assistant: rule-based suggestions, then optional LLM (off by default, mocked in tests, never in the generation path) |
+
+**Decision (6 Dec): no Parquet writer.** Requirement 11 needs 4 formats and we write csv, json, jsonl, xml, sql_insert, xlsx, sqlite and postgres. A config that asks for `parquet` is skipped and listed under `skipped_formats` in the manifest. The validator can still read Parquet (the organisers' P01), which needs `pyarrow`.
 
 ---
 

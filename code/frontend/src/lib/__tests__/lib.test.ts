@@ -57,6 +57,24 @@ describe('privacy gate (requirement 17)', () => {
     expect(privacyGate(rows, 'canonical_json')?.code).toBe('looks-like-data');
     expect(privacyGate('{oops', 'canonical_json')?.code).toBe('invalid-json');
   });
+  it('checks JSON Schema like JSON, and OpenAPI like text', () => {
+    expect(privacyGate('{oops', 'json_schema')?.code).toBe('invalid-json');
+    expect(privacyGate('{"type":"object","properties":{}}', 'json_schema')).toBeNull();
+    expect(privacyGate('openapi: 3.0.3\ninfo:\n  title: T\n  description: password = hunter2hunter2\n', 'openapi')?.code).toBe('credential');
+    expect(privacyGate('openapi: 3.0.3\ninfo: {title: T, version: "1"}\npaths: {}\n', 'openapi')).toBeNull();
+  });
+  it('accepts a CSV only as a data dictionary', () => {
+    expect(privacyGate('field_name,data_type,required\nid,string,true\n', 'csv_dictionary')).toBeNull();
+    const rows = privacyGate('id,name,email\n1,Ann,ann@example.test\n', 'csv_dictionary');
+    expect(rows?.code).toBe('not-a-data-dictionary');
+    expect(rows?.rule).toBe('definitions-only');
+  });
+  it('with "detect", picks the checks from the content', () => {
+    expect(privacyGate('CREATE TABLE t (id int);\nINSERT INTO t VALUES (1);', 'auto')?.code).toBe('sql-contains-data');
+    expect(privacyGate('{oops', 'auto')?.code).toBe('invalid-json');
+    expect(privacyGate('id,name\n1,Ann\n', 'auto')?.code).toBe('not-a-data-dictionary');
+    expect(privacyGate('field_name,data_type\nid,string\n', 'auto')).toBeNull();
+  });
   it('rejects oversized files', () => {
     expect(privacyGate('x'.repeat(1_000_001), 'canonical_json')?.code).toBe('too-large');
   });

@@ -8,12 +8,12 @@ import { ApiError } from './errors';
 import { apiConfig } from './config';
 import { CanonicalSchemaZ, CatalogZ, ProfileZ, QualityReportZ } from '../types';
 import { MODES } from './fixtureApi';
-import type { CleanPreview, DefectPreview, FileContent, ImportResult, RunHandle, RunResults, RunStatus, SynthForgeApi } from './contract';
+import type { CleanPreview, ConfigImportResult, ConfigSummary, ConfigVersionInfo, DefectPreview, FileContent, ImportResult, RerunResult, RunComparison, RunHandle, RunResults, RunStatus, SaveConfigResult, SavedConfig, SynthForgeApi } from './contract';
 
 /** One place for every endpoint path. */
 export const routes = {
   sampleSchema: (mode: string) => `/samples/${mode}/schema`,
-  sampleScenario: (mode: string) => `/samples/${mode}/scenario`,
+  sampleScenario: (mode: string, size = 'small') => `/samples/${mode}/scenario${size === 'big' ? '?size=big' : ''}`,
   catalog: () => '/catalog',
   importSchema: () => '/schemas/import',
   previewClean: () => '/preview/clean',
@@ -23,12 +23,19 @@ export const routes = {
   runStatus: (id: string) => `/runs/${encodeURIComponent(id)}/status`,
   runCancel: (id: string) => `/runs/${encodeURIComponent(id)}/cancel`,
   runReport: (id: string) => `/runs/${encodeURIComponent(id)}/report`,
+  configs: () => '/configs',
+  config: (id: string) => `/configs/${encodeURIComponent(id)}`,
+  configVersions: (id: string) => `/configs/${encodeURIComponent(id)}/versions`,
+  configClone: (id: string) => `/configs/${encodeURIComponent(id)}/clone`,
+  configImport: () => '/configs/import',
+  rerun: (id: string) => `/runs/${encodeURIComponent(id)}/rerun`,
+  compare: (a: string, b: string) => `/runs/${encodeURIComponent(a)}/compare/${encodeURIComponent(b)}`,
   runFile: (id: string, file: string) => `/runs/${encodeURIComponent(id)}/files/${encodeURIComponent(file)}`,
 } as const;
 
 interface ErrorEnvelope { error?: { code?: string; message?: string; details?: unknown } }
 
-async function request(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> {
+async function request(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Response> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), apiConfig.timeoutMs);
   let res: Response;
@@ -73,7 +80,7 @@ export const liveApi: SynthForgeApi = {
   source: 'live',
   listModes: async () => MODES,
   getSampleSchema: (mode) => json('GET', routes.sampleSchema(mode), undefined, CanonicalSchemaZ),
-  getDefaultScenario: (mode) => json('GET', routes.sampleScenario(mode)),
+  getDefaultScenario: (mode, size) => json('GET', routes.sampleScenario(mode, size)),
   getCatalog: () => json('GET', routes.catalog(), undefined, CatalogZ),
   getProfiles: async () => (await json('GET', routes.catalog(), undefined, z.looseObject({ profiles: z.array(ProfileZ) }))).profiles,
   importSchema: async (req) => {
@@ -90,6 +97,15 @@ export const liveApi: SynthForgeApi = {
   cancelRun: async (h) => { await request('POST', routes.runCancel(h.runId), {}); },
   getResults: async (h) => live(await json<RunResults>('GET', routes.run(h.runId))),
   getQualityReport: (h) => json('GET', routes.runReport(h.runId), undefined, QualityReportZ),
+  listConfigs: async () => (await json<{ configs: ConfigSummary[] }>('GET', routes.configs())).configs,
+  saveConfig: (req) => json<SaveConfigResult>('POST', routes.configs(), req),
+  getConfig: (id, version) => json<SavedConfig>('GET', `${routes.config(id)}${version ? `?version=${version}` : ''}`),
+  listConfigVersions: async (id) => (await json<{ versions: ConfigVersionInfo[] }>('GET', routes.configVersions(id))).versions,
+  cloneConfig: (id, name, version) => json<SaveConfigResult>('POST', routes.configClone(id), { name, version }),
+  deleteConfig: async (id) => { await request('DELETE', routes.config(id)); },
+  importConfig: (text) => json<ConfigImportResult>('POST', routes.configImport(), { text }),
+  rerun: (h, seed) => json<RerunResult>('POST', routes.rerun(h.runId), seed ? { seed } : {}),
+  compareRuns: (a, b) => json<RunComparison>('GET', routes.compare(a, b)),
   getFile: async (h, _mode, fileId): Promise<FileContent> => {
     const res = await request('GET', routes.runFile(h.runId, fileId));
     const type = res.headers.get('content-type') ?? '';

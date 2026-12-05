@@ -1,0 +1,240 @@
+{
+  "canonical_version": "1.0",
+  "schema_id": "workshop_signup",
+  "schema_version": "1.0.0",
+  "title": "Workshop sign-up form (web form)",
+  "description": "Team T38's fictional sign-up form for weekend craft workshops. One record per submitted form. No real person, organisation or event.",
+  "entities": [
+    {
+      "name": "signups",
+      "description": "One submitted sign-up form.",
+      "primary_key": [
+        "signup_id"
+      ],
+      "fields": [
+        {
+          "name": "signup_id",
+          "type": "string",
+          "required": true,
+          "unique": true,
+          "pattern": "^WS-[0-9]{6}$",
+          "description": "Form reference shown to the applicant."
+        },
+        {
+          "name": "first_name",
+          "type": "string",
+          "required": true,
+          "min_length": 1,
+          "max_length": 30,
+          "pattern": "^[A-Za-z][A-Za-z .'-]*$",
+          "semantic_type": "person.first_name",
+          "description": "Given name."
+        },
+        {
+          "name": "last_name",
+          "type": "string",
+          "required": true,
+          "min_length": 2,
+          "max_length": 40,
+          "pattern": "^[A-Za-z][A-Za-z .'-]*$",
+          "semantic_type": "person.last_name",
+          "description": "Family name."
+        },
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "max_length": 100,
+          "description": "Fictional contact email (example.test)."
+        },
+        {
+          "name": "born_on",
+          "type": "date",
+          "required": true,
+          "min": "1940-01-01",
+          "max": "2012-12-31",
+          "description": "Applicant's birth date; at least 16 on workshop_date (R03)."
+        },
+        {
+          "name": "workshop",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "POTTERY",
+            "WOODCARVING",
+            "WEAVING",
+            "BOOKBINDING",
+            "PRINTMAKING"
+          ],
+          "description": "Chosen workshop."
+        },
+        {
+          "name": "workshop_date",
+          "type": "date",
+          "required": true,
+          "min": "2027-01-09",
+          "max": "2027-03-28",
+          "description": "Saturday or Sunday the workshop runs."
+        },
+        {
+          "name": "attendance",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "IN_PERSON",
+            "ONLINE"
+          ],
+          "description": "How the applicant attends."
+        },
+        {
+          "name": "lunch_choice",
+          "type": "category",
+          "required": false,
+          "enum": [
+            "STANDARD",
+            "VEGETARIAN",
+            "VEGAN",
+            "NO_LUNCH"
+          ],
+          "description": "Required for IN_PERSON, empty for ONLINE (R02)."
+        },
+        {
+          "name": "sessions",
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "category",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING"
+            ]
+          },
+          "min_items": 1,
+          "max_items": 3,
+          "description": "Sessions booked."
+        },
+        {
+          "name": "referral_code",
+          "type": "string",
+          "required": false,
+          "pattern": "^REF-[A-Z0-9]{5}$",
+          "description": "Optional friend referral code."
+        },
+        {
+          "name": "status",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "SUBMITTED",
+            "CONFIRMED",
+            "WAITLISTED",
+            "CANCELLED"
+          ],
+          "description": "Where the sign-up stands."
+        },
+        {
+          "name": "confirmed_at",
+          "type": "timestamp",
+          "required": false,
+          "min": "2026-11-01T00:00:00Z",
+          "max": "2027-03-31T23:59:59Z",
+          "description": "Set once CONFIRMED, empty when CANCELLED (R05)."
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "required": true,
+          "min": "2026-11-01T00:00:00Z",
+          "max": "2027-03-31T23:59:59Z",
+          "description": "When the form was sent; on or before workshop_date (R04)."
+        },
+        {
+          "name": "newsletter",
+          "type": "boolean",
+          "required": true,
+          "default": false,
+          "description": "Opted in to the newsletter."
+        },
+        {
+          "name": "comments",
+          "type": "text",
+          "required": false,
+          "max_length": 300,
+          "description": "Free text."
+        }
+      ]
+    }
+  ],
+  "relationships": [],
+  "rules": [
+    {
+      "rule_id": "R01",
+      "entity": "signups",
+      "type": "compare",
+      "left": "confirmed_at",
+      "operator": ">=",
+      "right": "submitted_at",
+      "description": "A sign-up is confirmed after it was submitted."
+    },
+    {
+      "rule_id": "R02",
+      "entity": "signups",
+      "type": "conditional_required",
+      "field": "lunch_choice",
+      "when": {
+        "field": "attendance",
+        "in": [
+          "IN_PERSON"
+        ]
+      },
+      "otherwise": "must_be_empty",
+      "description": "Lunch is chosen for IN_PERSON attendance and empty for ONLINE."
+    },
+    {
+      "rule_id": "R03",
+      "entity": "signups",
+      "type": "min_age",
+      "field": "born_on",
+      "reference": "workshop_date",
+      "years": 16,
+      "description": "Applicants are at least 16 on the workshop date."
+    },
+    {
+      "rule_id": "R04",
+      "entity": "signups",
+      "type": "compare",
+      "left": "submitted_at",
+      "operator": "<=",
+      "right": "workshop_date",
+      "description": "The form is sent on or before the workshop date (compared by date)."
+    },
+    {
+      "rule_id": "R05",
+      "entity": "signups",
+      "type": "status_dependent",
+      "field": "status",
+      "cases": [
+        {
+          "in": [
+            "CONFIRMED"
+          ],
+          "required": [
+            "confirmed_at"
+          ]
+        },
+        {
+          "in": [
+            "CANCELLED",
+            "WAITLISTED",
+            "SUBMITTED"
+          ],
+          "empty": [
+            "confirmed_at"
+          ]
+        }
+      ],
+      "description": "Only CONFIRMED sign-ups have confirmed_at."
+    }
+  ]
+}

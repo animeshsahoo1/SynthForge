@@ -1,0 +1,273 @@
+{
+  "config_id": "FORM-workshop-signup",
+  "config_version": "1.0.0",
+  "mode": "dataset",
+  "description": "Web form demo: Team T38's fictional workshop sign-up form with boundary values that must pass and one defect per bad row, including our own defect types.",
+  "schema": {
+    "path": "samples/form/workshop_signup.canonical.json",
+    "format": "canonical_json"
+  },
+  "seed": 20261209,
+  "profile": "boundary",
+  "volume": {
+    "signups": 120
+  },
+  "distributions": {
+    "attendance": {
+      "type": "weighted",
+      "weights": {
+        "IN_PERSON": 70,
+        "ONLINE": 30
+      }
+    },
+    "status": {
+      "type": "weighted",
+      "weights": {
+        "SUBMITTED": 20,
+        "CONFIRMED": 55,
+        "WAITLISTED": 15,
+        "CANCELLED": 10
+      }
+    },
+    "workshop": {
+      "type": "weighted",
+      "weights": {
+        "POTTERY": 30,
+        "WOODCARVING": 20,
+        "WEAVING": 20,
+        "BOOKBINDING": 15,
+        "PRINTMAKING": 15
+      }
+    }
+  },
+  "quality_mix": {
+    "dataset": {
+      "bad_pct": 12,
+      "boundary_valid_pct": 8
+    }
+  },
+  "boundary_cases": [
+    {
+      "id": "BV01",
+      "target": {
+        "entity": "signups",
+        "field": "first_name"
+      },
+      "params": {
+        "side": "min_length"
+      }
+    },
+    {
+      "id": "BV02",
+      "target": {
+        "entity": "signups",
+        "field": "last_name"
+      },
+      "params": {
+        "side": "max_length"
+      }
+    },
+    {
+      "id": "BV03",
+      "target": {
+        "entity": "signups",
+        "field": "comments"
+      },
+      "params": {
+        "side": "max_length"
+      }
+    },
+    {
+      "id": "BV04",
+      "target": {
+        "entity": "signups",
+        "field": "sessions"
+      },
+      "params": {
+        "side": "max_items"
+      }
+    },
+    {
+      "id": "BV05",
+      "target": {
+        "entity": "signups",
+        "field": "born_on"
+      },
+      "params": {
+        "side": "rule_edge",
+        "rule": "R03"
+      }
+    },
+    {
+      "id": "BV06",
+      "target": {
+        "entity": "signups",
+        "field": "born_on"
+      },
+      "params": {
+        "side": "min"
+      }
+    },
+    {
+      "id": "BV07",
+      "target": {
+        "entity": "signups",
+        "field": "submitted_at"
+      },
+      "params": {
+        "side": "rule_edge",
+        "rule": "R04"
+      }
+    }
+  ],
+  "defects": [
+    {
+      "id": "D01",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "target": {
+        "entity": "signups",
+        "field": "comments"
+      },
+      "count": 1,
+      "params": {
+        "extra": 1
+      }
+    },
+    {
+      "id": "D02",
+      "defect_id": "TOO_SHORT",
+      "target": {
+        "entity": "signups",
+        "field": "last_name"
+      },
+      "count": 1
+    },
+    {
+      "id": "D03",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "signups",
+        "field": "born_on"
+      },
+      "count": 1,
+      "params": {
+        "mode": "just_outside",
+        "side": "below"
+      }
+    },
+    {
+      "id": "D04",
+      "defect_id": "ARRAY_SIZE_VIOLATION",
+      "target": {
+        "entity": "signups",
+        "field": "sessions"
+      },
+      "count": 1
+    },
+    {
+      "id": "D05",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "signups",
+        "rule": "R02"
+      },
+      "count": 1
+    },
+    {
+      "id": "D06",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "signups",
+        "rule": "R03"
+      },
+      "count": 1
+    },
+    {
+      "id": "D07",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "signups",
+        "rule": "R05"
+      },
+      "count": 1
+    },
+    {
+      "id": "D08",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "signups",
+        "rule": "R01"
+      },
+      "count": 1
+    },
+    {
+      "id": "D09",
+      "defect_id": "ENUM_CASE_MISMATCH",
+      "target": {
+        "entity": "signups",
+        "field": "workshop"
+      },
+      "count": 1
+    },
+    {
+      "id": "D10",
+      "defect_id": "WHITESPACE_PADDING",
+      "target": {
+        "entity": "signups",
+        "field": "referral_code"
+      },
+      "count": 1
+    },
+    {
+      "id": "D11",
+      "defect_id": "MALFORMED_FORMAT",
+      "target": {
+        "entity": "signups",
+        "field": "email"
+      },
+      "count": 1
+    },
+    {
+      "id": "D12",
+      "defect_id": "BLANK_VALUE",
+      "target": {
+        "entity": "signups",
+        "field": "last_name"
+      },
+      "count": 1
+    },
+    {
+      "id": "D13",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "signups",
+        "field": "attendance"
+      },
+      "count": 1,
+      "params": {
+        "value": "HYBRID"
+      }
+    },
+    {
+      "id": "D14",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "target": {
+        "entity": "signups",
+        "field": "first_name"
+      },
+      "count": 1,
+      "params": {
+        "chars": "<>"
+      }
+    }
+  ],
+  "outputs": {
+    "formats": [
+      "csv",
+      "json",
+      "xlsx",
+      "xml"
+    ],
+    "clean_twin": true
+  }
+}

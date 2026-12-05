@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { RouterProvider } from 'react-router-dom';
 import { createTestRouter } from '@/app/router';
 import { ToastProvider } from '@/components/ui';
 import { DraftProvider, EMPTY_DRAFT, type Draft } from '@/state/draft';
+import { api } from '@/lib/api';
 
 const withMode: Draft = { ...EMPTY_DRAFT, mode: 'etl' };
 function renderSchema(initial: Draft = withMode) {
@@ -87,5 +88,90 @@ describe('Schema step', () => {
     expect(await screen.findByRole('heading', { name: 'Start' })).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Journey progress' })).getByRole('button', { name: /Schema/ }));
     expect(await screen.findByRole('tab', { name: 'orders' })).toBeInTheDocument();
+  });
+
+  it('adds a relationship between two designed entities, and a rule on one of them', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Design from scratch' }));
+    await screen.findByRole('tab', { name: 'records' });
+    expect(screen.getByRole('button', { name: 'Add relationship' })).toBeDisabled();       // needs two entities
+    await userEvent.click(screen.getByRole('button', { name: /Add entity/ }));              // entity: id
+    await userEvent.click(await screen.findByRole('button', { name: 'Add relationship' }));
+    const dlg = await screen.findByRole('dialog', { name: 'New relationship' });
+    const save = within(dlg).getByRole('button', { name: 'Save relationship' });
+    expect(save).toBeDisabled();                                                            // no foreign key chosen yet
+    expect(within(dlg).getByRole('alert')).toHaveTextContent(/key fields/);
+    await userEvent.click(within(dlg).getByRole('checkbox', { name: 'id', checked: false }));
+    await waitFor(() => expect(save).toBeEnabled());                                        // one key each side
+    await userEvent.click(save);
+    expect(await screen.findByRole('button', { name: 'Edit relationship REL01' })).toBeInTheDocument();
+    expect(screen.getByText(/1 relationships/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove relationship REL01' }));
+    expect(screen.getByText(/0 relationships/)).toBeInTheDocument();
+  });
+
+  it('adds a compare rule from the editor and lists it in plain words', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load bundled sample' }));
+    await screen.findByRole('tab', { name: 'orders' });
+    const before = Number(/(\d+) rules/.exec(document.body.textContent ?? '')![1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+    const dlg = await screen.findByRole('dialog', { name: 'New rule' });
+    await userEvent.selectOptions(within(dlg).getByLabelText('Entity the rule applies to'), 'orders');
+    const save = within(dlg).getByRole('button', { name: 'Save rule' });
+    expect(save).toBeDisabled();
+    expect(within(dlg).getByRole('alert')).toHaveTextContent(/choose the left field/);
+    await userEvent.selectOptions(within(dlg).getByLabelText('Left field'), 'shipped_date');
+    await userEvent.selectOptions(within(dlg).getByLabelText('Right field'), 'order_date');
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    expect(await screen.findByText('shipped_date is on or after / at least order_date.')).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${before + 1} rules`))).toBeInTheDocument();
+    expect(screen.getByText('Valid')).toBeInTheDocument();
+  });
+
+  it('every rule kind has a form that refuses an empty setup', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load bundled sample' }));
+    await screen.findByRole('tab', { name: 'orders' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+    const dlg = await screen.findByRole('dialog', { name: 'New rule' });
+    for (const kind of ['derived_product', 'derived_sum', 'conditional_required', 'min_age', 'max_duration_minutes']) {
+      await userEvent.selectOptions(within(dlg).getByLabelText('Kind of rule'), kind);
+      expect(within(dlg).getByRole('button', { name: 'Save rule' })).toBeDisabled();
+      expect(within(dlg).getByRole('alert')).toBeInTheDocument();
+    }
+  });
+
+  it('removing a rule drops it from the list', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load bundled sample' }));
+    await screen.findByRole('tab', { name: 'orders' });
+    const before = Number(/(\d+) rules/.exec(document.body.textContent ?? '')![1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove rule R01' }));
+    expect(screen.getByText(new RegExp(`${before - 1} rules`))).toBeInTheDocument();
+  });
+
+  it('offers every importer and detects the format by default', async () => {
+    renderSchema();
+    const select = await screen.findByLabelText('File format');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Detect from the file', 'Canonical metadata JSON', 'SQL DDL (CREATE TABLE only)', 'JSON Schema', 'OpenAPI 3 (YAML or JSON)', 'CSV data dictionary']);
+    expect(select).toHaveValue('auto');
+    await userEvent.selectOptions(select, 'openapi');
+    expect(screen.getByLabelText('Schema file')).toHaveAttribute('accept', expect.stringContaining('.yaml'));
+  });
+
+  it('shows what the importer guessed and what it could not import', async () => {
+    const schema = { schema_id: 'shipment_event', entities: [{ name: 'shipment_event', primary_key: ['event_id'], fields: [{ name: 'event_id', type: 'uuid' as const, required: true }] }], relationships: [], rules: [] };
+    const spy = vi.spyOn(api, 'importSchema').mockResolvedValue({ ok: true, schema, warnings: ["entity named 'shipment_event' (JSON Schema has no table name); rename it if your config uses another name", 'Not imported: R02: written in the description only'] });
+    renderSchema();
+    await userEvent.upload(await screen.findByLabelText('Schema file'), file('shipment_event.v1.schema.json', '{"type":"object"}'), { applyAccept: false });
+    const report = await screen.findByText(/Import report for shipment_event.v1.schema.json: 1 guessed, 1 not imported/);
+    const box = report.closest('details')!;
+    expect(within(box).getByText(/entity named 'shipment_event'/)).toBeInTheDocument();
+    expect(within(box).getByText('R02: written in the description only')).toBeInTheDocument();
+    expect(within(box).getByText(/Guessed or read from names/)).toBeInTheDocument();
+    spy.mockRestore();
   });
 });

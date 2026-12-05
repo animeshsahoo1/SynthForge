@@ -11,6 +11,7 @@ import { ReconcileTable, type ReconcileRow } from '@/components/ReconcileTable';
 import { resolveBudget } from '@/lib/budget';
 import { requestedByEntity } from '@/lib/capacity';
 import { pctText, reconcile } from '@/lib/reconcile';
+import { RerunPanel } from '@/features/configs/RerunPanel';
 import { useDraft } from '@/state/draft';
 
 function Table({ caption, head, children }: { caption: string; head: string[]; children: ReactNode }) {
@@ -45,7 +46,7 @@ export function ValidatePage() {
               <h2 className="text-lg font-semibold">{pass ? 'Found everything that was planted, flagged nothing that was not.' : 'The checks and the answer key disagree.'}</h2>
               <p className="text-[13px] text-muted">Report status: <span className="font-mono">{s.status}</span> · {s.missed_defects} missed · {s.unexplained_findings} unexplained</p>
             </div>
-            <Badge tone="warn">Organizer sample report (fixture), not a live validation</Badge>
+            {api.source === 'fixture' ? <Badge tone="warn">Organizer sample report (fixture), not a live validation</Badge> : <Badge tone="ok">Live validation of this run</Badge>}
           </Card>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Summary">
@@ -59,7 +60,7 @@ export function ValidatePage() {
           <PanelCard title="Planted versus caught">
             {r.defects_by_type.length === 0 ? <EmptyState title="No defects were planted">There is nothing to catch.</EmptyState> : (
               <Table caption="Defects planted and detected per type" head={['Defect', 'Requested', 'Injected', 'Detected', 'Result']}>
-                {r.defects_by_type.map((d) => <tr key={d.defect_id} className="border-b border-line/60"><td className="py-1.5 pr-3 font-mono text-xs">{d.defect_id}</td><td className="pr-3 tabular-nums">{d.requested_rows}</td><td className="pr-3 tabular-nums">{d.injected_rows}</td><td className="pr-3 tabular-nums">{d.detected_rows}</td><td><Ok ok={d.injected_rows === d.detected_rows} yes="Caught" no="Missed" /></td></tr>)}
+                {r.defects_by_type.map((d) => <tr key={d.defect_id} className="border-b border-line/60"><td className="py-1.5 pr-3 font-mono text-xs">{d.defect_id}</td><td className="pr-3 tabular-nums">{d.requested_rows}</td><td className="pr-3 tabular-nums">{d.injected_rows}</td><td className="pr-3 tabular-nums">{d.detected_rows}</td><td>{d.injected_rows < d.requested_rows ? <span className="text-warn" title="The generator could not place every row asked for: the field or its rows are tied to a rule, key or relationship that the defect would break.">▲ Only {d.injected_rows} of {d.requested_rows} planted</span> : <Ok ok={d.injected_rows === d.detected_rows} yes="Caught" no="Missed" />}</td></tr>)}
               </Table>
             )}
           </PanelCard>
@@ -107,8 +108,9 @@ export function ValidatePage() {
               <dt className="text-muted">Seed</dt><dd className="font-mono">{String(r.reproducibility?.seed ?? r.seed ?? draft.scenario?.seed)}</dd>
               <dt className="text-muted">Rule</dt><dd>{r.reproducibility?.rerun_rule ?? 'The same configuration and seed give identical files.'}</dd>
             </dl>
-            <p className="mt-2 text-xs text-muted">A live rerun comparison needs the backend. Change the seed in the scenario and run again to see the files differ.</p>
           </PanelCard>
+
+          <RerunPanel />
         </>
       )}
     </StepFrame>

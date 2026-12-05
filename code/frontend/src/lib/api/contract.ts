@@ -31,6 +31,22 @@ export interface DefectRule {
   pct?: number;
 }
 
+export type DistributionType = 'uniform' | 'normal' | 'weighted' | 'sequential' | 'skewed' | 'optional_parent';
+/** How one field's values are spread. ``key`` is ``entity.field`` (or a bare field in a one-entity schema, or ``tags.count`` for an array length). */
+export interface DistributionRule {
+  key: string;
+  type: DistributionType;
+  weights?: Record<string, number>;
+  mean?: number; stddev?: number;
+  min?: number | string; max?: number | string;
+  start?: number | string; end?: string; step?: number; step_minutes?: number;
+  decay?: number;
+  relationship?: string; null_rate?: number;
+  [extra: string]: unknown;
+}
+
+export type WebFormSetting = 'auto' | 'off' | 'within_budget' | 'all';
+
 export interface MixOverride { badPct?: number; anomalyPct?: number; boundaryPct?: number }
 
 export interface Scenario {
@@ -44,6 +60,11 @@ export interface Scenario {
   /** entity-level overrides of the dataset percentages (precedence: rule > entity > dataset > profile) */
   entityMix?: Record<string, MixOverride>;
   defects: DefectRule[];
+  /** per-field value distributions; absent in drafts saved before this existed */
+  distributions?: DistributionRule[];
+  /** web form tests: absent or "auto" leaves it to the profile; see docs/modules/defects.md */
+  boundaryPairs?: WebFormSetting;
+  badInputs?: WebFormSetting;
   formats: string[];
   dateFrom: string;
   dateTo: string;
@@ -150,18 +171,42 @@ export interface RunResults {
 
 export interface FileContent { filename: string; mime: string; content: string }
 
-export type ImportFormat = 'canonical_json' | 'sql_ddl';
+/** What the user says the file is. The server reads the content itself, so 'auto' and a wrong choice both still import. */
+export type ImportFormat = 'auto' | 'canonical_json' | 'sql_ddl' | 'json_schema' | 'openapi' | 'csv_dictionary';
 export interface ImportRequest { name: string; text: string; format: ImportFormat }
 export interface Rejection { code: string; message: string; location?: string; rule: string }
 export type ImportResult = { ok: true; schema: CanonicalSchema; warnings: string[] } | { ok: false; rejection: Rejection };
 
 export interface PreviewRequest { mode: ModeId; schema: CanonicalSchema; scenario: Scenario }
 
+/** A saved configuration (requirement 16): the mode, the schema and the scenario, with its history. */
+export interface ConfigOrigin { id: string; version: number; name: string }
+export interface ConfigSummary {
+  id: string; name: string; mode: ModeId; version: number; versions: number; updated_at: string; note: string;
+  parent: ConfigOrigin | null; entities: string[];
+}
+export interface SavedConfig {
+  id: string; name: string; mode: ModeId; version: number; created_at: string; note: string; parent: ConfigOrigin | null; hash: string;
+  schema: CanonicalSchema; scenario: Scenario;
+}
+export interface ConfigVersionInfo { version: number; created_at: string; note: string; hash: string }
+export interface SaveConfigRequest { id?: string; name: string; mode: ModeId; schema: CanonicalSchema; scenario: Scenario; note?: string }
+export interface SaveConfigResult { id: string; name: string; version: number; unchanged: boolean }
+export type ConfigImportResult = ({ ok: true } & ConfigSummary) | { ok: false; rejection: Rejection };
+
+/** A second run of the same request, and how its files compare with the first run's. */
+export interface RerunResult { runId: string; startedAt: number; rerunOf: string; varied: boolean }
+export interface RunComparison {
+  a: string; b: string; seedA: string; seedB: string; identical: boolean; same: number; different: number;
+  files: { path: string; a: string | null; b: string | null; same: boolean }[];
+}
+
 export interface SynthForgeApi {
   readonly source: DataSource;
   listModes(): Promise<ModeInfo[]>;
   getSampleSchema(mode: ModeId): Promise<CanonicalSchema>;
-  getDefaultScenario(mode: ModeId): Promise<Scenario>;
+  /** The mode's sample scenario; ``big`` is the large-volume variant (live server only). */
+  getDefaultScenario(mode: ModeId, size?: 'small' | 'big'): Promise<Scenario>;
   getCatalog(): Promise<Catalog>;
   getProfiles(): Promise<Profile[]>;
   importSchema(req: ImportRequest): Promise<ImportResult>;
@@ -173,4 +218,13 @@ export interface SynthForgeApi {
   getResults(handle: RunHandle, mode: ModeId, scenario: Scenario): Promise<RunResults>;
   getQualityReport(handle: RunHandle, mode: ModeId): Promise<QualityReport>;
   getFile(handle: RunHandle, mode: ModeId, fileId: string): Promise<FileContent>;
+  listConfigs(): Promise<ConfigSummary[]>;
+  saveConfig(req: SaveConfigRequest): Promise<SaveConfigResult>;
+  getConfig(id: string, version?: number): Promise<SavedConfig>;
+  listConfigVersions(id: string): Promise<ConfigVersionInfo[]>;
+  cloneConfig(id: string, name?: string, version?: number): Promise<SaveConfigResult>;
+  deleteConfig(id: string): Promise<void>;
+  importConfig(text: string): Promise<ConfigImportResult>;
+  rerun(handle: RunHandle, seed?: string): Promise<RerunResult>;
+  compareRuns(a: string, b: string): Promise<RunComparison>;
 }

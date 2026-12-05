@@ -1,0 +1,33 @@
+{
+  "profile_id": "high_volume",
+  "title": "High volume",
+  "purpose": "Large datasets for performance and pipeline load tests.",
+  "quality_mix": {
+    "bad_pct": 1,
+    "anomaly_pct": 0.5,
+    "boundary_valid_pct": 0
+  },
+  "volume_hint": {
+    "rows_per_entity": 1000000,
+    "writer": "streaming writer, files split every 100000 rows",
+    "formats": [
+      "csv",
+      "jsonl"
+    ]
+  },
+  "suggested_defects": [
+    {
+      "defect_id": "NULL_VALUE",
+      "weight": 1
+    },
+    {
+      "defect_id": "DUPLICATE_RECORD",
+      "weight": 1
+    },
+    {
+      "defect_id": "VOLUME_SPIKE",
+      "weight": 1
+    }
+  ],
+  "notes": "Not shipped as data because of the 25 MB package limit. Your generator should stream rather than hold everything in memory."
+}
