@@ -8,6 +8,7 @@ import uuid
 from datetime import timedelta
 
 from ..fields import format_temporal, parse_timestamp, quantize
+from . import native
 from .rng import stream as seeded
 
 CITIES = ["Northbridge", "Port Ellis", "Westhaven", "Lakemont", "Ashford Vale", "Redcliff"]
@@ -75,6 +76,9 @@ class EventFactory:
             else:
                 distribution = distributions.get("tags.count" if f.name == "tags" else f.name)
                 row[f.name] = _value(f, rng, distribution)
+        if native.NATIVE:
+            row = native.native_row(row, self.entity, f"{self.entity.name}:{batch}.{key}", 0)
+            row["_batch"] = batch
         return row
 
     def events(self) -> list:

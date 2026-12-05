@@ -5,7 +5,7 @@ Batch n covers [start + n*batch_minutes, start + (n+1)*batch_minutes). Checkpoin
 import copy
 from datetime import timedelta
 
-from ...fields import format_temporal, parse_timestamp, quantize, value_at
+from ...fields import format_temporal, native_like, parse_timestamp, quantize, value_at
 from ...ledger import LedgerEntry, record_ref
 from ...ledger.format import format_value
 from ...planner.allocate import Shortfall
@@ -46,8 +46,13 @@ class Stream:
         at = self.window_start(n)
         return f"{self.name}/ingest_date={at:%Y-%m-%d}/hour={at:%H}/part-00000.jsonl"
 
+    @staticmethod
+    def put_time(row: dict, field: str, at) -> None:
+        """Write a time into a row in the type the cell already has (a real datetime stays one)."""
+        row[field] = native_like(row.get(field), format_temporal(at, "timestamp"), "timestamp")
+
     def deliver(self, row: dict, n: int, at) -> None:
-        row[self.ingest_time] = format_temporal(at, "timestamp")
+        self.put_time(row, self.ingest_time, at)
         row[self.checkpoint] = self.checkpoint_id(n)
 
     def arrival_in(self, n: int, rng):
@@ -87,8 +92,8 @@ def timestamp_gap(stream, rule, rng, new_event):
         offset = (at - stream.window_start(n)).total_seconds()
         moved = gap + (offset - low) * (high - gap) / max(high - low, 1)
         at = stream.window_start(n) + timedelta(seconds=int(moved))
-        row[stream.event_time] = format_temporal(at, "timestamp")
-        row[stream.ingest_time] = format_temporal(at + delay, "timestamp")
+        stream.put_time(row, stream.event_time, at)
+        stream.put_time(row, stream.ingest_time, at + delay)
     notes = f"no events in the first {gap // 60} minutes of the batch; {len(stream.batches[n])} events in batch"
     return [stream.batch_entry(rule, "anomaly", "timestamp_continuity", n, notes=notes)], None
 

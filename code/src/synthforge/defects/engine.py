@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from . import apply
 from .defects import get, record, registered, relationship, rule, value  # noqa: F401  (subpackages register)
 from .defects.base import Context
-from .ledger.positions import finalise
+from .ledger.positions import finalise, retag
 from .planner import autotarget
+from .planner.profile import clean as clean_profile
 from .planner.allocate import Shortfall, allocate
 from .planner.select import Plan, select
 
@@ -34,6 +35,7 @@ def _claim(ctx, planned) -> None:
 
 def make_plan(schema, config, catalog: dict, rows: dict, profile: dict) -> Plan:
     """Decide counts and target rows. `rows` are the clean rows per entity."""
+    profile = clean_profile(profile)
     ctx = _context(schema, config, catalog, rows)
     extra = []
     if autotarget.needed(config):
@@ -59,6 +61,7 @@ def inject(schema, config, catalog: dict, rows: dict, plan: Plan, pack_id: str |
     ctx = _context(schema, config, catalog, rows)
     entries = apply.run(ctx, plan.planned)
     ledger = finalise(entries, ctx.rows, schema, config, pack_id or config.config_id)
+    retag(ctx.rows)
     return Result(ctx.rows, ledger, _report(ctx, plan, ledger))
 
 

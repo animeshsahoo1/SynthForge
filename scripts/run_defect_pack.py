@@ -14,8 +14,21 @@ from synthforge.defects.ledger import write_ledger  # noqa: E402
 from synthforge.defects.providers import api, pipeline  # noqa: E402
 
 
+def as_json(value):
+    """JSON form of the values rows hold: decimals as numbers, real dates and timestamps as ISO text."""
+    from datetime import date, datetime, timezone
+    from decimal import Decimal
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, datetime):
+        return (value.astimezone(timezone.utc) if value.tzinfo else value).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if isinstance(value, date):
+        return value.isoformat()
+    return str(value)
+
+
 def write_json(path: Path, content) -> None:
-    path.write_text(json.dumps(content, indent=2, default=str) + "\n", encoding="utf-8", newline="\n")
+    path.write_text(json.dumps(content, indent=2, default=as_json) + "\n", encoding="utf-8", newline="\n")
 
 
 def run_api(pack, schema, config, catalog, out):
@@ -37,7 +50,7 @@ def run_pipeline(pack, schema, config, catalog, out):
     for name, rows in result.partitions.items():
         path = out / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        text = "".join(json.dumps(r, default=float) + "\n" for r in rows)
+        text = "".join(json.dumps(r, default=as_json) + "\n" for r in rows)
         path.write_text(text, encoding="utf-8", newline="\n")
     return result
 

@@ -66,14 +66,15 @@ def test_stream_reconciles(seed):
     assert got == want, (want - got, got - want)
 
 
-@pytest.mark.parametrize("name", ["anomaly_rich", "schema_drift", "mixed_quality", "negative", "high_volume", "valid"])
+@pytest.mark.parametrize("name", ["anomaly_rich", "schema_drift", "mixed_quality", "negative", "high_volume", "valid",
+                                  "boundary", "custom", "sparse"])
 @pytest.mark.parametrize("seed", [5, 6, 7])
 def test_profile_only_stream(name, seed):
     raw = dict(pack_config(P03).raw)
     raw.update(profile=name, defects=[], seed=seed)
     schema, _, result = run(config=parse_config(raw))
     want, got = expected(result.ledger), findings(schema, result)
-    if name != "valid":
+    if name not in ("valid", "sparse", "custom"):  # these three suggest no defects: valid data (custom is an empty template)
         assert result.ledger
     # outliers are statistical flags the stream checker does not compute
     want = Counter({k: v for k, v in want.items() if k[1] != "outlier"})
@@ -86,3 +87,25 @@ def test_deterministic(tmp_path):
     write_ledger(tmp_path / "b.csv", second.ledger)
     assert (tmp_path / "a.csv").read_bytes() == (tmp_path / "b.csv").read_bytes()
     assert first.partitions == second.partitions and first.checkpoints == second.checkpoints
+
+
+@pytest.mark.parametrize("seed", [5, 6, 7])
+def test_boundary_profile_leaves_the_event_time_alone(seed):
+    """A value on event_time changes how late an event looks, so no defect or boundary value may target it."""
+    raw = dict(pack_config(P03).raw)
+    raw.update(profile="boundary", defects=[], seed=seed)
+    _, _, result = run(config=parse_config(raw))
+    assert result.ledger and not [e for e in result.ledger if e.field == "event_time"]
+
+
+def test_events_carry_the_delivery_tags():
+    """Every delivered event has _batch (its batch index), _position (its line in the partition file) and an _row_id equal
+    to the ledger's file:line, unique across the stream. Nothing of the generator's tags is left."""
+    _, _, result = run()
+    batch_of = {log["file"]: int(log["checkpoint_id"].split("-")[1]) - 101 for log in result.checkpoints}
+    ids = []
+    for path, rows in result.partitions.items():
+        for line, row in enumerate(rows, 1):
+            assert (row["_batch"], row["_position"], row["_row_id"]) == (batch_of[path], line, f"{path}:{line}")
+            ids.append(row["_row_id"])
+    assert len(ids) == len(set(ids))

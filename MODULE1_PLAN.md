@@ -378,3 +378,40 @@ ETL flow. Inputs fail with a clear `path: reason` message; outputs are exactly w
   and gives the runner `make_plan` and `inject`. Fixed on the way: dates as real objects, and out-of-range values on unique fields.
   `python -m synthforge.planner ../samples/etl/config_defects.json` shows the defects. Details and open items: `docs/modules/defects.md`.
 
+
+---
+
+## 14. CHECK WHEN MERGING WITH RIJU'S VALIDATOR (module 4): counting convention
+
+Written 5 Dec. Not checked yet: `riju/validator` has not been opened or merged. Do this at the merge, before trusting any
+"requested against actual failures" number.
+
+**The risk.** Our data is built to the organisers' sample convention: **one root cause per bad row**, and the ledger's
+`expected_check` names that one cause. If the validator counts more findings than the ledger promises, requested and actual
+failures disagree and the accuracy criterion (20 %) suffers. The data is not wrong; the counting has to match.
+
+**Convention 1: a dependent rule is not counted when its operand is already bad.**
+- Example in our demo: `loan_items[15].days = -9` (OUT_OF_RANGE, expected `range`). `line_fee` still holds the old value, so
+  `line_fee = days x daily_fee` is also untrue on that row. Expected: the validator reports `range` only, not `rule:R01`.
+- Same for `loans.status = UNKNOWN` (INVALID_ENUM): R03 (`returned_on` must be empty unless RETURNED) is not counted.
+- Organisers' proof: P02 `order_items[31].quantity = -14` keeps `line_total = 56.42` (the product would be -789.88). Their
+  `expected_results.json` counts that row once (`range`), and `rule:R01` is 5, the deliberately broken totals only.
+- The engine follows it (`adapters/rules.py` `evaluable()`), and the 184 engine tests reconcile exactly on it.
+  `generate/conformance.py` is deliberately stricter, so its extra lines are informational, not errors.
+
+**Convention 2: a duplicate counts once.**
+- Example: `DUPLICATE_KEY` on `members[7]` also repeats `member_no` and `email` (both unique). Expected: one finding
+  (`primary_key_unique`), not three `unique` findings.
+- Organisers' proof: P02 `DUPLICATE_RECORD` is an exact copy of a customer (`customer_no` and `email` are unique too) and
+  the key counts it once, `duplicate_record: 1`, with no `unique` count for customers.
+- Open in Arpit's notes as G18 (`docs/defect_engine/MERGE_NOTES.md`).
+
+**How to check at the merge (about 10 minutes):**
+1. `python scripts/demo_small_defects.py` and run the validator on `demo_output/small_defects/` (`<table>.csv` plus
+   `anomaly_ledger.csv`). Every ledger row's `expected_check` must be reported at its `record_position`, and nothing else.
+2. Look at `loan_items[15]` (R01 must NOT be reported), `loans[12]` (R03 must NOT be reported) and `members[7]`
+   (one finding, not three).
+3. If the validator over-counts, change the validator (skip a rule when one of its fields already fails its own check; report a
+   duplicate once). Do not change the data: it matches the organisers' sample.
+4. Add the contract test Arpit listed: same config and seed give a byte-identical ledger and data, and every ledger row
+   reconciles with the validator's findings. Put it in `code/test/contracts/`.

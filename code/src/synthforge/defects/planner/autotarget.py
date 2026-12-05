@@ -90,8 +90,10 @@ def expand(ctx, profile: dict):
         if not ctx.originals.get(entity.name):
             continue
         # In a stream these describe the delivery itself; a value defect there would look like another defect.
+        # The event time counts too: a value on it changes how late the event looks (a boundary value on it made
+        # 20 events look late with nothing in the ledger).
         keys_of_delivery = {entity.stream[k] for k in ("checkpoint_field", "schema_version_field",
-                                                       "ingest_time_field")} if entity.stream else set()
+                                                       "ingest_time_field", "event_time_field")} if entity.stream else set()
         mine = []
         for suggestion in suggested:
             defect_id = suggestion.get("defect_id")

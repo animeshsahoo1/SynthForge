@@ -63,3 +63,15 @@ def test_deterministic(tmp_path):
     write_ledger(tmp_path / "a.csv", run()[1].ledger)
     write_ledger(tmp_path / "b.csv", run()[1].ledger)
     assert (tmp_path / "a.csv").read_bytes() == (tmp_path / "b.csv").read_bytes()
+
+
+def test_bodies_carry_only_their_fields_and_the_case_tag():
+    """A request body holds the schema's fields plus the internal _case_id (the case it belongs to). The generator's
+    _row_id and _position are gone: they identify generator rows and mean nothing in a request."""
+    schema, result = run()
+    assert result.cases
+    for case in result.cases:
+        body = case["body"]
+        assert body["_case_id"] == case["case_id"]
+        assert not {"_row_id", "_position", "_batch"} & set(body)
+        assert set(body) - {"_case_id"} <= {f.name for f in schema.entity(case["entity"]).fields}

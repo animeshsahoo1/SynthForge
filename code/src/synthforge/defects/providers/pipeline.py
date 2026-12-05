@@ -10,8 +10,9 @@ from .. import engine
 from ..adapters.config import DefectRule
 from ..adapters.schema import Schema
 from ..defects.batch import BATCH, DELIVERY_DEFECTS, Stream, drift
-from ..fields import format_temporal
+from ..fields import format_temporal, time_key
 from ..planner import autotarget
+from ..planner.profile import clean as clean_profile
 from ..planner.allocate import Shortfall, allocate
 from ..planner.select import select
 from .. import apply as row_apply
@@ -78,6 +79,7 @@ def _profile_rules(stream, ctx, config, profile, total) -> tuple:
 def run(schema, config, catalog: dict, events: list, profile: dict, new_event=None, next_schema=None,
         pack_id: str | None = None) -> PipelineResult:
     """events: clean events. new_event(batch, i) -> clean event, for spikes. next_schema: the drift target."""
+    profile = clean_profile(profile)
     entity = next((e for e in schema.entities if e.stream), None)
     if entity is None:
         raise ValueError("pipeline mode needs an entity with stream metadata")
@@ -130,10 +132,12 @@ def run(schema, config, catalog: dict, events: list, profile: dict, new_event=No
     for n, batch in enumerate(stream.batches):
         if n in stream.missing:
             continue
-        rows = sorted(batch, key=lambda r: (str(r.get(stream.ingest_time, "")), str(r.get(entity.primary_key[0]))))
+        rows = sorted(batch, key=lambda r: (time_key(r.get(stream.ingest_time)), str(r.get(entity.primary_key[0]))))
         path = stream.partition(n)
         partitions[path] = rows
         position.update((id(r), f"{path}:{i}") for i, r in enumerate(rows, 1))
+        for i, row in enumerate(rows, 1):  # internal tags (build plan): the generator's are replaced by delivery facts
+            row["_batch"], row["_position"], row["_row_id"] = n, i, f"{path}:{i}"
         checkpoints.append({"checkpoint_id": stream.checkpoint_id(n), "stream": stream.name,
                             "window_start": format_temporal(stream.window_start(n), "timestamp"),
                             "window_end": format_temporal(stream.window_start(n + 1), "timestamp"),

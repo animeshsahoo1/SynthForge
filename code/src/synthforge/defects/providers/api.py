@@ -1,6 +1,6 @@
 """API mode: single requests, one batch call and response-contract cases. Each body is treated as one row.
 
-Case ids: API-001.., BATCH-01#<index>, RSP-001... Clean bodies come from the generator; the request entity needs
+Case ids: API-001.., BATCH-01#<index>, RSP-001... Each body carries only its schema fields plus the internal tag _case_id. Clean bodies come from the generator; the request entity needs
 layout(config)[request] bodies (singles first, then batch items), the response entity layout(config)[response].
 """
 import copy
@@ -89,6 +89,9 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
         for entry in entries:
             by_row.setdefault(id(entry.row), []).append(entry)
         for i, body in enumerate(out):
+            for tag in [k for k in body if k.startswith("_")]:  # the generator's row tags mean nothing for a request
+                del body[tag]
+            body["_case_id"] = case_id(i)  # internal tag (build plan); writers never write _ keys
             mine = by_row.get(id(body), [])
             for entry in mine:
                 entry.record_ref = entry.record_position = case_id(i)

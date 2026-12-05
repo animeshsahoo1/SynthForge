@@ -7,14 +7,14 @@ import statistics
 from collections import Counter
 from datetime import datetime
 
-from oracle import findings as table_findings
+from oracle import as_text, findings as table_findings
 
 FMT = "%Y-%m-%dT%H:%M:%SZ"
 
 
 def _time(text):
     try:
-        return datetime.strptime(text, FMT)
+        return datetime.strptime(as_text(text), FMT)
     except (TypeError, ValueError):
         return None
 
@@ -36,7 +36,7 @@ def findings(schema, result, field="weight_kg"):
         values = []
         for line, row in enumerate(rows, 1):
             where = f"{log['file']}:{line}"
-            key = json.dumps({k: v for k, v in row.items() if k not in entity.stream["delivery_fields"]},
+            key = json.dumps({k: v for k, v in row.items() if k not in entity.stream["delivery_fields"] and not k.startswith("_")},
                              sort_keys=True, default=str)
             if key in seen:
                 found[where, "duplicate_record"] += 1

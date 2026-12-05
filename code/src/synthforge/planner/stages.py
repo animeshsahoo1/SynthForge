@@ -72,9 +72,6 @@ def make_plan(schema: Union[Mapping[str, Any], Schema], config: Union[Mapping[st
     plan = engine.make_plan(model, settings, _catalog(), clean, _profile(settings.profile))
     result = engine.inject(model, settings, _catalog(), clean, plan, pack_id=settings.config_id)
 
-    for rows in result.rows.values():  # positions in the delivered data (the ledger's record_position)
-        for position, row in enumerate(rows, start=1):
-            row["_position"] = position
     return InjectionPlan(applied_rules=result.report["applied_rules"], report=result.report, rows=result.rows,
                          ledger=[entry.as_record() for entry in result.ledger], clean_rows=clean)
 

@@ -57,6 +57,12 @@ def native_like(current, value, type_):
     return value
 
 
+def time_key(value) -> str:
+    """Sort key for a timestamp cell: real datetimes and ISO text order the same way; anything else sorts as text."""
+    parsed = parse_timestamp(value)
+    return parsed.strftime(TS_FORMAT) if parsed is not None else str(value if value is not None else "")
+
+
 def format_temporal(value, type_) -> str:
     return value.isoformat() if type_ == "date" else value.strftime(TS_FORMAT)
 

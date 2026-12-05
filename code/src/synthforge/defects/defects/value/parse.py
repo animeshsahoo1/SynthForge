@@ -19,6 +19,9 @@ class _Variants(ValueDefect):
         if "<local>" in value:
             local, _, domain = str(self.current(row, planned)).partition("@")
             value = value.replace("<local>", local).replace("<domain>", domain)
+        elif f.unique or ctx.schema.entity(planned.entity).primary_key == [planned.field]:
+            # a unique or key field must not get the same bad value in two rows (it would also fail uniqueness)
+            value = f"{value}-{planned.index + 1}"
         return value if problem(value, f) == "type" else SKIP
 
 

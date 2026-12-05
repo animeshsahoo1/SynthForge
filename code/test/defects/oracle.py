@@ -5,13 +5,24 @@ findings(schema, rows) -> sorted list of (entity, row index, check), root cause 
 import json
 import re
 import statistics
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from synthforge.defects.adapters import rules
 
 
+def as_text(value):
+    """A real date or datetime as the ISO text the files hold; anything else unchanged."""
+    if isinstance(value, datetime):
+        value = value.astimezone(timezone.utc) if value.tzinfo else value
+        return value.strftime("%Y-%m-%dT%H:%M:%SZ")
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
 def field_check(value, f):
+    value = as_text(value)
     if value is None or (isinstance(value, str) and not value.strip()):
         return "required" if f.required else None
     t = f.type
@@ -74,7 +85,7 @@ def findings(schema, rows):
     for e in schema.entities:
         seen, keys, uniques = set(), set(), {}
         for i, row in enumerate(rows.get(e.name, [])):
-            whole = json.dumps(row, sort_keys=True, default=str)
+            whole = json.dumps({k: v for k, v in row.items() if not k.startswith("_")}, sort_keys=True, default=str)  # files carry no _ tags
             key = tuple(str(row.get(k)) for k in e.primary_key)
             if whole in seen:
                 found.append((e.name, i, "duplicate_record"))

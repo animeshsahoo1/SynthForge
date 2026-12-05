@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..fields import get_path
 from ..ledger import read_ledger
+from . import native
 from .rows import parse_value
 
 
@@ -29,8 +30,12 @@ def read_api_pack(pack_dir, schema) -> dict:
             node[key] = json.loads(text)
         else:
             node[key] = parse_value(text, f)
-    return {
+    out = {
         "appointment_request": [bodies[c["case_id"]] for c in singles]
                                + [bodies[f"BATCH-01#{i}"] for i in range(len(items))],
         "appointment_created": [bodies[c["case_id"]] for c in responses],
     }
+    if native.NATIVE:  # the generator's typing and tags
+        out = {name: [native.native_row(b, schema.entity(name), f"{name}:{i}", i) for i, b in enumerate(bodies_, 1)]
+               for name, bodies_ in out.items()}
+    return out
