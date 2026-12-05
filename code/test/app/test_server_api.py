@@ -209,3 +209,45 @@ def test_cancel_stops_a_run(client):
     run = client.post("/api/runs", json=payload(client, "etl")).json()["runId"]
     assert client.post(f"/api/runs/{run}/cancel").status_code == 200
     assert wait(client, run)["state"] in ("cancelled", "succeeded")  # a very fast run may finish first
+
+
+def test_report_requested_volume_counts_planted_duplicates(finished, client):
+    mode, run = finished
+    report = client.get(f"/api/runs/{run}/report").json()
+    assert all(v["requested"] == v["generated"] for v in report["volume"]), report["volume"]
+
+
+def test_pipeline_report_lists_batch_findings(finished, client):
+    mode, run = finished
+    if mode != "pipeline":
+        pytest.skip("pipeline only")
+    found = {b["check"]: b["class"] for b in client.get(f"/api/runs/{run}/report").json()["batch_findings"]}
+    assert found == {"checkpoint_continuity": "fail", "volume_profile": "flag", "distribution_drift": "flag",
+                     "timestamp_continuity": "flag"}
+
+
+def test_partition_files_are_named_by_batch(finished, client):
+    mode, run = finished
+    if mode != "pipeline":
+        pytest.skip("pipeline only")
+    names = [f["name"] for f in client.get(f"/api/runs/{run}").json()["files"] if "part-" in f["name"]]
+    assert len(names) == len(set(names)) == 11 and all("hour=" in n for n in names)
+
+
+def test_api_mode_rows_are_valid_plus_invalid_cases(client):
+    """The UI counts rows as everything; the sample's 13 invalid cases must fit, and the numbers round-trip."""
+    request = payload(client, "api")
+    rows = request["scenario"]["volume"]["booking_request"]
+    assert rows >= 14
+    assert client.post("/api/preview/defects", json=request).status_code == 200
+    request["scenario"]["volume"]["booking_request"] = rows + 5          # five more valid requests
+    run = client.post("/api/runs", json=request).json()["runId"]
+    assert wait(client, run)["state"] == "succeeded"
+    assert client.get(f"/api/runs/{run}").json()["summary"]["status"] == "PASS"
+
+
+def test_api_mode_with_too_few_rows_is_refused(client):
+    request = payload(client, "api")
+    request["scenario"]["volume"]["booking_request"] = 3
+    r = client.post("/api/preview/clean", json=request)
+    assert r.status_code == 422 and "raise the number of rows" in r.json()["error"]["message"]

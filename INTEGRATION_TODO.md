@@ -7,7 +7,7 @@ Tick items off as they are done. Owner: **5** = UI/API/Docker, **1** = schema an
 
 Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/contract.ts`. Errors are `{"error": {"code", "message", "details"}}`.
 
-- [x] `GET /health` and `GET /`; serving the built UI works once `dist/` is copied to `api/static/` (not yet copied)
+- [x] `GET /health` and `GET /`; the live-mode UI build is in `api/static/` (rebuild with `VITE_API_MODE=live npm run build` in `code/frontend`, then copy `dist/.` there)
 - [x] `GET /api/samples/{mode}/schema` and `/scenario` (modes `etl`, `pipeline`, `api`, `form`; base config per mode in `samples/<mode>/`)
 - [x] `GET /api/catalog` (defect catalog and the 9 profiles, from `defects/data/`)
 - [x] `POST /api/schemas/import`: privacy gate first, then `import_schema` (canonical JSON, SQL, JSON Schema, OpenAPI, CSV). Refusals are HTTP 200 `{ok:false, rejection}`; warnings come from the import report
@@ -33,7 +33,7 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 - [ ] Rerun button with hash comparison; whole-pack ZIP link; "copy as curl"
 - [ ] Binary downloads (XLSX): `getFile` reads the body as text, so use a download URL for binary files
 - [ ] Drop the fixture data from the production build once live mode works (`src/fixtures/sample/`, `fixtureApi.ts`); the build warns about a chunk over 500 kB
-- [ ] Copy the built UI into `code/src/synthforge/api/static/` (committed, per plan)
+- [x] Built UI copied into `code/src/synthforge/api/static/` (committed). Remaining: rebuild it after any frontend change
 
 ## C. Samples, packaging, docs
 
@@ -52,3 +52,11 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 - [ ] Our own fictional pipeline and form samples: `samples/pipeline/` and `samples/form/` hold interim copies of the organisers' schemas and P03/P05 configs
 - [ ] The privacy gate blocks CSV *templates* (rows of sample values); only CSV data dictionaries pass, so the template importer is reachable from code only
 - [ ] UI "Parquet" and the runner: the runner records unsupported formats in `skipped_formats`; the API does not show this yet
+
+## E. Connected and checked in a browser (6 Dec)
+
+All four modes (ETL, pipeline, API, web form) were driven through the real UI against the live server: sample load, clean preview, scenario, defect preview, generate, results, validate. Each ends PASS with 0 missed and 0 unexplained, with no console errors.
+
+Fixed while connecting: Validate page badge said "fixture" in live mode (`ValidatePage.tsx`); API mode counted valid and invalid cases as separate rows, so the UI blocked its own sample (volume is now the total of both); pipeline partitions all showed the same file name; report lacked `batch_findings`; requested volume ignored planted duplicate rows; the ETL sample ended in FAIL.
+
+Still open: the UI cannot yet add relationships or rules, offers Parquet, and the Import dropdown has only canonical JSON and SQL (see B).

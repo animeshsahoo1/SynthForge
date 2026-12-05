@@ -39,7 +39,7 @@ export function ValidatePage() {
               <h2 className="text-lg font-semibold">{pass ? 'Found everything that was planted, flagged nothing that was not.' : 'The checks and the answer key disagree.'}</h2>
               <p className="text-[13px] text-muted">Report status: <span className="font-mono">{s.status}</span> · {s.missed_defects} missed · {s.unexplained_findings} unexplained</p>
             </div>
-            <Badge tone="warn">Organizer sample report (fixture), not a live validation</Badge>
+            {api.source === 'fixture' ? <Badge tone="warn">Organizer sample report (fixture), not a live validation</Badge> : <Badge tone="ok">Live validation of this run</Badge>}
           </Card>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Summary">

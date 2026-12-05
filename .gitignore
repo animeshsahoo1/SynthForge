@@ -11,3 +11,4 @@ target/
 docs/Data and FAQs/UC08_SynthForge_Sample_Data
 out/
 demo_output/
+.playwright-mcp/

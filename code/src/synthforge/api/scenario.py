@@ -61,13 +61,30 @@ def main_entity(schema: Mapping, config: Mapping) -> str:
     return entities[0]["name"]
 
 
+def api_counts(schema: Mapping, config: Mapping) -> tuple[dict[str, int], dict[str, int]]:
+    """API mode: (valid cases, invalid cases) per entity. The UI shows their sum as the number of rows."""
+    api = config.get("api") or {}
+    request, response = schema["entities"][0]["name"], schema["entities"][-1]["name"]
+    answered = set((api.get("response_contract_cases") or {}).get("invalid_from", []))
+    invalid = {request: 0, response: 0}
+    for d in config.get("defects", []):
+        side = response if d["id"] in answered or d["defect_id"] == "RESPONSE_CONTRACT_BREAK" else request
+        invalid[side] += int(d.get("count") or 1)
+    valid = {request: int(api.get("valid_cases", 0)) + int((api.get("batch") or {}).get("valid_items", 0)),
+             response: int((api.get("response_contract_cases") or {}).get("valid", 0))}
+    if request == response:  # one entity plays both parts
+        valid, invalid = {request: sum(valid.values())}, {request: invalid[request]}
+    return valid, invalid
+
+
 def volumes(schema: Mapping, config: Mapping) -> dict[str, int]:
     mode = config.get("mode", "dataset")
     if mode == "pipeline":
         p = config.get("pipeline") or {}
         return {main_entity(schema, config): int(p.get("batches", 0)) * int(p.get("events_per_batch", 0))}
     if mode == "api":
-        return {main_entity(schema, config): int((config.get("api") or {}).get("valid_cases", 0))}
+        valid, invalid = api_counts(schema, config)
+        return {e: valid[e] + invalid[e] for e in valid}
     return resolve_volumes(Schema.model_validate(schema), Config.model_validate(config))
 
 
@@ -130,7 +147,7 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
         batches = max(1, int(p.get("batches", 1)))
         p["events_per_batch"] = max(1, round(next(iter(changed.values())) / batches))
     elif mode == "api" and changed:
-        cfg.setdefault("api", {})["valid_cases"] = next(iter(changed.values()))
+        pass  # applied after the defect rules are known: the UI's rows are valid plus invalid cases
     elif changed:
         vol = dict(cfg.get("volume") or {})
         vol.update(changed)
@@ -169,6 +186,16 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
         defects.append(new)
     cfg["defects"] = defects
     cfg["boundary_cases"] = boundary
+
+    if mode == "api" and changed:
+        _, invalid = api_counts(schema, cfg)
+        api = cfg.setdefault("api", {})
+        request, response = schema["entities"][0]["name"], schema["entities"][-1]["name"]
+        batch_valid = int((api.get("batch") or {}).get("valid_items", 0))
+        if request in changed:
+            api["valid_cases"] = changed[request] - invalid[request] - batch_valid
+        if response in changed and response != request:
+            api.setdefault("response_contract_cases", {})["valid"] = changed[response] - invalid[response]
 
     outputs = dict(cfg.get("outputs") or {})
     outputs["formats"] = list(scenario.get("formats") or outputs.get("formats") or ["csv", "json"])

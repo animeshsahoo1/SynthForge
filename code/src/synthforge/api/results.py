@@ -37,7 +37,8 @@ def file_table(job: Job) -> dict[str, dict]:
     for o in manifest.get("outputs", []):
         rel = Path(o["path"])
         kind = "ledger" if rel.name == "anomaly_ledger.csv" else "data"
-        files[o["file_id"]] = {"path": job.pack / rel, "name": rel.name, "kind": kind, "format": o.get("format") or rel.suffix[1:],
+        shown = rel.relative_to("output/data").as_posix() if rel.name.startswith("part-") else rel.name  # which batch
+        files[o["file_id"]] = {"path": job.pack / rel, "name": shown, "kind": kind, "format": o.get("format") or rel.suffix[1:],
                                "entity": o.get("entity"), "records": o.get("records"), "bytes": o.get("bytes"), "sha256": o.get("sha256")}
     for fid, rel, kind in (("manifest", "manifest.json", "manifest"), ("report", "quality_report.json", "report"),
                            ("report-md", "quality_report.md", "report")):
@@ -102,7 +103,7 @@ def _api_tables(job: Job, ledger: list[dict]) -> list[dict]:
 
 
 def _pipeline_tables(job: Job, files: Mapping[str, dict], ledger: list[dict]) -> list[dict]:
-    parts = sorted((f for f in files.values() if f["kind"] == "data" and f["format"] == "jsonl" and f["name"].startswith("part-")),
+    parts = sorted((f for f in files.values() if f["kind"] == "data" and f["format"] == "jsonl" and Path(f["path"]).name.startswith("part-")),
                    key=lambda f: str(f["path"]))
     rows, extra = [], []
     for f in parts:

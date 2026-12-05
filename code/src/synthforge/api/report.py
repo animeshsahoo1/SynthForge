@@ -16,12 +16,21 @@ RERUN = ("Same configuration file, same seed and same generator version produce 
          "Compare the sha256 values in manifest.json.")
 FLAGS = {"outlier", "distribution_drift", "volume_profile", "timestamp_continuity"}
 RELATION_DEFECTS = {"BROKEN_FOREIGN_KEY", "ORPHAN_RECORD"}
+ADDS_ROWS = {"DUPLICATE_RECORD", "DUPLICATE_KEY"}
+BATCH_DETAIL = {
+    "checkpoint_continuity": "checkpoint {ref} is missing from the checkpoint log",
+    "volume_profile": "{value} records in this batch, far above the typical batch",
+    "distribution_drift": "the batch mean of {field} is {value}, far from the typical batch",
+    "timestamp_continuity": "a gap of {value} between events in this batch"}
 
 
 def ui_report(report: Mapping, config: Mapping, schema: Mapping, ledger: list[Mapping], manifest: Mapping) -> dict[str, Any]:
     out = dict(report)
     requested = volumes(schema, config)
-    out["volume"] = [{"requested": requested.get(v["entity"], v.get("generated")), **v} for v in report.get("volume", [])]
+    added = Counter(l["entity"] for l in ledger if l.get("defect_id") in ADDS_ROWS)  # a planted duplicate is one more row
+    dataset = config.get("mode", "dataset") == "dataset"
+    out["volume"] = [{"requested": (requested.get(v["entity"], v.get("generated")) + added.get(v["entity"], 0)) if dataset
+                      else v.get("generated"), **v} for v in report.get("volume", [])]
 
     asked = {r.get("defect_id"): r.get("requested_rows") for r in (manifest.get("applied_rules") or []) if isinstance(r, Mapping)}
     by_defect = Counter()
@@ -45,5 +54,10 @@ def ui_report(report: Mapping, config: Mapping, schema: Mapping, ledger: list[Ma
                        if str(l.get("expected_check", "")).startswith("rule:"))
     out["rule_conformance"] = [{"violations_expected": per_rule.get(r["rule_id"], 0), **r}
                                for r in report.get("rule_conformance", [])]
+    batch = [{"check": f["check"], "ref": f["record_ref"], "class": "flag" if f.get("flag") else "fail",
+              "detail": BATCH_DETAIL[f["check"]].format(ref=f["record_ref"], value=f.get("value"), field=f.get("field"))}
+             for f in report.get("findings", []) if f.get("check") in BATCH_DETAIL]
+    if batch:
+        out["batch_findings"] = batch
     out.setdefault("reproducibility", {"seed": report.get("seed", config.get("seed")), "rerun_rule": RERUN})
     return out

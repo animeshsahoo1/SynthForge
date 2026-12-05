@@ -97,6 +97,13 @@ def _prepare(body: Any) -> tuple[str, dict, dict]:
 
 def _preflight(schema: dict, config: dict, scenario: dict) -> None:
     """Refuse a plan that wants more deliberate rows in an entity than the entity has (one defect per row)."""
+    if config.get("mode") == "api":
+        api = config.get("api") or {}
+        need = [("rows", api.get("valid_cases", 0)), ("response rows", (api.get("response_contract_cases") or {}).get("valid", 0))]
+        if need[0][1] < 1:
+            raise ApiProblem(422, "too-many-defects", "The invalid cases use up every row; raise the number of rows "
+                             "(valid requests are rows minus defects).")
+        return
     if config.get("mode", "dataset") != "dataset":
         return
     rows = volumes(schema, config)
