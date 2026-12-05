@@ -27,6 +27,7 @@ class Context:
     catalog: dict
     rows: dict  # entity -> list of row dicts, mutated in place
     originals: dict  # entity -> list of the same row objects in their original order
+    cache: dict = dc_field(default_factory=dict)
 
     def rng(self, *parts):
         return stream(self.config.seed, "defects", *parts)

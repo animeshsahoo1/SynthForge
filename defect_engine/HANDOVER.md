@@ -4,13 +4,13 @@ Read this first when picking the work up. Updated at the end of every phase. Det
 
 | | |
 |---|---|
-| **Current phase** | 4 · Value defects |
-| **Last completed** | 3 |
-| **Tests** | 29 passed |
+| **Current phase** | 5 · Record and relationship defects |
+| **Last completed** | 4 |
+| **Tests** | 58 passed |
 | **Blockers** | none |
 
 ## Next step
-Start phase 4 in [PLAN.md](PLAN.md).
+Start phase 5 in [PLAN.md](PLAN.md).
 
 ## Phase log
 | Phase | Status | Handover |
@@ -19,7 +19,7 @@ Start phase 4 in [PLAN.md](PLAN.md).
 | 1 Catalog, base, registry, ledger model | done | handovers/PHASE_1.md |
 | 2 Planner: counts | done | handovers/PHASE_2.md |
 | 3 Planner: row selection | done | handovers/PHASE_3.md |
-| 4 Value defects | not started | |
+| 4 Value defects | done | handovers/PHASE_4.md |
 | 5 Record and relationship defects | not started | |
 | 6 Rule defects and apply order | not started | |
 | 7 Engine and pack runs (ETL milestone) | not started | |
