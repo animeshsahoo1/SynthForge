@@ -1,7 +1,11 @@
 # Pipeline mode: what the defect engine needs from other modules
 
-Checked against `main` at `1cc79c1` (branch `arpit/pipeline`). Re-check after every pull; move a row to "Available" when
-main provides it and the engine uses it. Plan: [PIPELINE_PLAN.md](PIPELINE_PLAN.md).
+Checked against `main` at `d569619` (branch `arpit/pipeline`, cut from `1cc79c1`). Re-check after every pull; move a
+row to "Available" when main provides it and the engine uses it. Plan: [PIPELINE_PLAN.md](PIPELINE_PLAN.md).
+
+Merging this branch into `d569619` was tried without changing any branch: no conflicts; with the sample data 2262 tests
+passed, 31 skipped and 1 failed (`gaps/test_evaluate.py::test_committed_report_is_current`, which also fails on `main`
+alone).
 
 ## Available in main and used
 
@@ -24,5 +28,5 @@ main provides it and the engine uses it. Plan: [PIPELINE_PLAN.md](PIPELINE_PLAN.
 | N4 | Default `anomaly_checks` for an uploaded pipeline schema | server (`api/app._skeleton`) | spikes, gaps and shifts on an uploaded schema are refused; the run passes without them | add volume, distribution (with a field) and timestamp checks to the skeleton |
 | N5 | A batch input for a batch rule in the UI | UI and `api/scenario.build_config` | not blocking: the engine picks a free batch (phase 23) | optional: let the user choose the batch |
 | N6 | Shortfall reasons shown to the user | runner and server | `run_pipeline` (and `run_api`) drop `result.shortfalls`: a refused rule just has no ledger rows | write shortfalls into the manifest or report and show them |
-| N8 | Boundary values on nested fields | merge of `arpit/api` (its phase 18) | `location.lat` and the like are reported as a shortfall | nothing more after the merge; re-test with a nested boundary case |
+| N8 | Boundary values on nested fields | merge with `main` (has `arpit/api` phase 18 since `fd1a44c`) | on this branch `location.bay` and the like are a shortfall | nothing: on the trial merge a nested boundary case was planted and passed |
 | N7 | A sparse stream stays within its continuity check | generator or validator | with few events per batch (8 or fewer on P03) clean data pauses over 30 minutes and the pack FAILs; the engine only warns | spread events so pauses stay under the limit, or scale the limit with `events_per_batch` |

@@ -9,6 +9,10 @@ Branch `arpit/pipeline`. Plan: [../PIPELINE_PLAN.md](../PIPELINE_PLAN.md).
   validator, and checked a second time from the written files by a checker that shares no code with either.
 - Pipeline section in `docs/modules/defects.md`.
 
+## Tests
+Full suite on this branch: 2142 passed, 31 skipped, 1 failed (`test_committed_report_is_current`, already failing on
+`main`).
+
 ## Waiting on others
 [../req_for_pipeline.md](../req_for_pipeline.md), N1 to N8.
 
