@@ -20,6 +20,7 @@ from faker import Faker
 
 from synthforge.model import FieldSpec
 
+from .countries import CODES as COUNTRY_CODES, COUNTRIES
 from .pattern import generate_from_pattern
 
 _fake = Faker("en_US")
@@ -110,6 +111,10 @@ def _semantic_string(semantic: Optional[str], rng: random.Random) -> Optional[st
         return _fake.sentence(nb_words=3).rstrip(".").title()
     if semantic == "product.name":
         return f"{_fake.word().title()} {_fake.word().title()}"
+    if semantic in ("country.code", "country.alpha2"):  # any ISO 3166-1 alpha-2 code
+        return rng.choice(COUNTRY_CODES)
+    if semantic == "country.name":
+        return rng.choice(COUNTRIES)[1]
     return None
 
 

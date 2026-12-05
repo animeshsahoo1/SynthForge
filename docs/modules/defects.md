@@ -86,3 +86,18 @@ Eight defects beyond the organisers' 22, for API mode only (a dataset config tha
 | `RESPONSE_CONTRACT_BREAK` | a response-contract case with a required field missing or a wrong type (`params.variant`: `missing_required`, `wrong_type`) | `required` / `type` | violates |
 
 Limits: the header, malformed-body and unknown-field defects apply to single requests, not batch items. Every request carries the headers in `api.required_headers` (or `Idempotency-Key` when a replay or missing-header rule is used). Code: `defects/defects/api/` (engine), `providers/api.py` (replays and oversize batches), `runner/modes.py` (headers, raw bodies, statuses), `validate/api.py` (the checks).
+## Extras: our own defect types, counts with their maths, pre-flight, clean twin
+
+- **Extra defect types (FAQ Q24)** are in `defects/data/extra_defect_catalog.json` (the organisers' catalog stays untouched; `planner.stages._catalog()` loads both, 27 types in all). Each one fails exactly its expected check, never touches a primary key, and gives a shortfall where it cannot apply:
+
+  | defect_id | Targets | Check |
+  |---|---|---|
+  | `ENUM_CASE_MISMATCH` | category (`SHIPPED` -> `shipped`) | enum |
+  | `WHITESPACE_PADDING` | string with a pattern (`' C-0012 '`) | pattern |
+  | `TOO_SHORT` | string with min_length | length |
+  | `ARRAY_SIZE_VIOLATION` | array with max_items/min_items | array_size |
+  | `MALFORMED_FORMAT` | email without `@`, UUID short a character, URL without scheme | type |
+
+- **Counts that show the maths:** `defects.explain.explain(...)` gives one sentence per defect rule, for example "orders bad budget: 12% (entity level) of 80 rows = 9.6 -> 10 (round half up); minus 4 row(s) already taken by count/percentage rules = 6; split by weight 1:1:1:1:1 over D11, D12, D13, D14, D15 (largest remainder, ties to the earlier rule) -> 2". It re-derives the planner's numbers and never changes them; on P02 it gives the organisers' `defect_allocation`.
+- **Pre-flight:** `python -m synthforge.planner.preflight config.json` (or `planner.preflight.preflight(schema, config)`) checks before generating and writes nothing. *Problems* stop the run (privacy gate, schema/config errors, rule definitions, a defect naming a missing entity/field/rule/relationship or an unknown id, quality-mix shares over 100%, volume errors). *Warnings* let it run: shortfalls with the engine's own reason (from a dry run on the real clean rows), pipeline defects outside pipeline mode, a target type the defect is not meant for, formats that will be skipped. *Counts* are the planned rows with their maths. Exit code 0 when ok, 1 otherwise.
+- **Clean twin:** `"outputs": {"clean_twin": true}` also writes the rows before any defect to `output/clean/data/<format>/<entity>.<ext>` (per-entity formats), listed in the manifest with `"role": "clean_twin"`. The validator still reads only `output/data/`.

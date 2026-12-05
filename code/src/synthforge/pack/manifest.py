@@ -22,6 +22,25 @@ def fingerprint(outputs: Iterable[Mapping[str, Any]]) -> str:
     return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
 
 
+def expected_quality(ledger: Iterable[Mapping[str, Any]], record_counts: Mapping[str, int]) -> dict[str, Any]:
+    """What the validator should find, as in the organisers' manifests: the validity rate per entity
+    (rows written minus rows that carry a ``bad`` entry with a real expected check; anomaly and boundary
+    rows, the original of a duplicate pair and a missing batch do not lower it) and the number of
+    deliberate findings (ledger rows whose expected check is not ``none``)."""
+    ledger = list(ledger)
+    bad: dict[str, set] = {}
+    for row in ledger:
+        where = row.get("record_position")
+        if (row.get("case_class") == "bad" and row.get("expected_check") not in (None, "", "none")
+                and where not in (None, "")):          # a missing batch has no row; a duplicate's original is valid
+            bad.setdefault(row.get("entity"), set()).add(str(where))
+    rate = {}
+    for entity, total in record_counts.items():
+        rate[entity] = round((total - len(bad.get(entity, ()))) / total, 4) if total else 1.0
+    findings = sum(1 for row in ledger if row.get("expected_check") not in (None, "", "none"))
+    return {"validity_rate": rate, "deliberate_findings": findings}
+
+
 def build_manifest(*, layout, schema: Mapping[str, Any], config: Mapping[str, Any],
                    files: list[FileInfo], record_counts: Mapping[str, int],
                    applied_rules: list[Mapping[str, Any]] | None = None,
@@ -32,7 +51,7 @@ def build_manifest(*, layout, schema: Mapping[str, Any], config: Mapping[str, An
         outputs.append({"file_id": f"F{i:03d}", "path": layout.relative(f["path"]), "format": f["format"],
                         "entity": f.get("entity"), "records": f["records"], "bytes": f["bytes"],
                         "sha256": f["sha256"]})
-        for extra in ("load", "foreign_key_violations"):     # database outputs only
+        for extra in ("load", "foreign_key_violations", "role"):     # database outputs; the clean twin
             if f.get(extra) is not None:
                 outputs[-1][extra] = f[extra]
     manifest: dict[str, Any] = {

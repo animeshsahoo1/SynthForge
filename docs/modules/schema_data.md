@@ -72,3 +72,9 @@ injecting defects never changes later calls. `Stages(generate=generate)` plugs s
   (`generate/stream.py`); API configs get their body counts from the planner's `make_api_plan`. The volume checks apply to dataset
   (ETL) configs only.
 - Rules other than the six above (including cross-table rules beyond a sum) are not applied while generating.
+
+## Country codes and period seeding
+
+- **Country codes:** `semantic_type: "country.code"` gives any of the 249 ISO 3166-1 alpha-2 codes (`generate/countries.py`, from the IANA iso3166.tab), and `"country.name"` gives the matching name. A plain string field named `country_code` (or `country` with `max_length: 2`) gets the same codes. An enum or pattern still narrows the choice.
+- **Period seeding:** `"period_seeding": {"field": "orders.order_ts", "start": "2026-01-01", "end": "2026-12-31", "per_day": {"min": 0, "max": 6}}`. Day `d` holds `per_day` rows (a fixed number, or a seeded draw per day), and row `k` of a day depends only on (seed, entity, day, k). So a November-only run gives exactly the November rows of a full-year run. `start`/`end` can come from a `date_range` on the same field. Only a top-level entity (not counted per parent) can be period seeded, and it takes no `volume`. Positions (`_position`) count within the run; a `sequential` distribution counts by position.
+- **derived_sum:** a child summed by a `derived_sum` rule must be counted per parent through that relationship. A flat count now gives a clear `ConfigError` instead of a `KeyError`.

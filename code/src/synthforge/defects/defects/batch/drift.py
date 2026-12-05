@@ -1,12 +1,14 @@
 """SCHEMA_DRIFT: from a given batch on, records follow a newer schema version."""
 import copy
+from decimal import Decimal
 
 from ...adapters.schema import Field
 from ...fields import quantize
 from ...ledger import LedgerEntry, record_ref
 from .stream import Stream
 
-UNIT_FACTORS = {("kg", "grams"): 1000, ("km", "metres"): 1000, ("seconds", "millis"): 1000}
+UNIT_FACTORS = {("kg", "grams"): 1000, ("km", "metres"): 1000, ("seconds", "millis"): 1000,
+                ("pct", "ratio"): Decimal("0.01"), ("percent", "ratio"): Decimal("0.01")}
 
 
 def derive_entity(entity, rules: list, version: str):
@@ -72,7 +74,9 @@ def convert(row: dict, old, new, names: dict, rng) -> None:
         elif source in row:
             value = row[source]
             if value is not None and factor != 1:
-                value = value * factor
+                value = Decimal(str(value)) * Decimal(str(factor))
+                if f.type == "decimal":
+                    value = quantize(value, f)
             if value is not None and f.type == "integer":
                 value = int(value)
             elif value is not None and f.type in ("string", "text") and not isinstance(value, str):

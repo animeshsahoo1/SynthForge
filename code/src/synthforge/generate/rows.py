@@ -86,7 +86,14 @@ class GenerationContext:
     ) -> dict[str, Any]:
         """Row ``index`` (0-based) of ``entity``. ``used`` tracks unique values already taken."""
         used = {} if used is None else used
-        rng = stream(self.config.seed, entity.name, index)
+        period = self.layout.period.get(entity.name)
+        if period is not None:  # period seeding: the row depends on (day, k), not on its place in the run
+            day, k = period.locate(index)
+            rng = stream(self.config.seed, entity.name, "day", day.isoformat(), k)
+            period_day = (entity.name, period.field, day.isoformat())
+        else:
+            rng = stream(self.config.seed, entity.name, index)
+            period_day = None
         fanout = self.layout.via.get(entity.name)
         within = None
         if fanout is not None:
@@ -106,6 +113,8 @@ class GenerationContext:
                 fk[column] = value
 
         row: dict[str, Any] = {}
+        # set after the foreign keys: building a parent's rows above runs build_row for the parent
+        self._period_day = period_day
         for f in entity.fields:
             if f.name in fk:
                 row[f.name] = fk[f.name]
@@ -175,6 +184,9 @@ class GenerationContext:
         return found
 
     def _bounds(self, entity: Entity, field_name: str) -> Optional[tuple[str, str]]:
+        day = getattr(self, "_period_day", None)
+        if day is not None and day[0] == entity.name and day[1] == field_name:
+            return day[2], day[2]
         dr = self.config.date_range
         if dr is not None and dr.field == f"{entity.name}.{field_name}":
             return dr.start, dr.end
@@ -211,6 +223,7 @@ class GenerationContext:
     def _value(self, entity: Entity, f: Field, rng, index: int, used: dict[str, set]) -> Any:
         if f.type in ("array", "object"):
             return self._container(entity, f, rng, index, f.name)
+        f = _with_country_hint(f)
         dist = self._dist(entity, f.name)
         bounds = self._bounds(entity, f.name)
         must_be_unique = f.unique or entity.primary_key == [f.name]
@@ -228,6 +241,22 @@ class GenerationContext:
         )
 
 
+_COUNTRY_NAMES = ("country_code", "country_iso", "country_iso2", "iso_country", "country")
+
+
+def _with_country_hint(f: Field) -> Field:
+    """A free string field named like a country code (no enum, pattern or semantic type) gets any ISO 3166-1
+    alpha-2 code, so every country can be generated (an enum or pattern still narrows it)."""
+    if (f.type != "string" or f.semantic_type or f.pattern or f.enum
+            or f.name.lower() not in _COUNTRY_NAMES):
+        return f
+    if (f.max_length is not None and f.max_length < 2) or (f.min_length or 0) > 2:
+        return f
+    if f.name.lower() == "country" and f.max_length != 2:
+        return f  # "country" could be a name; only a 2-character column is a code
+    return f.model_copy(update={"semantic_type": "country.code"})
+
+
 def _fields_used_by_rules(schema: Schema, entity: str) -> set[str]:
     """Names of an entity's fields that a rule reads or writes. Sparse mode never empties these."""
     used: set[str] = set()
@@ -242,4 +271,9 @@ def _fields_used_by_rules(schema: Schema, entity: str) -> set[str]:
         when = extra.get("when")
         if isinstance(when, dict) and isinstance(when.get("field"), str):
             used.add(when["field"])
+        if rule.type == "status_dependent" and "cases" not in extra and isinstance(extra.get("field"), str):
+            used.add(extra["field"])  # short form: the constrained field
+        for case in extra.get("cases", []) if isinstance(extra.get("cases"), list) else []:
+            if isinstance(case, dict):
+                used.update(n for n in [*case.get("required", []), *case.get("allowed", {})] if isinstance(n, str))
     return used

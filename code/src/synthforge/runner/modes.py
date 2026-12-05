@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 from synthforge.generate import ConfigError, generate
-from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
+from synthforge.pack import PackLayout, build_manifest, expected_quality, write_ledger, write_manifest, write_zip
 from synthforge.writers.modes import _jsonl, write_api_batch, write_api_cases, write_contract_cases
 from synthforge.writers.render import to_json as _to_json
 
@@ -73,7 +73,7 @@ def _finish(layout, schema, config, files, counts, ledger, applied, skipped, val
 
     files.append(write_ledger(layout.ledger_path, ledger, pack_id=str(config.get("config_id", ""))))
     manifest = build_manifest(layout=layout, schema=schema, config=config, files=files, record_counts=counts,
-                              applied_rules=applied)
+                              applied_rules=applied, expected_quality=expected_quality(ledger, counts))
     write_manifest(layout.manifest_path, manifest)
     if validate is not None:
         note("validating")
@@ -88,10 +88,20 @@ def _finish(layout, schema, config, files, counts, ledger, applied, skipped, val
 def _applied_rules(config: Mapping, ledger: list) -> list:
     """One entry per defect rule of the config: what it was, and how many rows it altered."""
     made = Counter(entry["config_rule_id"] for entry in ledger)
+    kind = {entry["config_rule_id"]: entry.get("case_class") or "bad" for entry in ledger}
     entity = (ledger[0]["entity"] if ledger else None)
-    return [{"id": d.get("id"), "defect_id": d.get("defect_id"), "entity": (d.get("target") or {}).get("entity", entity),
-             "class": "bad", "requested_rows": made.get(d.get("id"), 0), "how": "count" if "count" in d else "rule"}
-            for d in config.get("defects", [])]
+    out = []
+    for d in config.get("defects", []):
+        target = dict(d.get("target") or {})
+        name = target.pop("entity", entity)
+        actual = made.get(d.get("id"), 0)
+        batch = any(k in target for k in ("batch", "from_batch", "from_batches"))
+        how = "count" if "count" in d else (f"batch target {target}" if batch else "rule")
+        out.append({"id": d.get("id"), "defect_id": d.get("defect_id"), "entity": name,
+                    "class": kind.get(d.get("id"), "bad"),
+                    "requested_rows": d["count"] if isinstance(d.get("count"), int) else actual,
+                    "actual_rows": actual, "how": how})
+    return out
 
 
 # ---------------------------------------------------------------- API mode

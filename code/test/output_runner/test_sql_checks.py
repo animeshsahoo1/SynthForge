@@ -17,7 +17,7 @@ from synthforge.writers.sql_checks import sql_checks
 from synthforge.writers.sql_insert import quote_ident
 from synthforge.writers.tables import table_specs
 
-from test_tables import SCHEMA_FILES, pg, psql, scalar  # noqa: F401  (pg is a fixture)
+from test_tables import SCHEMA_FILES, pg, psql, scalar, generated_run  # noqa: F401  (pg is a fixture)
 
 SCHEMA = {
     "schema_id": "club", "entities": [
@@ -227,8 +227,7 @@ def test_every_known_schema_checks_run_in_postgres(pg, tmp_path, schema_file):
     schema = json.loads(Path(schema_file).read_text())
     name = "k_" + "".join(ch if ch.isalnum() else "_" for ch in Path(schema_file).stem).lower()
     psql(pg, "-c", f"CREATE DATABASE {name}")
-    res = run(schema, {"seed": 1, "volume": {e["name"]: 20 for e in schema["entities"]},
-                       "outputs": {"formats": ["postgres"]}}, tmp_path / "p")
+    res = generated_run(schema_file, schema, 20, ["postgres"], tmp_path / "p")
     script = next(Path(f["path"]) for f in res.files if f["format"] == "postgres")
     checks = next(Path(f["path"]) for f in res.files if f["format"] == "postgres_checks")
     assert psql(pg, "-f", str(script), db=name).stderr == ""

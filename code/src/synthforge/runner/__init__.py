@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
-from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
+from synthforge.pack import PackLayout, build_manifest, expected_quality, write_ledger, write_manifest, write_zip
 from synthforge.writers import (CHECK_PACK_FORMATS, ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order,
                                normalize_format, schema_file_stem, write_entity, write_sql_checks)
 
@@ -137,6 +137,8 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
 
     try:
         _write_all(supported, note, layout, schema, entities, order, rows_for, counts, files)
+        if clean_twin(config):
+            _write_clean_twin(supported, note, layout, entities, order, generated, files)
     finally:
         if pool is not None:
             pool.shutdown(cancel_futures=True)
@@ -145,7 +147,8 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
     manifest = build_manifest(layout=layout, schema=schema, config=config, files=files,
                               record_counts={n: counts.get(n, 0) for n in order},
                               applied_rules=getattr(plan, "applied_rules", None)
-                              or (plan.get("applied_rules") if isinstance(plan, Mapping) else None))
+                              or (plan.get("applied_rules") if isinstance(plan, Mapping) else None),
+                              expected_quality=expected_quality(ledger, {n: counts.get(n, 0) for n in order}))
     if skipped:
         manifest["skipped_formats"] = skipped
     write_manifest(layout.manifest_path, manifest)
@@ -159,6 +162,29 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
 
     zip_path = write_zip(layout.root, layout.root.parent / f"{layout.root.name}.zip") if make_zip else None
     return RunResult(layout.root, manifest, files, len(ledger), skipped, zip_path)
+
+
+def clean_twin(config: Mapping[str, Any]) -> bool:
+    """``outputs.clean_twin: true`` also writes the data before any defect was injected."""
+    outputs = config.get("outputs") or {}
+    return isinstance(outputs, Mapping) and outputs.get("clean_twin") is True
+
+
+def _write_clean_twin(supported, note, layout, entities, order, generated, files) -> None:
+    """output/clean/data/<format>/<entity>.<ext>: the same rows with no defect, for side-by-side comparison.
+
+    Only per-entity formats; the rows are generated again (same seed, so the same clean rows the defects
+    were applied to). Listed in the manifest with role "clean_twin"."""
+    for fmt in supported:
+        if fmt not in ENTITY_WRITERS:
+            continue
+        note(f"writing clean twin {fmt}")
+        for name in order:
+            path = layout.output_dir / "clean" / "data" / fmt / layout.data_path(fmt, name).name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            info = write_entity(fmt, path, entities[name], generated(name))
+            info["role"] = "clean_twin"
+            files.append(info)
 
 
 def _write_all(supported, note, layout, schema, entities, order, rows_for, counts, files) -> None:

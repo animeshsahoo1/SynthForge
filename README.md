@@ -1,100 +1,262 @@
-# [Project Name]
+# SynthForge: configurable synthetic test data with an answer key
 
-> Replace this whole README with your own — keep the section headings below,
-> since a missing/placeholder README costs you points under the "Artifacts
-> completeness" evaluation category (see the FAQ in the help repo for what's
-> being scored, at a high level).
+Team T38 · Code"IT"On 2026 · Use case UC08 ([`USE_CASE.md`](USE_CASE.md))
 
 ## Table of Contents
 - [Problem](#problem)
 - [Solution](#solution)
 - [Architecture](#architecture)
 - [How to run](#how-to-run)
+- [Inputs: schemas and configs](#inputs-schemas-and-configs)
+- [Output formats and the pack](#output-formats-and-the-pack)
+- [Field types, rules, defects and anomalies](#field-types-rules-defects-and-anomalies)
+- [Evaluation](#evaluation)
+- [Assumptions and limitations](#assumptions-and-limitations)
 - [Tech stack](#tech-stack)
 - [Security](#security)
 - [Team](#team)
 
 ## Problem
-Your team's use case is in [`USE_CASE.md`](USE_CASE.md) (assigned by the organisers); the problem statement PDF
-and its synthetic data arrive in [`docs/`](docs/) on Fri 4 Dec.
-What's the specific gap you're closing, and for whom?
+Teams that build ETL jobs, event pipelines, APIs and web forms need test data that looks like production. It must
+include the awkward cases (bad values, broken references, boundary values, late events, schema drift) without ever
+using real customer data. Hand-made test files are small, miss edge cases and drift out of date. Copies of production
+data are a privacy risk. Neither tells you *which* rows are meant to fail, so you cannot tell whether your own checks
+caught everything.
 
 ## Solution
-What does your solution do? Who is it for? What's the core user flow?
+SynthForge takes **definitions only**: a schema plus a generation config. From them it builds a reproducible
+**test pack**:
+
+- clean, realistic data that follows every field constraint, key, relationship and business rule;
+- a controlled mix of planted defects, valid boundary values and anomalies, exactly as many as the config asks for;
+- an **anomaly ledger**, the answer key: one row per planted defect, saying where it is and which check should catch it;
+- a **manifest** with a SHA-256 for every file, a fingerprint, the rules applied and the expected quality;
+- a **quality report** from an independent validator. It re-reads every file and reconciles what it finds with the
+  ledger. A pack passes only with 0 missed defects and 0 unexplained findings.
+
+Same config + same seed = byte-identical pack. Three modes cover the four use cases:
+
+| Use case | Mode | What you get |
+|---|---|---|
+| Relational ETL | `dataset` | related tables (1:1, 1:N, optional parents), derived totals, cross-field rules |
+| Web application form | `dataset` | one row per submitted form, boundary values that must pass, conditional fields |
+| API payloads | `api` | valid and invalid request bodies (one defect each), a mixed batch, response bodies, response-contract cases, expected validation outcomes |
+| Streaming pipeline | `pipeline` | time-ordered batches with checkpoint ids: missing batch, volume spike, timestamp gap, distribution shift, duplicates, late events, schema drift v1 → v2 |
+
+Beyond the core flow:
+
+- **Pre-flight**: checks a config before anything is written, with a dry run that reports shortfalls.
+- **Clean twin**: the same data with no defects.
+- **Constraint coverage report**.
+- **Check scorer**: grades *your own* validation results against the ledger (recall, precision, false alarms).
+- **Config store**: versions, clone, diff, export/import, rerun.
+- **Schema assistant**: rule-based suggestions for missing constraints.
+- **Evaluation script**: measures all of the above on four sample configs.
 
 ## Architecture
-See [`artifacts/arch/`](artifacts/arch/) for the diagram. Summarize the key
-components and data flow here in 3-5 sentences.
+![Architecture](artifacts/arch/architecture.svg)
+
+The pipeline runs in a fixed order:
+
+1. The privacy gate and pre-flight accept definitions only.
+2. The generator (`generate/`) turns the schema into clean rows. Every value comes from a seeded random stream named by
+   entity, row and field, so output does not depend on run order.
+3. The defect engine (`planner/`, `defects/`) picks rows by quota and precedence, alters them one defect per row, and
+   records each change in the ledger.
+4. The writers (`writers/`) stream every format, and `pack/` writes the manifest and ZIP.
+5. The validator (`validate/`, `rules/`) re-reads the files cold and reconciles its findings with the ledger.
+
+More detail is in [`artifacts/arch/README.md`](artifacts/arch/README.md). Module notes are in
+[`docs/modules/`](docs/modules/).
 
 ## How to run
+Tested on Python 3.12. Everything runs offline: there are no external services or API keys.
+
 ```bash
-# Clone
-git clone <this-repo-url>
-cd <this-repo>
+git clone https://github.com/ewfx/codeiton26-uc08-t38.git && cd codeiton26-uc08-t38
+python -m venv .venv && . .venv/bin/activate
+pip install -r code/requirements.txt
+export PYTHONPATH=code/src
 
-# Build & run (Docker is the expected path: replace the placeholder Dockerfile at the repo root with your own)
-docker build -t my-submission .
-docker run --env-file .env -p 8080:8080 my-submission
+# Tests (about 1,400; tests on the organisers' sample packs read their ZIP in docs/ or skip)
+python -m pytest -q code/test
 
-# Or run tests locally
-cd code
-pip install -r requirements.txt   # or: npm install / mvn install / go build ...
-pytest                            # or your stack's test runner
+# Check a config, then build its pack (data, ledger, manifest, quality report, ZIP) into out/
+python -m synthforge.planner.preflight samples/configs/form_workshop_signup.json
+python scripts/make_pack.py samples/configs/form_workshop_signup.json --out out
+
+# All four sample configs, or the organisers' five sample packs (P01-P05) with no arguments
+python scripts/make_pack.py samples/configs/*.json --out out
+python scripts/make_pack.py --out out
+
+# Evaluation report for the sample configs -> docs/EVALUATION.md
+python scripts/evaluate.py
 ```
+
+Other tools:
+
+| Command | What it does |
+|---|---|
+| `python -m synthforge.report.coverage out/<pack>` | which schema constraints the planted defects test |
+| `python -m synthforge.report.scorer out/<pack> my_findings.csv` | scores your own checks against the ledger |
+| `python -m synthforge.store save <config.json>` (also `list`, `versions`, `show`, `clone`, `diff`, `export`, `import`, `rerun`) | saved configs with versions |
+| `python -m synthforge.assistant <schema.json> [--apply S01,S02 --out fixed.json]` | suggestions for a schema |
+
+## Inputs: schemas and configs
+**Schema formats** (all imported into one canonical model, `schema_service/`):
+
+- canonical JSON;
+- SQL DDL (`CREATE TABLE` with keys, `CHECK`, `REFERENCES`);
+- JSON Schema;
+- OpenAPI (`x-rules` for business rules);
+- CSV data dictionary.
+
+**Generation config** (`model/config.py`):
+
+| Key | Purpose |
+|---|---|
+| `schema`, `seed`, `mode` | the schema file, the seed, and `dataset`, `api` or `pipeline` |
+| `volume` | rows per entity, or per parent (`{"relationship": "REL3", "per_parent": {"min": 0, "max": 4}}`, or `per_parent_probability` for 1:1) |
+| `distributions` | `uniform`, `normal`, `weighted`, `sequential`, `skewed`, `optional_parent` per field |
+| `period_seeding` | spread rows of an entity over days (`per_day` count or range) |
+| `quality_mix` | `bad_pct`, `anomaly_pct`, `boundary_valid_pct` at dataset level, overridable per entity |
+| `defects` | rules: `defect_id`, target (entity, field or rule, batch), and `count`, `percentage` or `record_positions` |
+| `boundary_cases` | valid edge values: `min`, `max`, `min_length`, `max_length`, `max_items`, `rule_edge`, a given `value` |
+| `anomaly_checks` | the outlier and batch checks the validator runs |
+| `outputs` | `formats`, file naming, `clean_twin` |
+| `api` / `pipeline` | endpoint, cases and batch settings / batches, timing, lateness, checkpoints |
+
+Precedence: rule (`count`, `percentage`, `record_positions`) > entity > dataset > profile. When a rule cannot be met
+(say, no eligible rows), the shortfall is reported and never silently dropped.
+
+**Sample definitions**: four configs in [`samples/configs/`](samples/configs/README.md). All schemas are Team T38's own
+and fictional: library loans (ETL, 6 tables, also as SQL DDL), greenhouse sensor readings (pipeline, v1 and v2),
+hotel bookings (API, also as OpenAPI) and a workshop sign-up form (web form).
+
+## Output formats and the pack
+
+| Format | Shape |
+|---|---|
+| CSV | one file per entity; nested objects as `parent.child` columns, arrays as JSON text |
+| JSON / JSONL | one file per entity, records keep their nested shape |
+| XML | one file per entity, `<dataset entity=… records=…>` |
+| SQL INSERT | one script for all entities, parents first |
+| XLSX | one workbook, one sheet per entity |
+| SQLite | one database file, plus a `.checks.sql` script |
+| PostgreSQL | a create-and-load script, plus a `.checks.sql` script |
+
+```
+<pack>/
+  SYNTHETIC_DATA_NOTICE.md
+  input/   schema and config copies
+  output/  data/<format>/…   clean/data/<format>/… (clean twin, optional)
+           anomaly_ledger.csv   manifest.json   quality_report.json / .md
+<pack>.zip
+```
+
+Ledger columns: `ledger_id, pack_id, config_rule_id, case_class, defect_id, entity, record_ref, record_position, field,
+original_value, injected_value, expected_check, notes`.
+
+## Field types, rules, defects and anomalies
+**Field types**: `integer`, `decimal` (with scale), `boolean`, `string`, `text`, `date`, `timestamp` (UTC), `uuid`,
+`email`, `url`, `category` (enum), `array` (typed items, min/max items) and `object` (nested fields).
+
+Constraints:
+
+- `required`, `unique`, `min`/`max`, `min_length`/`max_length`, `pattern`, `enum`, `default`;
+- primary keys and foreign keys;
+- `semantic_type`: realistic names, emails, phones, addresses, and all 249 ISO 3166-1 country codes and names.
+
+**Business rules** (`rules/`; the same code is used by the generator to keep them and by the validator to check them):
+
+| Type | Example |
+|---|---|
+| `compare` | `check_out > check_in`; a timestamp compared with a date is compared by day |
+| `derived_product` | `total_price = nights × nightly_rate` |
+| `derived_sum` | `order.total = sum(order_items.line_total)` |
+| `conditional_required` | `company` required when `attendee_type` is PROFESSIONAL; `otherwise: must_be_empty` |
+| `status_dependent` | per status: fields that must be filled, must be empty, or may only take some values |
+| `min_age` | at least 16 years old on `workshop_date` |
+| `max_duration_minutes` | `end - start` at most N minutes |
+
+**Defects** (27 types). Each altered row gets exactly one defect and one ledger row:
+
+| Class | Defect types |
+|---|---|
+| bad values | `NULL_VALUE`, `BLANK_VALUE`, `MISSING_FIELD`, `INVALID_TYPE`, `MALFORMED_DATE`, `OUT_OF_RANGE`, `EXCESSIVE_LENGTH`, `TOO_SHORT`, `ILLEGAL_CHARACTERS`, `INVALID_ENUM`, `ENUM_CASE_MISMATCH`, `WHITESPACE_PADDING`, `ARRAY_SIZE_VIOLATION`, `MALFORMED_FORMAT` (email, UUID, URL) |
+| keys and references | `DUPLICATE_RECORD`, `DUPLICATE_KEY`, `BROKEN_FOREIGN_KEY`, `ORPHAN_RECORD` |
+| rules | `INCONSISTENT_FIELD_COMBINATION` (breaks a named rule) |
+| stream | `LATE_OR_OUT_OF_ORDER_EVENT`, `MISSING_BATCH`, `SCHEMA_DRIFT` (renames, unit changes such as kg → grams or percent → ratio, new fields) |
+| anomalies (valid but unusual: flagged, not failed) | `VALUE_OUTLIER`, `DISTRIBUTION_SHIFT`, `VOLUME_SPIKE`, `TIMESTAMP_GAP` |
+| boundary (valid on purpose) | `BOUNDARY_VALUE` |
+
+## Evaluation
+[`docs/EVALUATION.md`](docs/EVALUATION.md) is produced by `python scripts/evaluate.py`. A test fails if it goes out of
+date. For each sample config it runs the pack twice and measures:
+
+- schema conformance of the untouched rows;
+- requested vs actual defect counts;
+- expected vs measured validity;
+- the validator's recall and precision against the ledger;
+- referential integrity;
+- that every format parses and all formats agree;
+- reproducibility (same fingerprint);
+- constraint coverage.
+
+All four configs pass every measure. The organisers' five sample packs are rebuilt and checked by the test suite.
+Our manifest's `expected_quality` matches theirs exactly when computed from their ledgers.
+
+## Assumptions and limitations
+- **Definitions only.** Uploads that look like real data, or that name sensitive fields (national ids, card numbers,
+  birth dates and similar), are refused ([`docs/PRIVACY.md`](docs/PRIVACY.md)).
+- **Generated values are fictional** (Faker `en_US`, `example.test` emails, `555-01xx` phones). They look realistic
+  but do not reproduce the statistics of any real dataset.
+- **One defect per altered row**, so every finding traces to exactly one ledger row.
+- `MISSING_FIELD` cannot exist in CSV or XLSX, where a column is always present. Such a rule reports a shortfall
+  instead of placing rows; use JSON or JSONL.
+- **Parquet is not written** (`pyarrow` is listed but unused). Pipeline mode writes JSONL only.
+- **API mode makes payloads and expected responses.** It does not start a server or call a live API.
+- `derived_sum` needs the child counted per parent (`relationship` + `per_parent` in its volume); otherwise the config is rejected
+  with a clear message.
+- **Compare rules are applied in dependency order.** Rules that form a cycle (a > b and b > a) are kept in schema
+  order and cannot all hold.
+- **The outlier check uses k × standard deviation.** A very narrow distribution with a small k can flag clean rows,
+  and the validator then reports them as unexplained.
+- **Scale**: rows are streamed to the writers; see [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) for measured speeds.
+- **Web UI, HTTP API and Dockerfile**: the UI and the FastAPI server are in `code/frontend` and `code/src/synthforge/api` (`python -m synthforge.api`); the Dockerfile is still to do.
 
 ## Tech stack
-- **Frontend:**
-- **Backend:**
-- **Database:**
-- **Other (LLM/GenAI APIs, infra, etc.):**
+- **Language:** Python 3.12
+- **Libraries:**
+  - `pydantic` (schema and config model)
+  - `faker` (realistic values)
+  - `sqlglot` (SQL DDL import)
+  - `pyyaml` (OpenAPI)
+  - `openpyxl` (XLSX)
+  - `pytest` and `pytest-cov`
+- **Own code (no library):** seeded random streams, writers for CSV, JSON, JSONL, XML, SQL, SQLite and PostgreSQL,
+  the defect engine, the validator and reconciler, the reports.
+- **Database:** none needed; SQLite and PostgreSQL are output formats only.
+- **LLM / external APIs:** none. The schema assistant is rule-based.
+
+Full list with reasons: [`TECH_STACK.md`](TECH_STACK.md).
 
 ## Security
-Briefly describe: where secrets/config come from (should be `.env`, never
-committed — see `.env.example`), whether/how you handle any PII in your
-data, and anything else a reviewer should know.
+- **No secrets:** none are needed. Nothing on this branch reads environment variables. `.env.example` keeps the
+  template's `APP_PORT` for the app server; `.env` is never committed.
+- **No personal data:** none is read or produced. The upload gate accepts definitions only. Every pack carries
+  `SYNTHETIC_DATA_NOTICE.md`.
+- **Defects are written as-is:** generated SQL scripts may contain deliberately broken values, and loading them into
+  strict tables fails on purpose.
 
 ## Team
-Team name and members are in `submission.yaml`. Add each member's role here:
-- [Member name](https://github.com/<username>): role
+T38. Members are listed in [`submission.yaml`](submission.yaml). Module ownership is in
+[`FOLDER_OWNERS.md`](FOLDER_OWNERS.md):
 
----
-### Must-have files (delete this section before submitting)
-We build, test and run every repo automatically from a fresh clone, without internet access, before the judges
-review the finalists. A repo that builds and runs gets credit for those checks. If it doesn't build in our sandbox,
-you don't lose points for it: those checks just aren't scored, and organisers look at it by hand. A repo with **no
-Dockerfile** (or still the placeholder) can't earn them at all.
-
-Use the **Submission self-check** to make sure yours works: **Actions → Submission self-check → Run workflow**, then
-open the run's Summary (or run `bash .github/scripts/self-check.sh` if you have Docker). It's advisory and doesn't
-affect your score. Run it after big changes and once more before the freeze.
-
-| File | Why it matters |
+| Role | Module |
 |---|---|
-| Your own `Dockerfile` at the repo root (or in `code/`) | We build and start your app from it. The `Dockerfile` in the template is a **placeholder** with the rules in it: replace the whole file |
-| Every file your Dockerfile copies, e.g. `code/requirements.txt` / `package.json` / `pom.xml` / `go.mod` | A missing one fails the build: in our dry run, 2 of 10 builds failed on a missing `code/requirements.txt` |
-| Your test tool **inside the image**: `pytest` in `requirements.txt` / `jest` in `devDependencies` | We run your tests inside your own image; without the test tool they can't run at all |
-| An app that listens on `0.0.0.0` on the port your Dockerfile `EXPOSE`s, ideally with a `GET /health` route | We start the container and check it answers; `127.0.0.1`/`localhost` can't be reached from outside the container |
-| Tests under `code/test/` that pass **without internet** | Tests run with no network: mock LLM and other external API calls |
-| `README.md` (your own, all sections), `artifacts/arch/` diagram, `artifacts/demo/DEMO.md` link | Scored as artifacts |
-| Your deck in `docs/` (`CodeItOn_LT_Demo_UC##_Team##_2026.pptx`), copied from `docs/Presentation template/` | Used for the finalist presentation and judging |
-| `.env.example` (names only, no real values) and `submission.yaml` as we filled it in | Needed to start the app; identifies your team |
-
-Or check it by hand from a fresh clone:
-```bash
-git clone <this-repo-url> check && cd check
-docker build -t check .
-docker run --rm --network=none check python -m pytest   # or: npm test / mvn -o test
-```
-
-### Submission checklist (delete before submitting)
-- [ ] Deleted all `Delete this file` placeholder READMEs under `code/src`, `code/test`, `artifacts/arch`, `artifacts/demo`
-- [ ] Left `submission.yaml` as the organisers filled it in (team and use case come from the roster)
-- [ ] Added a real architecture diagram to `artifacts/arch/`
-- [ ] Added a demo link to `artifacts/demo/DEMO.md` **before the 06:00 hard freeze** (unlisted YouTube / Loom)
-- [ ] Added your deck to `docs/` as `CodeItOn_LT_Demo_UC##_Team##_2026.pptx`, every `[placeholder]` filled in, guidance slide deleted
-- [ ] Replaced the placeholder `Dockerfile` with your own; it builds **from a fresh clone** (every file it copies is committed) and the app responds on its exposed port
-- [ ] Tests exist under `code/test`, the test tool is installed in the image, and they pass with no internet
-- [ ] `.env.example` lists every required environment variable (no real secrets)
-- [ ] No committed secrets, API keys, or real personal data anywhere in the repo
-- [ ] Ran **Actions → Submission self-check → Run workflow** on your final code: green (or you know why it isn't)
-- [ ] Everything pushed before **06:00**: the repo becomes read-only then, with no grace period
+| Person 1 | Schema and data: importers, model, generator |
+| Person 2 | Defect engine: planner, defects, ledger |
+| Person 3 | Output and runner: run modes, writers, pack, privacy gate |
+| Person 4 | Rules and validator: rules, validator, quality report |
+| Person 5 | UX and app: store, server, UI, packaging |

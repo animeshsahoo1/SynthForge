@@ -196,7 +196,9 @@ def read_format(directory, format_name, entities):
             if format_name == "xlsx":
                 found = read_xlsx(path, entities)
             elif format_name == "sql_insert":
-                found = read_sql(path)
+                # text columns, as in CSV: rebuild arrays ("a|b") and nested objects ("ship.city")
+                found = {table: [_from_flat(r, entities[table]["fields"]) for r in rows] if table in entities else rows
+                         for table, rows in read_sql(path).items()}
             elif name not in entities:
                 raise ValueError("file does not match any entity in the schema")
             elif format_name == "csv":

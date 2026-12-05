@@ -1,0 +1,68 @@
+{
+  "catalog_version": "1.0.0",
+  "description": "Our own defect types (FAQ Q24), added to the organisers' catalog. Each fails exactly its expected check.",
+  "defects": [
+    {
+      "defect_id": "ENUM_CASE_MISMATCH",
+      "name": "Enum case mismatch",
+      "class": "bad",
+      "compatible_types": "category",
+      "targeting": "field",
+      "parameters": {},
+      "description": "An allowed value in the wrong letter case, e.g. 'shipped' for 'SHIPPED'. Tests case-sensitive enum checks.",
+      "example": "orders.status: 'SHIPPED' -> 'shipped'",
+      "expected_check": "enum",
+      "expected_outcome": "Row fails the enum check."
+    },
+    {
+      "defect_id": "WHITESPACE_PADDING",
+      "name": "Whitespace padding",
+      "class": "bad",
+      "compatible_types": "string, text with a pattern",
+      "targeting": "field",
+      "parameters": {
+        "pad": " "
+      },
+      "description": "Leading and trailing spaces around a value that has a pattern. Looks correct when printed.",
+      "example": "customers.customer_id: 'C-00012' -> ' C-00012 '",
+      "expected_check": "pattern",
+      "expected_outcome": "Row fails the pattern check."
+    },
+    {
+      "defect_id": "TOO_SHORT",
+      "name": "Too short",
+      "class": "bad",
+      "compatible_types": "string, text with min_length",
+      "targeting": "field",
+      "parameters": {},
+      "description": "The value cut below min_length.",
+      "example": "members.full_name (min 3) -> 'Al'",
+      "expected_check": "length",
+      "expected_outcome": "Row fails the length check."
+    },
+    {
+      "defect_id": "ARRAY_SIZE_VIOLATION",
+      "name": "Array size violation",
+      "class": "bad",
+      "compatible_types": "array with min_items or max_items",
+      "targeting": "field",
+      "parameters": {},
+      "description": "One item more than max_items (repeating a valid item), or one fewer than min_items.",
+      "example": "bookings.extras (max 5) -> 6 items",
+      "expected_check": "array_size",
+      "expected_outcome": "Row fails the array_size check."
+    },
+    {
+      "defect_id": "MALFORMED_FORMAT",
+      "name": "Malformed format",
+      "class": "bad",
+      "compatible_types": "email, uuid, url",
+      "targeting": "field",
+      "parameters": {},
+      "description": "An email without '@', a UUID missing a character, or a URL without its scheme.",
+      "example": "members.email: 'a.b.12@example.test' -> 'a.b.12example.test'",
+      "expected_check": "type",
+      "expected_outcome": "Row fails the type check."
+    }
+  ]
+}
