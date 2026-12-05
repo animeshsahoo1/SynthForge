@@ -1,0 +1,450 @@
+{
+  "schema_id": "library_loans",
+  "schema_version": "1.0.0",
+  "title": "Community library loans",
+  "entities": [
+    {
+      "name": "publishers",
+      "primary_key": [
+        "publisher_id"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "required": true,
+          "max_length": 7,
+          "pattern": "^PUB-[0-9]{3}$",
+          "name": "publisher_id"
+        },
+        {
+          "type": "string",
+          "required": true,
+          "max_length": 60,
+          "name": "publisher_name",
+          "semantic_type": "company.name"
+        },
+        {
+          "type": "category",
+          "required": true,
+          "enum": [
+            "US",
+            "GB",
+            "IN",
+            "DE",
+            "FR",
+            "CA",
+            "AU"
+          ],
+          "name": "country_code"
+        },
+        {
+          "type": "url",
+          "max_length": 120,
+          "name": "website"
+        }
+      ],
+      "description": "Companies that publish books. A book may have no publisher on record."
+    },
+    {
+      "name": "books",
+      "primary_key": [
+        "book_id"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "required": true,
+          "max_length": 8,
+          "pattern": "^BK-[0-9]{5}$",
+          "name": "book_id"
+        },
+        {
+          "type": "string",
+          "required": true,
+          "max_length": 80,
+          "name": "title",
+          "semantic_type": "text.title"
+        },
+        {
+          "type": "category",
+          "required": true,
+          "enum": [
+            "FICTION",
+            "HISTORY",
+            "SCIENCE",
+            "CHILDREN",
+            "BIOGRAPHY",
+            "TRAVEL"
+          ],
+          "name": "genre"
+        },
+        {
+          "type": "decimal",
+          "required": true,
+          "min": 0.1,
+          "max": 5.0,
+          "scale": 2,
+          "name": "daily_fee"
+        },
+        {
+          "type": "integer",
+          "required": true,
+          "min": 1950,
+          "max": 2026,
+          "name": "published_year"
+        },
+        {
+          "type": "string",
+          "max_length": 7,
+          "pattern": "^PUB-[0-9]{3}$",
+          "name": "publisher_id"
+        },
+        {
+          "type": "boolean",
+          "required": true,
+          "default": false,
+          "name": "is_reference"
+        }
+      ],
+      "description": "Catalogue of lendable books."
+    },
+    {
+      "name": "members",
+      "primary_key": [
+        "member_id"
+      ],
+      "fields": [
+        {
+          "type": "uuid",
+          "required": true,
+          "name": "member_id"
+        },
+        {
+          "type": "integer",
+          "required": true,
+          "unique": true,
+          "min": 500001,
+          "max": 999999,
+          "name": "member_no"
+        },
+        {
+          "type": "string",
+          "required": true,
+          "max_length": 80,
+          "pattern": "^[A-Za-z][A-Za-z .'-]*$",
+          "name": "full_name",
+          "semantic_type": "person.full_name"
+        },
+        {
+          "type": "email",
+          "required": true,
+          "unique": true,
+          "max_length": 120,
+          "name": "email",
+          "semantic_type": "person.email"
+        },
+        {
+          "type": "date",
+          "required": true,
+          "min": "2023-01-01",
+          "max": "2026-11-30",
+          "name": "joined_on"
+        },
+        {
+          "type": "boolean",
+          "required": true,
+          "default": true,
+          "name": "is_active"
+        }
+      ],
+      "description": "Library members."
+    },
+    {
+      "name": "library_cards",
+      "primary_key": [
+        "card_id"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "required": true,
+          "max_length": 10,
+          "pattern": "^LC-[0-9]{7}$",
+          "name": "card_id"
+        },
+        {
+          "type": "uuid",
+          "required": true,
+          "unique": true,
+          "name": "member_id"
+        },
+        {
+          "type": "category",
+          "required": true,
+          "enum": [
+            "BASIC",
+            "PLUS",
+            "PREMIUM"
+          ],
+          "name": "tier"
+        },
+        {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 20,
+          "name": "max_loans"
+        },
+        {
+          "type": "date",
+          "required": true,
+          "min": "2023-01-01",
+          "max": "2026-11-30",
+          "name": "issued_on"
+        }
+      ],
+      "description": "One card per member, for members who hold one."
+    },
+    {
+      "name": "loans",
+      "primary_key": [
+        "loan_id"
+      ],
+      "fields": [
+        {
+          "type": "uuid",
+          "required": true,
+          "name": "loan_id"
+        },
+        {
+          "type": "uuid",
+          "required": true,
+          "name": "member_id"
+        },
+        {
+          "type": "date",
+          "required": true,
+          "min": "2026-01-01",
+          "max": "2026-12-31",
+          "name": "loaned_on"
+        },
+        {
+          "type": "date",
+          "required": true,
+          "min": "2026-01-01",
+          "max": "2027-02-28",
+          "name": "due_on"
+        },
+        {
+          "type": "date",
+          "min": "2026-01-01",
+          "max": "2027-02-28",
+          "name": "returned_on"
+        },
+        {
+          "type": "category",
+          "required": true,
+          "enum": [
+            "ACTIVE",
+            "RETURNED",
+            "OVERDUE",
+            "LOST"
+          ],
+          "name": "status"
+        },
+        {
+          "type": "decimal",
+          "required": true,
+          "min": 0,
+          "max": 9999.99,
+          "scale": 2,
+          "name": "fee_total"
+        }
+      ],
+      "description": "One visit: a member borrows one or more books."
+    },
+    {
+      "name": "loan_items",
+      "primary_key": [
+        "loan_id",
+        "line_no"
+      ],
+      "fields": [
+        {
+          "type": "uuid",
+          "required": true,
+          "name": "loan_id"
+        },
+        {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 10,
+          "name": "line_no"
+        },
+        {
+          "type": "string",
+          "required": true,
+          "max_length": 8,
+          "pattern": "^BK-[0-9]{5}$",
+          "name": "book_id"
+        },
+        {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 42,
+          "name": "days"
+        },
+        {
+          "type": "decimal",
+          "required": true,
+          "min": 0.1,
+          "max": 5.0,
+          "scale": 2,
+          "name": "daily_fee"
+        },
+        {
+          "type": "decimal",
+          "required": true,
+          "min": 0,
+          "max": 210.0,
+          "scale": 2,
+          "name": "line_fee"
+        },
+        {
+          "type": "category",
+          "required": true,
+          "enum": [
+            "GOOD",
+            "WORN",
+            "DAMAGED"
+          ],
+          "name": "item_condition"
+        }
+      ],
+      "description": "One book on one loan; numbered 1, 2, 3 within the loan."
+    }
+  ],
+  "relationships": [
+    {
+      "relationship_id": "REL1",
+      "parent": "publishers",
+      "parent_key": [
+        "publisher_id"
+      ],
+      "child": "books",
+      "child_key": [
+        "publisher_id"
+      ],
+      "cardinality": "one_to_many",
+      "optional_parent": true
+    },
+    {
+      "relationship_id": "REL2",
+      "parent": "members",
+      "parent_key": [
+        "member_id"
+      ],
+      "child": "library_cards",
+      "child_key": [
+        "member_id"
+      ],
+      "cardinality": "one_to_one",
+      "optional_parent": false
+    },
+    {
+      "relationship_id": "REL3",
+      "parent": "members",
+      "parent_key": [
+        "member_id"
+      ],
+      "child": "loans",
+      "child_key": [
+        "member_id"
+      ],
+      "cardinality": "one_to_many",
+      "optional_parent": false
+    },
+    {
+      "relationship_id": "REL4",
+      "parent": "loans",
+      "parent_key": [
+        "loan_id"
+      ],
+      "child": "loan_items",
+      "child_key": [
+        "loan_id"
+      ],
+      "cardinality": "one_to_many",
+      "optional_parent": false
+    },
+    {
+      "relationship_id": "REL5",
+      "parent": "books",
+      "parent_key": [
+        "book_id"
+      ],
+      "child": "loan_items",
+      "child_key": [
+        "book_id"
+      ],
+      "cardinality": "one_to_many",
+      "optional_parent": false
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "R01",
+      "entity": "loan_items",
+      "type": "derived_product",
+      "target": "line_fee",
+      "operands": [
+        "days",
+        "daily_fee"
+      ],
+      "description": "line_fee equals days x daily_fee."
+    },
+    {
+      "rule_id": "R02",
+      "entity": "loans",
+      "type": "derived_sum",
+      "target": "fee_total",
+      "relationship": "REL4",
+      "child_field": "line_fee",
+      "description": "fee_total equals the sum of the loan's line_fee values."
+    },
+    {
+      "rule_id": "R03",
+      "entity": "loans",
+      "type": "conditional_required",
+      "field": "returned_on",
+      "when": {
+        "field": "status",
+        "in": [
+          "RETURNED"
+        ]
+      },
+      "otherwise": "must_be_empty",
+      "description": "returned_on is required when status is RETURNED, and empty otherwise."
+    },
+    {
+      "rule_id": "R04",
+      "entity": "loans",
+      "type": "compare",
+      "left": "due_on",
+      "operator": ">=",
+      "right": "loaned_on",
+      "description": "due_on is on or after loaned_on."
+    },
+    {
+      "rule_id": "R05",
+      "entity": "loans",
+      "type": "compare",
+      "left": "returned_on",
+      "operator": ">=",
+      "right": "loaned_on",
+      "description": "returned_on, when present, is on or after loaned_on."
+    }
+  ]
+}
