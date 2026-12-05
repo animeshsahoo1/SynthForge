@@ -151,6 +151,24 @@ def test_preview_uses_the_users_changes(client):
     assert body["counts"] == {"bad": 0, "anomaly": 0, "boundary_valid": 0} and body["tables"] == []
 
 
+def test_defect_preview_reports_requested_planned_and_injected_per_entity(client):
+    """A percentage no rule can spend is reported with a reason, never silently dropped."""
+    request = payload(client, "etl")
+    sc = request["scenario"]
+    rule = {k: v for k, v in sc["defects"][0].items() if k not in ("count", "pct")}  # one weighted rule on one entity
+    sc.update(defects=[rule], entityMix={}, badPct=20, anomalyPct=0, boundaryPct=0)
+    body = client.post("/api/preview/defects", json=request).json()
+    budget = body["budget"]
+    assert budget and all({"entity", "class", "requested", "planned", "injected", "reason"} <= set(b) for b in budget)
+    assert all(b["injected"] <= b["planned"] <= b["requested"] or b["planned"] >= b["requested"] for b in budget)
+    unspent = [b for b in budget if b["planned"] < b["requested"]]
+    assert unspent, "20% bad on entities without a rule must show up as unspent"
+    assert all(b["entity"] != rule["entity"] for b in unspent) and all(b["reason"] for b in unspent)
+    assert any("Quality mix" in n for n in body["notes"])
+    spent = next(b for b in budget if b["entity"] == rule["entity"])
+    assert spent["planned"] == spent["requested"] and spent["reason"] == ""
+
+
 def test_bad_request_and_bad_schema(client):
     assert client.post("/api/preview/clean", json={"mode": "etl"}).status_code == 400
     request = payload(client, "etl")

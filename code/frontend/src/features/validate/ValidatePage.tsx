@@ -1,10 +1,16 @@
 import type { ReactNode } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StepFrame, PanelCard } from '@/app/StepFrame';
 import { Badge, Card, Skeleton } from '@/components/ui';
 import { EmptyState, ErrorState } from '@/components/feedback';
 import { IconCheck } from '@/components/icons';
 import { api } from '@/lib/api';
+import type { QualityReport } from '@/lib/types';
+import { ReconcileTable, type ReconcileRow } from '@/components/ReconcileTable';
+import { resolveBudget } from '@/lib/budget';
+import { requestedByEntity } from '@/lib/capacity';
+import { pctText, reconcile } from '@/lib/reconcile';
 import { RerunPanel } from '@/features/configs/RerunPanel';
 import { useDraft } from '@/state/draft';
 
@@ -48,6 +54,8 @@ export function ValidatePage() {
               <Card key={k}><p className="text-xs uppercase tracking-wide text-muted">{k}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{typeof v === 'number' ? v.toLocaleString() : v}</p></Card>
             ))}
           </div>
+
+          <ReconPanel report={r} />
 
           <PanelCard title="Planted versus caught">
             {r.defects_by_type.length === 0 ? <EmptyState title="No defects were planted">There is nothing to catch.</EmptyState> : (
@@ -106,5 +114,31 @@ export function ValidatePage() {
         </>
       )}
     </StepFrame>
+  );
+}
+
+function ReconPanel({ report }: { report: QualityReport }) {
+  const { draft } = useDraft();
+  const catalogQ = useQuery({ queryKey: ['catalog'], queryFn: () => api.getCatalog() });
+  const m = reconcile(report);
+  const want = useMemo(() => (draft.scenario ? requestedByEntity(resolveBudget(draft.scenario, catalogQ.data)) : {}), [draft.scenario, catalogQ.data]);
+  const rows = useMemo<ReconcileRow[]>(() => {
+    const ents = [...new Set([...(draft.schema?.entities.map((e) => e.name) ?? []), ...report.checks.map((c) => c.entity)])];
+    return ents.map((entity) => {
+      const cs = report.checks.filter((c) => c.entity === entity && c.class !== 'valid');
+      const injected = cs.reduce((n, c) => n + c.expected, 0);
+      return { entity, requested: want[entity] ?? 0, injected, detected: cs.reduce((n, c) => n + Math.min(c.expected, c.actual), 0), missed: cs.reduce((n, c) => n + Math.max(0, c.expected - c.actual), 0), unexplained: cs.reduce((n, c) => n + Math.max(0, c.actual - c.expected), 0) };
+    });
+  }, [draft.schema, report, want]);
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="group" aria-label="Reconciliation metrics">
+        {([['True positives', m.tp], ['False positives', m.fp], ['False negatives', m.fn], ['Precision', pctText(m.precision)], ['Recall', pctText(m.recall)]] as const).map(([k, v]) => (
+          <Card key={k}><p className="text-xs uppercase tracking-wide text-muted">{k}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{v}</p></Card>
+        ))}
+      </div>
+      <p className="-mt-2 text-xs text-muted">F1 {pctText(m.f1)} · TP = planted rows the checks found, FN = planted rows missed, FP = findings no ledger entry explains. Computed from this report; n/a means nothing to measure.</p>
+      <ReconcileTable title="Requested, injected and detected per entity" rows={rows} note="Injected and Detected count expected versus actual findings of the failing and flagged checks for each entity (one row can trigger more than one check)." />
+    </>
   );
 }
