@@ -483,3 +483,43 @@ def test_api_rows_the_ui_counts_match_the_rows_in_the_run(tmp_path):
     summary = result.manifest["results"]["summary"]
     assert summary["status"] == "PASS", summary
     assert summary["total_records"] == shown
+
+
+def _etl_with_unplaceable_outlier(client):
+    """The UI flow of the manual check: quality mix with anomaly and boundary percentages, plus an outlier rule on a
+    field that is tied to a rule (days feeds line_fee), so no row can take it."""
+    body = payload(client, "etl")
+    s = body["scenario"]
+    s.update(badPct=10, anomalyPct=5, boundaryPct=4)
+    s["defects"] = s["defects"] + [{"id": "X16", "defectId": "VALUE_OUTLIER", "entity": "loan_items", "field": "days"}]
+    return body
+
+
+def test_defect_preview_says_which_rules_could_not_place_every_row(client):
+    notes = client.post("/api/preview/defects", json=_etl_with_unplaceable_outlier(client)).json()["notes"]
+    assert any("X16" in n and "can place 0" in n for n in notes), notes
+
+
+def test_run_with_an_outlier_rule_that_placed_nothing_still_passes_and_shows_requested_versus_planted(client):
+    run = client.post("/api/runs", json=_etl_with_unplaceable_outlier(client)).json()["runId"]
+    assert wait(client, run)["state"] == "succeeded"
+    report = client.get(f"/api/runs/{run}/report").json()
+    assert report["summary"]["status"] == "PASS", report["unexplained_findings"]   # natural tail values are not flagged
+    row = next(d for d in report["defects_by_type"] if d["defect_id"] == "VALUE_OUTLIER")
+    assert row["requested_rows"] > 0 and row["injected_rows"] == 0
+
+
+def test_a_boundary_rule_from_the_ui_plants_a_row_on_a_limit(client):
+    """The UI sends a boundary rule with no side; the server picks the field's own limit so the row can be placed."""
+    body = payload(client, "etl")
+    body["scenario"]["defects"] = body["scenario"]["defects"] + [
+        {"id": "X1", "defectId": "BOUNDARY_VALUE", "entity": "members", "field": "member_no"},
+        {"id": "X2", "defectId": "BOUNDARY_VALUE", "entity": "books", "field": "title"}]
+    run = client.post("/api/runs", json=body).json()["runId"]
+    assert wait(client, run)["state"] == "succeeded"
+    report = client.get(f"/api/runs/{run}/report").json()
+    assert report["summary"]["status"] == "PASS", report["problems"]
+    ledger = client.get(f"/api/runs/{run}").json()["ledger"]
+    assert any("member_no" in str(row) and "boundary" in str(row).lower() for row in ledger), ledger[:2]
+    row = next(d for d in report["defects_by_type"] if d["defect_id"] == "BOUNDARY_VALUE")
+    assert row["requested_rows"] == row["injected_rows"] == row["detected_rows"] > 0   # shown as planted, nothing to catch

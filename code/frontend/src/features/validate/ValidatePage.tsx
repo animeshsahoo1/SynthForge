@@ -52,7 +52,7 @@ export function ValidatePage() {
           <PanelCard title="Planted versus caught">
             {r.defects_by_type.length === 0 ? <EmptyState title="No defects were planted">There is nothing to catch.</EmptyState> : (
               <Table caption="Defects planted and detected per type" head={['Defect', 'Requested', 'Injected', 'Detected', 'Result']}>
-                {r.defects_by_type.map((d) => <tr key={d.defect_id} className="border-b border-line/60"><td className="py-1.5 pr-3 font-mono text-xs">{d.defect_id}</td><td className="pr-3 tabular-nums">{d.requested_rows}</td><td className="pr-3 tabular-nums">{d.injected_rows}</td><td className="pr-3 tabular-nums">{d.detected_rows}</td><td><Ok ok={d.injected_rows === d.detected_rows} yes="Caught" no="Missed" /></td></tr>)}
+                {r.defects_by_type.map((d) => <tr key={d.defect_id} className="border-b border-line/60"><td className="py-1.5 pr-3 font-mono text-xs">{d.defect_id}</td><td className="pr-3 tabular-nums">{d.requested_rows}</td><td className="pr-3 tabular-nums">{d.injected_rows}</td><td className="pr-3 tabular-nums">{d.detected_rows}</td><td>{d.injected_rows < d.requested_rows ? <span className="text-warn" title="The generator could not place every row asked for: the field or its rows are tied to a rule, key or relationship that the defect would break.">▲ Only {d.injected_rows} of {d.requested_rows} planted</span> : <Ok ok={d.injected_rows === d.detected_rows} yes="Caught" no="Missed" />}</td></tr>)}
               </Table>
             )}
           </PanelCard>

@@ -152,6 +152,25 @@ def _drift_schemas(source, config, drift_schemas):
     return [_load(p) for p in paths if p.is_file()]
 
 
+def _planted_outlier_checks(out_dir, config):
+    """The config with its outlier checks kept only where the ledger says an outlier was planted.
+
+    An outlier is a statistical flag: on a field with a long tail (a skewed distribution) it also flags ordinary valid
+    values, and nothing in the ledger explains them. Where no outlier was planted there is nothing to find, so the check
+    is not run there.
+    """
+    checks = config.get("anomaly_checks") or []
+    if not any(c.get("check") == "outlier" for c in checks):
+        return config
+    try:
+        planted = {(r["entity"], r.get("field")) for r in load_ledger(out_dir / "anomaly_ledger.csv")
+                   if r.get("expected_check") == "outlier"}
+    except (ValueError, OSError):
+        return config
+    kept = [c for c in checks if c.get("check") != "outlier" or (c.get("entity"), c.get("field")) in planted]
+    return {**config, "anomaly_checks": kept}
+
+
 def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
     """Re-read the files in out_dir, check them and reconcile with the ledger.
 
@@ -189,7 +208,7 @@ def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
             out_dir / "data", checked, config,
             _drift_schemas(schema_source, config, drift_schemas))
     else:
-        data, findings, files, found = _validate_dataset(out_dir, checked, config)
+        data, findings, files, found = _validate_dataset(out_dir, checked, _planted_outlier_checks(out_dir, config))
     problems.extend(found)
     data = {name: data[name] for name in entities if name in data}
 

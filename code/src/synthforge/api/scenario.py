@@ -157,6 +157,19 @@ WEB_FORM_SETTINGS = (("boundary_pairs", "boundaryPairs"), ("bad_inputs", "badInp
 WEB_FORM_CHOICES = ("off", "within_budget", "all")
 
 
+def _boundary_side(schema: Mapping, target: Mapping) -> str | None:
+    """Which limit of the field a boundary row sits on, when the UI did not say: the upper one, else the lower one."""
+    entity = next((e for e in schema.get("entities", []) if e["name"] == target.get("entity")), None)
+    field = next((f for f in (entity or {}).get("fields", []) if f["name"] == target.get("field")), None)
+    if not field:
+        return None
+    for side in ("max", "min", "max_length", "min_length", "max_items", "min_items"):
+        if field.get(side) is not None and (side.endswith(("length", "items")) or field.get("type") in
+                                            ("integer", "decimal", "date", "timestamp")):
+            return side
+    return None
+
+
 def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
     cfg = copy.deepcopy(dict(base))
     cfg["seed"] = _seed(scenario.get("seed", cfg.get("seed", 1)))
@@ -198,7 +211,11 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
             target["field"] = rule["field"]
         if rule["defectId"] == BOUNDARY:
             old = old_boundary.get(rule["id"], {})
-            boundary.append({**old, "id": rule["id"], "target": {**(old.get("target") or {}), **target}})
+            case = {**old, "id": rule["id"], "target": {**(old.get("target") or {}), **target}}
+            side = None if (old.get("params") or {}).get("side") else _boundary_side(schema, case["target"])
+            if side:   # without a side the engine cannot place the row
+                case["params"] = {**(old.get("params") or {}), "side": side}
+            boundary.append(case)
             continue
         old = old_defects.get(rule["id"], {})
         new = {**{k: v for k, v in old.items() if k not in ("count", "percentage", "weight", "record_positions")},

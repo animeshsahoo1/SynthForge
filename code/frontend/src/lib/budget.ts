@@ -77,6 +77,11 @@ export function preflight(s: Scenario, catalog: Catalog | undefined, schemaEntit
     const l = lines.find((x) => x.entity === e && x.cls === cls);
     if (rules.length && !l) w.push({ id: `idle-${e}-${cls}`, severity: 'warn', text: `${e}: ${rules.length} ${label(cls)} rule${rules.length > 1 ? 's are' : ' is'} selected but the ${label(cls)} percentage is 0 and no count is set, so nothing will be planted. Raise the percentage or set a count.` });
   }
+  for (const l of lines) {
+    // The budget is shared out by rules that have no count of their own; with none, only the explicit rules plant rows.
+    const sharers = s.defects.filter((d) => d.entity === l.entity && classOfDefect(catalog, d.defectId) === l.cls && d.count === undefined && d.pct === undefined);
+    if (l.remaining > 0 && sharers.length === 0) w.push({ id: `unfilled-${l.entity}-${l.cls}`, severity: 'warn', text: `${l.entity}: ${l.remaining} of the ${l.budget} ${label(l.cls)} rows in the budget have no rule to plant them${l.explicit > 0 ? ` (rules with counts cover ${l.explicit})` : ''}. Add ${l.cls === 'anomaly' ? 'an' : 'a'} ${label(l.cls)} rule for ${l.entity} without a count to fill the rest.` });
+  }
   const totalByEntity = new Map<string, number>();
   for (const l of lines) totalByEntity.set(l.entity, (totalByEntity.get(l.entity) ?? 0) + l.planned);
   for (const [e, n] of totalByEntity) if (n > (s.volume[e] ?? 0)) w.push({ id: `rows-${e}`, severity: 'error', text: `${e}: ${n} deliberate rows exceed ${s.volume[e]} rows (one defect per row).` });

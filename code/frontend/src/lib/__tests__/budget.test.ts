@@ -45,3 +45,21 @@ describe('budget maths', () => {
     expect(t).toMatch(/SQL INSERT holds typed values/);
   });
 });
+
+describe('budget with no rule to plant the rows', () => {
+  const ents = [{ name: 'orders', fields: [] }, { name: 'items', fields: [] }];
+  const texts = (s: Scenario) => preflight(s, catalog, ents).map((w) => w.text).join('|');
+  it('warns when an entity has a bad budget but no rule targets it', () => {
+    const s = sc({ volume: { orders: 80, items: 50 }, badPct: 10, defects: [{ id: 'D1', defectId: 'INVALID_ENUM', entity: 'orders' }] });
+    expect(texts(s)).toMatch(/items: 5 of the 5 bad rows in the budget have no rule/);
+    expect(texts(s)).not.toMatch(/orders: .* have no rule/);
+  });
+  it('warns when only counted rules exist and the rest of the budget has no rule', () => {
+    const s = sc({ badPct: 10, defects: [{ id: 'D1', defectId: 'INVALID_ENUM', entity: 'orders', count: 3 }] });
+    expect(texts(s)).toMatch(/orders: 5 of the 8 bad rows .* \(rules with counts cover 3\)/);
+  });
+  it('is quiet when a rule without a count can take the rest', () => {
+    const s = sc({ badPct: 10, defects: [{ id: 'D1', defectId: 'INVALID_ENUM', entity: 'orders', count: 3 }, { id: 'D2', defectId: 'INVALID_ENUM', entity: 'orders' }] });
+    expect(texts(s)).not.toMatch(/have no rule/);
+  });
+});

@@ -40,7 +40,20 @@ def ui_report(report: Mapping, config: Mapping, schema: Mapping, ledger: list[Ma
     out["defects_by_type"] = [{"requested_rows": by_defect.get(d["defect_id"], d.get("injected_rows", 0)), **d}
                               for d in report.get("defects_by_type", [])]
     del asked
-
+    # Rules the validator has no row for (boundary rows are valid and expect nothing) and rules that could place fewer
+    # rows than asked (or none) still show, so requested versus planted is never hidden.
+    planted, kinds = Counter(), {}
+    for r in manifest.get("applied_rules") or []:
+        if isinstance(r, Mapping) and r.get("actual_rows") is not None:
+            planted[r.get("defect_id")] += r["actual_rows"]
+            kinds[r.get("defect_id")] = r.get("class")
+    listed = {d["defect_id"] for d in out["defects_by_type"]}
+    for defect, rows in sorted(by_defect.items()):
+        if rows > 0 and defect not in listed:
+            n = planted.get(defect, 0)
+            valid = kinds.get(defect) == "boundary_valid"   # a boundary row must pass: nothing to catch
+            out["defects_by_type"].append({"defect_id": defect, "requested_rows": rows, "injected_rows": n,
+                                           "detected_rows": n if valid else 0})
     out["checks"] = [{"class": "anomaly_flag" if c["check"] in FLAGS else "failure", **c} for c in report.get("checks", [])]
 
     relations = {r["relationship_id"]: r for r in schema.get("relationships", [])}
