@@ -52,3 +52,7 @@
 - SQLite does not check column types, so a bad value is kept; PostgreSQL refuses it. SQLite stores decimals as
   exact text (its numbers would lose the scale); an integer beyond 64 bits becomes approximate in SQLite.
 - SQL INSERT writes bad values as given, so loading them into strictly typed tables fails on purpose.
+
+## Clean twin
+
+`"outputs": {"clean_twin": true}` (exactly `true`) writes the same entities with no defects to `output/clean/data/<format>/<entity>.<ext>`, for every per-entity format in the config (csv, json, jsonl, xml). The rows are generated again from the same seed. Each file is in the manifest's `outputs` with `"role": "clean_twin"`.

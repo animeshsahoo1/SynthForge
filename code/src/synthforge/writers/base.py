@@ -19,6 +19,7 @@ class FileInfo(TypedDict, total=False):
     load: dict                # database outputs: {entity: {"inserted": n, "rejected": n}}
     foreign_key_violations: dict   # database outputs: {constraint: orphan rows}
     notes: list[str]          # schema parts that could not become a constraint, and similar
+    role: str                 # "clean_twin" for the copy written before defects (outputs.clean_twin)
 
 
 class HashingSink:

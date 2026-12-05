@@ -57,7 +57,12 @@ def _raw(value: Union[Mapping[str, Any], Schema, Config]) -> dict:
 
 @lru_cache(maxsize=1)
 def _catalog() -> dict:
-    return load_catalog(DATA / "defect_catalog.json")
+    """The organisers' catalog plus our own extra defect types (FAQ Q24)."""
+    catalog = load_catalog(DATA / "defect_catalog.json")
+    extra = DATA / "extra_defect_catalog.json"
+    if extra.is_file():
+        catalog.update({k: v for k, v in load_catalog(extra).items() if k not in catalog})
+    return catalog
 
 
 def _profile(name: str) -> dict:
