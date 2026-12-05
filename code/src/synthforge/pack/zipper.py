@@ -10,7 +10,9 @@ FIXED_DATE = (2026, 1, 1, 0, 0, 0)
 
 def write_zip(pack_root: Path, zip_path: Path) -> Path:
     pack_root, zip_path = Path(pack_root), Path(zip_path)
-    files = sorted(p for p in pack_root.rglob("*") if p.is_file() and p.resolve() != zip_path.resolve())
+    # Sort by the path as plain text: Path ordering ignores capitals on Windows, which would change the ZIP bytes.
+    files = sorted((p for p in pack_root.rglob("*") if p.is_file() and p.resolve() != zip_path.resolve()),
+                   key=lambda p: p.relative_to(pack_root).as_posix())
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for p in files:

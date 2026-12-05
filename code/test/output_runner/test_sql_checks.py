@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import subprocess
+import sys
 from decimal import Decimal
 from pathlib import Path
 
@@ -161,7 +162,7 @@ def test_check_file_runs_line_by_line(tmp_path):
 
 
 def test_path_with_quote_space_and_hash(tmp_path):
-    folder = tmp_path / "it's #1 ?"
+    folder = tmp_path / ("it's #1" if sys.platform == "win32" else "it's #1 ?")  # Windows forbids "?" in names
     folder.mkdir()
     db = folder / "q.sqlite"
     write_sqlite(db, SCHEMA, {"teams": TEAMS, "players": []})

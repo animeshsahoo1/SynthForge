@@ -123,3 +123,13 @@ def make_pipeline_plan(schema, config, next_schema=None) -> pipeline.PipelineRes
     return pipeline.run(model, settings, _catalog(), events, _profile(settings.profile),
                         new_event=lambda batch, i: extra_event(raw_schema, raw_config, entity, batch, i),
                         next_schema=next_schema, pack_id=settings.config_id)
+
+
+def default_stages(validate=None):
+    """The runner's stages wired to the real generator and defect engine: ``run(schema, config, out, default_stages())``.
+
+    ``validate`` is module 4's validator (a function from the pack folder to its results), when it exists.
+    """
+    from synthforge.runner import Stages  # imported here: the runner does not need the planner to be importable
+
+    return Stages(make_plan=make_plan, generate=generate, inject=inject, validate=validate, volume=None, generate_chunk=None)

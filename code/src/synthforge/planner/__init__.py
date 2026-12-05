@@ -4,6 +4,6 @@
 calls (dataset mode); ``make_api_plan`` and ``make_pipeline_plan`` do the same for API and pipeline configs. The engine itself lives in ``synthforge.defects``.
 """
 
-from .stages import InjectionPlan, inject, make_api_plan, make_pipeline_plan, make_plan
+from .stages import InjectionPlan, default_stages, inject, make_api_plan, make_pipeline_plan, make_plan
 
-__all__ = ["InjectionPlan", "inject", "make_api_plan", "make_pipeline_plan", "make_plan"]
+__all__ = ["InjectionPlan", "default_stages", "inject", "make_api_plan", "make_pipeline_plan", "make_plan"]
