@@ -96,10 +96,12 @@ def test_apply_selected_and_unknown_op():
 
 def test_rule_ids_never_collide():
     schema = json.loads(json.dumps(ROUGH))
-    schema["rules"] = [{"rule_id": "R01", "entity": "orders", "type": "compare", "left": "x", "operator": ">=",
-                        "right": "y"}]
+    schema["rules"] = [{"rule_id": "R02", "entity": "orders", "type": "compare", "left": "x", "operator": ">=",
+                        "right": "y"},
+                       {"rule_id": "R04", "entity": "orders", "type": "compare", "left": "y", "operator": ">=",
+                        "right": "x"}]
     ids = [op["rule"]["rule_id"] for s in suggest(schema) for op in s["patch"] if op["op"] == "add_rule"]
-    assert "R01" not in ids and len(ids) == len(set(ids))
+    assert len(ids) == 4 and not {"R02", "R04"} & set(ids) and len(ids) == len(set(ids))
 
 
 def test_entity_without_any_id():
