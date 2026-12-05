@@ -42,7 +42,7 @@ def field_check(value, f):
             date.fromisoformat(value)
         elif t == "timestamp":
             datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
-        elif t == "email" and not re.fullmatch(r"\S+@\S+\.\S+", value):
+        elif t == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
             return "type"
         elif t == "uuid" and not re.fullmatch(r"[0-9a-fA-F-]{36}", value):
             return "type"

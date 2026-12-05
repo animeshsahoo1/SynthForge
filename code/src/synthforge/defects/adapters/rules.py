@@ -156,7 +156,7 @@ def enforce(rule, row, entity, schema, children=()) -> bool:
     return changed
 
 
-def _candidates(rule, row, entity, schema, rng, children):
+def _candidates(rule, row, entity, schema, rng, children, just_outside=False):
     """Possible (field, new value) changes that would break the rule."""
     kind = rule["type"]
     if kind in ("derived_product", "derived_sum"):
@@ -193,7 +193,8 @@ def _candidates(rule, row, entity, schema, rng, children):
     elif kind == "max_duration_minutes":
         start = parse_temporal(value_at(row, rule["start"]), "timestamp")
         if start:
-            yield rule["end"], format_temporal(start + timedelta(minutes=rule["value"] + 60), "timestamp")
+            over = 1 if just_outside else 60
+            yield rule["end"], format_temporal(start + timedelta(minutes=rule["value"] + over), "timestamp")
     else:
         op, (left, right) = rule["operator"], _pair(rule, row, entity)
         if left is None or right is None:
@@ -208,8 +209,11 @@ def _candidates(rule, row, entity, schema, rng, children):
                                   entity.field(rule["right" if sign == 1 else "left"]).type)
             if type(base) is not type(current):  # date against timestamp
                 base = current.replace(year=base.year, month=base.month, day=base.day)
-            unit = timedelta(days=rng.randint(1, 5)) if f.type == "date" or _by_date(rule, entity) \
-                else timedelta(minutes=rng.randint(15, 90))
+            by_day = f.type == "date" or _by_date(rule, entity)
+            if just_outside:
+                unit = timedelta(days=1) if by_day else timedelta(seconds=1)
+            else:
+                unit = timedelta(days=rng.randint(1, 5)) if by_day else timedelta(minutes=rng.randint(15, 90))
             yield name, format_temporal(base + direction * unit, f.type)
 
 
@@ -217,11 +221,11 @@ def _by_date(rule, entity) -> bool:
     return {entity.field(rule["left"]).type, entity.field(rule["right"]).type} == {"date", "timestamp"}
 
 
-def violate(rule, row, entity, schema, rng, children=(), others=()):
+def violate(rule, row, entity, schema, rng, children=(), others=(), just_outside=False):
     """(field, new value) breaking only this rule, with every field still valid, or None."""
     if not check(rule, row, entity, schema, children) or not evaluable(rule, row, entity, schema, children):
         return None
-    for name, value in _candidates(rule, row, entity, schema, rng, children):
+    for name, value in _candidates(rule, row, entity, schema, rng, children, just_outside):
         trial = {**row, name: value}
         if value is not None and problem(value, entity.field(name)):
             continue
@@ -230,6 +234,11 @@ def violate(rule, row, entity, schema, rng, children=(), others=()):
         if all(check(o, trial, entity, schema, children) for o in others if o["rule_id"] != rule["rule_id"]):
             return name, native_like(value_at(row, name), value, entity.field(name).type)
     return None
+
+
+def applies(rule, row) -> bool:
+    """Does the condition of a conditional_required rule hold for this row?"""
+    return value_at(row, rule["when"]["field"]) in rule["when"]["in"]
 
 
 def edge(rule, row, entity, field_name):

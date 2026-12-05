@@ -1,0 +1,40 @@
+{
+  "canonical_version": "1.0",
+  "schema_id": "library_card_application",
+  "schema_version": "1.0.0",
+  "title": "Library card application (web form)",
+  "description": "Fictional web form, used to show that web form mode follows the schema and nothing is tied to one form.",
+  "entities": [
+    {
+      "name": "applications",
+      "description": "One row per submitted application.",
+      "primary_key": ["application_id"],
+      "fields": [
+        {"name": "application_id", "type": "string", "required": true, "pattern": "^APP-[0-9]{6}$"},
+        {"name": "full_name", "type": "string", "required": true, "min_length": 2, "max_length": 60, "pattern": "^[A-Za-z][A-Za-z .'-]*$"},
+        {"name": "contact_email", "type": "email", "required": true, "unique": true, "max_length": 90},
+        {"name": "homepage", "type": "url", "required": false, "max_length": 100},
+        {"name": "birth_date", "type": "date", "required": true, "min": "1930-01-01", "max": "2015-12-31"},
+        {"name": "card_type", "type": "category", "required": true, "enum": ["ADULT", "JUNIOR", "RESEARCHER"]},
+        {"name": "institution", "type": "string", "required": false, "min_length": 3, "max_length": 70},
+        {"name": "interests", "type": "array", "required": true, "min_items": 1, "max_items": 4, "csv_delimiter": "|",
+         "items": {"type": "category", "enum": ["FICTION", "HISTORY", "SCIENCE", "MUSIC", "TRAVEL", "ART"]}},
+        {"name": "books_per_month", "type": "integer", "required": true, "min": 1, "max": 20},
+        {"name": "accepts_rules", "type": "boolean", "required": true},
+        {"name": "notes", "type": "text", "required": false, "max_length": 200},
+        {"name": "applied_on", "type": "date", "required": true, "min": "2026-01-01", "max": "2026-12-31"},
+        {"name": "start_date", "type": "date", "required": true, "min": "2026-01-01", "max": "2027-12-31"}
+      ]
+    }
+  ],
+  "relationships": [],
+  "rules": [
+    {"rule_id": "R01", "entity": "applications", "type": "conditional_required", "field": "institution",
+     "when": {"field": "card_type", "in": ["RESEARCHER"]}, "otherwise": "may_be_empty",
+     "description": "institution is required for researcher cards."},
+    {"rule_id": "R02", "entity": "applications", "type": "min_age", "field": "birth_date", "reference": "applied_on",
+     "years": 8, "description": "The applicant is at least 8 years old on the day of applying."},
+    {"rule_id": "R03", "entity": "applications", "type": "compare", "left": "applied_on", "operator": "<=",
+     "right": "start_date", "description": "A card cannot start before it is applied for."}
+  ]
+}

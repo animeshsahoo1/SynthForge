@@ -16,7 +16,7 @@ class _Variants(ValueDefect):
         if not variants:
             return SKIP
         value = variants[planned.sequence % len(variants)]
-        if "<local>" in value:
+        if "<local>" in value or "<domain>" in value:
             local, _, domain = str(self.current(row, planned)).partition("@")
             value = value.replace("<local>", local).replace("<domain>", domain)
         elif f.unique or ctx.schema.entity(planned.entity).primary_key == [planned.field]:

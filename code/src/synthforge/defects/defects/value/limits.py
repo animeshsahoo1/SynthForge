@@ -22,6 +22,24 @@ def stretch(base: str, length: int, pattern: str | None) -> str | None:
     return None
 
 
+def fit(current, length: int, f) -> str | None:
+    """A value of exactly `length` characters that keeps the shape of the field's type, or None."""
+    if f.type == "email":
+        base = current if isinstance(current, str) and "@" in current else "user@example.test"
+        local, _, domain = base.partition("@")
+        room = length - len(domain) - 1
+        if room < 1:
+            return None
+        local = (local + "x" * room)[:room]
+        return (local[:-1] + "x" if local.endswith(".") else local) + "@" + domain
+    if f.type == "url":
+        base = current if isinstance(current, str) and current.startswith("http") else "https://example.com"
+        if len(base) >= length:
+            return base if len(base) == length else None
+        return base.rstrip("/") + "/" + "a" * (length - len(base.rstrip("/")) - 1)
+    return stretch(current if isinstance(current, str) and current.strip() else FILLER, length, f.pattern)
+
+
 @register
 class OutOfRange(ValueDefect):
     defect_id = "OUT_OF_RANGE"
@@ -101,7 +119,7 @@ class ExcessiveLength(ValueDefect):
         extra = int(planned.params.get("extra", 15))
         if extra < 1:
             return SKIP
-        text = stretch(base if isinstance(base, str) and base.strip() else FILLER, f.max_length + extra, f.pattern)
+        text = fit(base, f.max_length + extra, f)
         return SKIP if text is None else text
 
 

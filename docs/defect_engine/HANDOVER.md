@@ -4,13 +4,13 @@ Read this first when picking the work up. Updated at the end of every phase. Det
 
 | | |
 |---|---|
-| **Current phase** | all phases done; waiting for merge |
-| **Last completed** | 11 |
-| **Tests** | 184 passed |
+| **Current phase** | web form phases done on `arpit/webform`; waiting for merge |
+| **Last completed** | 16 |
+| **Tests** | 1412 passed, 19 skipped (whole project) |
 | **Blockers** | none |
 
 ## Next step
-Merge by following [MERGE_NOTES.md](MERGE_NOTES.md).
+Merge `arpit/webform` into main. Open points: [MERGE_PENDING.md](MERGE_PENDING.md).
 
 ## Phase log
 | Phase | Status | Handover |
@@ -27,6 +27,11 @@ Merge by following [MERGE_NOTES.md](MERGE_NOTES.md).
 | 9 API provider | done | handovers/PHASE_9.md |
 | 10 Pipeline provider | done | handovers/PHASE_10.md |
 | 11 Merge preparation | done | handovers/PHASE_11.md |
+| 12 Web form groundwork | not carried over (main has its own fixes) | handovers/PHASE_13.md |
+| 13 More boundary limits | done | handovers/PHASE_13.md |
+| 14 Boundary pairs | done | handovers/PHASE_14.md |
+| 15 Form-style bad inputs | done | handovers/PHASE_15.md |
+| 16 Web form runs, tests, docs | done | handovers/PHASE_16.md |
 
 ## Decisions added after the plan
 See "Decisions and deviations" in each phase handover.
