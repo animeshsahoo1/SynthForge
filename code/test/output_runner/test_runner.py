@@ -73,3 +73,9 @@ def test_validator_fills_results(tmp_path: Path):
 def test_standin_generate_is_a_lazy_generator():
     rows = standins.generate(SCHEMA, CONFIG, "orders")
     assert iter(rows) is rows
+
+
+def test_large_entities_regenerate_and_match_cached_output(tmp_path: Path):
+    cached = run(SCHEMA, CONFIG, tmp_path / "a").manifest
+    streamed = run(SCHEMA, dict(CONFIG, runner={"cache_rows_up_to": 3}), tmp_path / "b").manifest
+    assert cached["fingerprint"] == streamed["fingerprint"]

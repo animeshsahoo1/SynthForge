@@ -9,9 +9,10 @@ until they land, stand-ins from `runner.standins` are used.
         the list receives ledger rows (dicts, LEDGER_COLUMNS) as rows are consumed
   validate(pack_root) -> results dict | None                                (person 4)
 
-Streaming: rows are never collected. Generation and injection are seeded, so for each
-extra output format the entity is regenerated instead of held in memory; the ledger is
-taken from the first pass only.
+Streaming: an entity of up to `config.runner.cache_rows_up_to` rows (default 200,000) is
+generated once and reused for every format. Larger entities are never held in memory:
+generation and injection are seeded, so each extra format regenerates them. The ledger
+is taken from the first pass only.
 """
 
 from __future__ import annotations
@@ -24,6 +25,9 @@ from synthforge.pack import PackLayout, build_manifest, write_ledger, write_mani
 from synthforge.writers import ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity, write_sql
 
 from . import standins
+
+
+DEFAULT_CACHE_ROWS = 200_000   # per entity; above this, extra formats regenerate from the seed
 
 
 @dataclass
@@ -70,15 +74,28 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
     files: list[FileInfo] = []
     first_pass_done: set[str] = set()
 
+    cache_limit = int((config.get("runner") or {}).get("cache_rows_up_to", DEFAULT_CACHE_ROWS))
+    cache: dict[str, list[dict]] = {}
+
     def rows_for(name: str) -> Iterable[dict]:
-        sink: list = ledger if name not in first_pass_done else []
+        if name in cache:                      # small entity: reuse first pass for other formats
+            yield from cache[name]
+            return
+        first = name not in first_pass_done
         first_pass_done.add(name)
         rows, ledger_out = stages.inject(schema, config, plan, name,
                                          stages.generate(schema, config, name))
+        kept: list[dict] | None = [] if first and cache_limit > 0 else None
         for row in rows:
+            if kept is not None:
+                kept.append(row)
+                if len(kept) > cache_limit:    # too big to hold: later formats regenerate (streaming)
+                    kept = None
             yield row
-        if sink is ledger:
+        if first:
             ledger.extend(ledger_out)
+            if kept is not None:
+                cache[name] = kept
 
     for fmt in supported:
         note(f"writing {fmt}")
