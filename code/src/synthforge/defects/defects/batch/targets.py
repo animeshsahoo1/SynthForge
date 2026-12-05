@@ -1,40 +1,42 @@
 """Which pipeline rules can be applied to this stream, and why the others cannot.
 
-Rules that name a batch outside the stream, or that another batch condition would hide, become shortfalls with a reason.
-A re-delivery or late-event rule without ``to_batch`` gets a later batch chosen for it.
+Rules that name a batch outside the stream, that another batch condition would hide, or that no check of the config
+could find, become shortfalls with a reason. A rule that names no batch gets a free one chosen for it.
 """
 import dataclasses
-from datetime import timedelta
 
 from ...planner.allocate import Shortfall
-from . import drift
+from . import checks, drift
 
 # the target key that says where each batch defect acts
 KEY = {"MISSING_BATCH": "batch", "VOLUME_SPIKE": "batch", "TIMESTAMP_GAP": "batch", "DISTRIBUTION_SHIFT": "batch",
        "SCHEMA_DRIFT": "from_batch", "DUPLICATE_RECORD": "to_batch", "LATE_OR_OUT_OF_ORDER_EVENT": "to_batch"}
 ONCE_PER_BATCH = ("MISSING_BATCH", "VOLUME_SPIKE", "TIMESTAMP_GAP", "DISTRIBUTION_SHIFT")
-DELIVERED_TO = ("DUPLICATE_RECORD", "LATE_OR_OUT_OF_ORDER_EVENT")  # these may get their batch chosen for them
+DELIVERED_TO = ("DUPLICATE_RECORD", "LATE_OR_OUT_OF_ORDER_EVENT")
 NO_KEYS = ("DUPLICATE_KEY", "ORPHAN_RECORD", "BROKEN_FOREIGN_KEY")
+MEDIAN_BASED = ("VOLUME_SPIKE", "DISTRIBUTION_SHIFT")  # found against the median batch: they must stay the minority
 
 
 class _Refused(Exception):
     pass
 
 
+def _whole(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _batch(value, count: int, key: str) -> int:
-    if value is None:
-        raise _Refused(f"target.{key} is missing: say which batch")
-    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < count:
+    if not _whole(value) or not 0 <= value < count:
         raise _Refused(f"target.{key} {value!r} is not a batch of this stream (0..{count - 1})")
     return value
 
 
 def _listed(rule, key: str, count: int) -> dict:
-    """The rule with its list of batches cut to those that exist; refused when none of them does."""
+    """The rule's target with the list of batches cut to those that exist; refused when none of them does."""
     wanted = rule.target.get(key)
     if wanted is None:
-        return rule.target
-    kept = [b for b in wanted if isinstance(b, int) and not isinstance(b, bool) and 0 <= b < count]
+        return dict(rule.target)
+    kept = [b for b in wanted if _whole(b) and 0 <= b < count]
     if not kept:
         raise _Refused(f"target.{key} names no batch of this stream (0..{count - 1})")
     return {**rule.target, key: kept}
@@ -45,35 +47,79 @@ def _gap_in_batches(stream) -> int:
     return int(stream.lateness / stream.length) + 1
 
 
-def _choose(stream, rule, rng, missing: set, drift_from) -> int:
-    """A later batch to deliver into: delivered, before any schema drift, preferably after the source batches."""
-    count = len(stream.batches)
-    first = _gap_in_batches(stream) if rule.defect_id == "LATE_OR_OUT_OF_ORDER_EVENT" else 1
-    sources = rule.target.get("from_batches")
-    if sources:
-        first = max(first, min(sources) + first)
-        after = [b for b in range(max(sources) + 1, count) if b >= first]
-    else:
-        after = []
-    end = count if drift_from is None else drift_from
-    free = [b for b in (after or range(first, count)) if b not in missing and b < end]
-    if not free:
-        raise _Refused("no later batch is free to deliver into")
-    return rng.choice(free)
+def _named(rule):
+    key = KEY.get(rule.defect_id)
+    return None if key is None else rule.target.get(key, rule.params.get(key) if rule.defect_id in DELIVERED_TO else None)
 
 
-def check(stream, rules: list, catalog: dict, next_entity, rng_for) -> tuple:
-    """(rules that can be applied, shortfalls). ``next_entity``: the shape after drift; ``rng_for(rule id)``."""
-    count = len(stream.batches)
-    accepted, shortfalls, taken, missing = {}, [], set(), set()
-    drift_from, renamed = None, set()
+class _State:
+    def __init__(self, stream, rules):
+        self.stream, self.count = stream, len(stream.batches)
+        self.missing, self.taken = set(), set()
+        self.drift_from, self.renamed = None, set()
+        self.claimed = {_named(r) for r in rules if _whole(_named(r))}  # batches some rule asks for by number
+        self.shift_batches = [_named(r) for r in rules if r.defect_id == "DISTRIBUTION_SHIFT" and _whole(_named(r))]
 
-    def refuse(rule, reason):
-        shortfalls.append(Shortfall(rule.id, rule.defect_id, rule.count or 1, 0, reason))
+    def gaps(self):
+        return {n for name, n in self.taken if name == "TIMESTAMP_GAP"}
 
-    # missing batches first, then drift: the other rules are judged against them
-    rank = {"MISSING_BATCH": 0, "SCHEMA_DRIFT": 1}
-    for index, rule in sorted(enumerate(rules), key=lambda pair: (rank.get(pair[1].defect_id, 2), pair[0])):
+    def with_field(self, field) -> list:
+        """Delivered batches whose events still carry the field."""
+        end = self.drift_from if self.drift_from is not None and field in self.renamed else self.count
+        return [n for n in range(end) if n not in self.missing]
+
+    def choose(self, rule, target: dict, rng) -> int:
+        """A free batch for a rule that names none."""
+        name, count = rule.defect_id, self.count
+        if name == "SCHEMA_DRIFT":
+            first = max([count - 2, 1] + [b + 1 for b in self.shift_batches])
+            if first >= count:
+                raise _Refused("no batch is left to drift from after the shifted batches")
+            return first
+        end = count if self.drift_from is None else self.drift_from
+        if name in DELIVERED_TO:
+            first = _gap_in_batches(self.stream) if name == "LATE_OR_OUT_OF_ORDER_EVENT" else 1
+            sources = target.get("from_batches")
+            after = []
+            if sources:
+                first = max(first, min(sources) + first)
+                after = [b for b in range(max(sources) + 1, end) if b >= first and b not in self.missing]
+            free = after or [b for b in range(first, end) if b not in self.missing]
+            if not free:
+                raise _Refused("no later batch is free to deliver into")
+            return rng.choice(free)
+        free = [b for b in range(count) if b not in self.missing and (name, b) not in self.taken]
+        near = set(self.claimed)
+        if name == "TIMESTAMP_GAP":
+            free = [b for b in free if b > 0 and b - 1 not in self.missing]
+            near |= {b + 1 for b in self.missing}
+        if name == "DISTRIBUTION_SHIFT":
+            free = [b for b in free if b in self.with_field(target.get("field"))]
+        if name == "MISSING_BATCH":
+            free = [b for b in free if b + 1 not in self.gaps()]
+            near |= self.gaps() | {b - 1 for b in self.claimed}
+        preferred = [b for b in free if b not in near and b > 0] or [b for b in free if b not in self.claimed] or free
+        if not preferred:
+            raise _Refused("no free batch is left")
+        return rng.choice(preferred)
+
+
+def check(stream, rules: list, catalog: dict, next_entity, rng_for, anomaly_checks=()) -> tuple:
+    """(rules that can be applied, shortfalls, checks the config would need).
+
+    ``next_entity``: the shape after drift; ``rng_for(rule id)``; ``anomaly_checks``: the config's list.
+    """
+    state = _State(stream, rules)
+    by_check = checks.index(anomaly_checks)
+    accepted, shortfalls, wanted = {}, [], {}
+
+    def order(pair):
+        index, rule = pair
+        rank = {"MISSING_BATCH": 0, "SCHEMA_DRIFT": 1}.get(rule.defect_id, 2)
+        chosen_later = rule.defect_id not in DELIVERED_TO and rule.defect_id in KEY and _named(rule) is None
+        return (chosen_later, rank, index)
+
+    for index, rule in sorted(enumerate(rules), key=order):
         name = rule.defect_id
         try:
             if name not in catalog:
@@ -81,51 +127,73 @@ def check(stream, rules: list, catalog: dict, next_entity, rng_for) -> tuple:
             if name in NO_KEYS:
                 raise _Refused("keys and relationships are not supported in a stream")
             if name not in KEY:  # a defect on single events
-                target = _listed(rule, "batches", count)
+                target = _listed(rule, "batches", state.count)
+                if name == "VALUE_OUTLIER":
+                    checks.outlier(by_check, stream.entity.name, target.get("field"), wanted)
                 accepted[index] = dataclasses.replace(rule, target=target)
                 continue
-            key = KEY[name]
-            target = dict(rule.target)
-            if name in DELIVERED_TO:
-                target = dict(_listed(rule, "from_batches", count))
-                if key not in target and key in rule.params:
-                    target[key] = rule.params[key]
-                if name == "DUPLICATE_RECORD" and drift_from is not None and "from_batches" in target:
-                    # an event of the new shape re-sent later would not match its original after conversion
-                    target["from_batches"] = [b for b in target["from_batches"] if b < drift_from]
-                    if not target["from_batches"]:
-                        raise _Refused("re-delivery is taken from batches before the schema drift")
-                if key not in target:
-                    wanted = dataclasses.replace(rule, target=target)
-                    target[key] = _choose(stream, wanted, rng_for(rule.id), missing, drift_from)
-            n = _batch(target.get(key), count, key)
+            key, params = KEY[name], dict(rule.params)
+            target = _listed(rule, "from_batches", state.count) if name in DELIVERED_TO else dict(rule.target)
+            if name == "LATE_OR_OUT_OF_ORDER_EVENT":
+                checks.lateness(stream)
+            if name == "DUPLICATE_RECORD" and state.drift_from is not None and "from_batches" in target:
+                # an event of the new shape re-sent later would not match its original after conversion
+                target["from_batches"] = [b for b in target["from_batches"] if b < state.drift_from]
+                if not target["from_batches"]:
+                    raise _Refused("re-delivery is taken from batches before the schema drift")
+            if key not in target and name in DELIVERED_TO and key in params:
+                target[key] = params[key]
+            if name == "VOLUME_SPIKE":
+                params = checks.spike(by_check, params, wanted)
+            elif name == "TIMESTAMP_GAP":
+                params = checks.gap(by_check, stream, params, wanted)
+            elif name == "DISTRIBUTION_SHIFT":
+                target = checks.shift(by_check, stream.entity, target, wanted)
+            if target.get(key) is None:
+                target[key] = state.choose(rule, target, rng_for(rule.id))
+            n = _batch(target[key], state.count, key)
+            _fits(state, name, n, target)
             if name == "SCHEMA_DRIFT":
-                if drift_from is not None:
-                    raise _Refused("a stream drifts once: another SCHEMA_DRIFT rule is already planned")
-                drift_from = n
+                state.drift_from = n
                 if next_entity is not None:
                     names = drift.mapping(stream.entity, next_entity)
-                    renamed = {f.name for f in stream.entity.fields} - {new for new, (old, _) in names.items()
-                                                                         if new == old}
-            if name in ONCE_PER_BATCH and (name, n) in taken:
-                raise _Refused(f"{name} is already planned for batch {n}")
-            if name != "MISSING_BATCH" and name != "SCHEMA_DRIFT" and n in missing:
-                raise _Refused(f"batch {n} is never delivered (MISSING_BATCH), so this could not be seen")
-            if name == "TIMESTAMP_GAP":
-                if n == 0:
-                    raise _Refused("batch 0 has no batch before it, so a gap at its start cannot be seen")
-                if n - 1 in missing:
-                    raise _Refused(f"batch {n - 1} is missing: a gap right after it cannot be told from the missing batch")
-            if name == "DISTRIBUTION_SHIFT":
-                field = target.get("field")
-                if field not in {f.name for f in stream.entity.fields}:
-                    raise _Refused(f"target.field {field!r} is not a field of {stream.entity.name}")
-                if drift_from is not None and n >= drift_from and field in renamed:
-                    raise _Refused(f"{field} is renamed or dropped by the schema drift from batch {drift_from}")
-            taken.add((name, n))
+                    kept = {new for new, (old, _) in names.items() if new == old}
+                    state.renamed = {f.name for f in stream.entity.fields} - kept
+            state.taken.add((name, n))
+            state.claimed.add(n)
             if name == "MISSING_BATCH":
-                missing.add(n)
-            accepted[index] = dataclasses.replace(rule, target=target)
-        except _Refused as reason:
-            refuse(rule, str(reason))
-    return [accepted[i] for i in sorted(accepted)], shortfalls
+                state.missing.add(n)
+            accepted[index] = dataclasses.replace(rule, target=target, params=params)
+        except (_Refused, checks.Undetectable) as reason:
+            shortfalls.append(Shortfall(rule.id, rule.defect_id, rule.count or 1, 0, str(reason)))
+    stream.renamed = state.renamed
+    stream.checks = by_check
+    return [accepted[i] for i in sorted(accepted)], shortfalls, list(wanted.values())
+
+
+def _fits(state, name: str, n: int, target: dict) -> None:
+    """Refuse a batch where the defect could not be seen."""
+    if name == "SCHEMA_DRIFT" and state.drift_from is not None:
+        raise _Refused("a stream drifts once: another SCHEMA_DRIFT rule is already planned")
+    if name in ONCE_PER_BATCH and (name, n) in state.taken:
+        raise _Refused(f"{name} is already planned for batch {n}")
+    if name not in ("MISSING_BATCH", "SCHEMA_DRIFT") and n in state.missing:
+        raise _Refused(f"batch {n} is never delivered (MISSING_BATCH), so this could not be seen")
+    if name == "MISSING_BATCH" and n + 1 in state.gaps():
+        raise _Refused(f"batch {n + 1} has a timestamp gap, which could not be told from this missing batch")
+    if name == "TIMESTAMP_GAP":
+        if n == 0:
+            raise _Refused("batch 0 has no batch before it, so a gap at its start cannot be seen")
+        if n - 1 in state.missing:
+            raise _Refused(f"batch {n - 1} is missing: a gap right after it cannot be told from the missing batch")
+    delivered = [b for b in range(state.count) if b not in state.missing]
+    if name == "DISTRIBUTION_SHIFT":
+        field = target["field"]
+        delivered = state.with_field(field)
+        if n not in delivered:
+            raise _Refused(f"{field} is renamed or dropped by the schema drift from batch {state.drift_from}")
+    if name in MEDIAN_BASED:
+        already = sum(1 for other, _ in state.taken if other == name)
+        if 2 * (already + 1) >= len(delivered):
+            raise _Refused(f"found against the median batch: with {len(delivered)} usable batches, "
+                           f"at most {max((len(delivered) - 1) // 2, 0)} can carry it")

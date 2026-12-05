@@ -73,9 +73,8 @@ def test_any_two_batch_defects_on_neighbouring_batches_validate(validated, first
 @pytest.mark.parametrize("bad,text", [
     ({"defect_id": "NOT_A_DEFECT", "target": {}}, "not a defect in the catalog"),
     ({"defect_id": "MISSING_BATCH", "target": {"batch": 40}}, "not a batch of this stream (0..11)"),
-    ({"defect_id": "VOLUME_SPIKE", "target": {}}, "target.batch is missing"),
     ({"defect_id": "VOLUME_SPIKE", "target": {"batch": -1}}, "not a batch of this stream"),
-    ({"defect_id": "SCHEMA_DRIFT", "target": {}}, "target.from_batch is missing"),
+    ({"defect_id": "SCHEMA_DRIFT", "target": {"from_batch": 12}}, "not a batch of this stream"),
     ({"defect_id": "TIMESTAMP_GAP", "target": {"batch": 0}}, "no batch before it"),
     ({"defect_id": "DISTRIBUTION_SHIFT", "target": {"batch": 3, "field": "nope"}}, "is not a field"),
     ({"defect_id": "DUPLICATE_RECORD", "target": {"to_batch": 4, "from_batches": [-3, 99]}}, "names no batch"),

@@ -3,6 +3,7 @@
 Batch n covers [start + n*batch_minutes, start + (n+1)*batch_minutes). Checkpoint ids are consecutive.
 """
 import copy
+import statistics
 from datetime import timedelta
 
 from ...fields import format_temporal, native_like, parse_timestamp, quantize, value_at
@@ -31,6 +32,9 @@ class Stream:
         self.reserved: set = set()  # ids of rows that already carry a delivery defect or served as a source
         self.copies: set = set()  # ids of re-delivered copies
         self.drift_from = None  # first batch of the newer schema, when the stream drifts
+        self.renamed: set = set()  # fields the newer schema renames or drops
+        self.checks: dict = {}  # the config's anomaly checks by name
+        self.shifted: set = set()  # batches whose distribution was moved
         for event in events:
             at = parse_timestamp(value_at(event, self.event_time))
             n = None if at is None else (at - self.start) // self.length
@@ -100,6 +104,24 @@ def timestamp_gap(stream, rule, rng, new_event):
     return [stream.batch_entry(rule, "anomaly", "timestamp_continuity", n, notes=notes)], None
 
 
+def _batch_mean(rows, name):
+    values = [float(r[name]) for r in rows if r.get(name) is not None]
+    return (sum(values) / len(values), len(values)) if values else (None, 0)
+
+
+def _stands_out(stream, name: str, n: int) -> bool:
+    """Would the drift check report batch n? (Batches after a drift that renames the field have no values.)"""
+    setting = stream.checks.get("distribution_drift", {})
+    factor, fewest = setting.get("factor", 2), setting.get("min_values", 10)
+    end = stream.drift_from if stream.drift_from is not None and name in stream.renamed else len(stream.batches)
+    means = {i: mean for i, rows in enumerate(stream.batches[:end]) if i not in stream.missing
+             for mean, values in [_batch_mean(rows, name)] if values >= fewest}
+    if n not in means:
+        return False
+    middle = statistics.median(means.values())
+    return middle > 0 and (means[n] > middle * factor or means[n] < middle / factor)
+
+
 def distribution_shift(stream, rule, rng, new_event):
     n = stream.check_batch(rule.target["batch"])
     name = rule.target["field"]
@@ -107,17 +129,30 @@ def distribution_shift(stream, rule, rng, new_event):
     if f.type not in ("integer", "decimal"):
         return [], Shortfall(rule.id, rule.defect_id, 1, 0, "only numeric fields have a drift check")
     values = [float(r[name]) for batch in stream.batches for r in batch if r.get(name) is not None]
-    mean = rule.params.get("mean", 3 * sum(values) / max(len(values), 1))
-    stddev = rule.params.get("stddev", abs(mean) / 12)
-    for row in stream.batches[n]:
-        if row.get(name) is None:
-            continue
-        value = rng.gauss(mean, stddev)
-        value = max(value, f.min) if f.min is not None else value
-        value = min(value, f.max) if f.max is not None else value
-        row[name] = quantize(round(value) if f.type == "integer" else value, f)
-    notes = f"{name} drawn from normal(mean {mean:g}, sd {stddev:g}); {len(stream.batches[n])} events in batch"
-    return [stream.batch_entry(rule, "anomaly", "distribution_drift", n, field=name, notes=notes)], None
+    usual = sum(values) / max(len(values), 1)
+    factor = stream.checks.get("distribution_drift", {}).get("factor", 2)
+    # the mean the rule asks for; otherwise well above what the check tolerates, and well below if the field cannot rise
+    tries = [rule.params["mean"]] if "mean" in rule.params else [usual * factor * 1.5, usual / (factor * 1.5)]
+    before = [row.get(name) for row in stream.batches[n]]
+    for mean in tries:
+        stddev = rule.params.get("stddev", abs(mean) / 12)
+        for row, old in zip(stream.batches[n], before):
+            if old is None:
+                continue
+            value = rng.gauss(mean, stddev)
+            value = max(value, f.min) if f.min is not None else value
+            value = min(value, f.max) if f.max is not None else value
+            row[name] = quantize(round(value) if f.type == "integer" else value, f)
+        if _stands_out(stream, name, n):
+            stream.shifted.add(n)
+            notes = f"{name} drawn from normal(mean {mean:g}, sd {stddev:g}); {len(stream.batches[n])} events in batch"
+            return [stream.batch_entry(rule, "anomaly", "distribution_drift", n, field=name, notes=notes)], None
+    for row, old in zip(stream.batches[n], before):
+        if old is not None:
+            row[name] = old
+    return [], Shortfall(rule.id, rule.defect_id, 1, 0,
+                         f"{name} cannot move far enough within its limits (or the batch has too few values) "
+                         f"for the drift check, factor {factor:g}, to report it")
 
 
 def _sources(stream, rule, rng, target: int, earliest_gap: int):

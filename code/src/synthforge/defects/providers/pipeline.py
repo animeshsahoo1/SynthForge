@@ -4,7 +4,7 @@ Order: anomalies on batches, re-deliveries and late events, schema drift, row de
 arrival order, partitions and checkpoints.
 """
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .. import engine
 from ..adapters.config import DefectRule
@@ -29,6 +29,7 @@ class PipelineResult:
     shortfalls: list
     config: object  # the config actually used
     next_entity: object = None  # entity of the drifted records
+    suggested_checks: list = field(default_factory=list)  # anomaly_checks the refused anomalies would need
 
 
 def _is_delivery(rule) -> bool:
@@ -68,7 +69,8 @@ def _profile_rules(stream, ctx, config, profile, total) -> tuple:
         elif defect == "LATE_OR_OUT_OF_ORDER_EVENT":
             rules.append(DefectRule(number, defect, {"to_batch": batch}, count=count))
         elif defect == "DISTRIBUTION_SHIFT":
-            numeric = next((f.name for f in stream.entity.fields if f.type == "decimal"), None) or \
+            watched = next((c.get("field") for c in config.anomaly_checks if c.get("check") == "distribution_drift"), None)
+            numeric = watched or next((f.name for f in stream.entity.fields if f.type == "decimal"), None) or \
                 next((f.name for f in stream.entity.fields if f.type == "integer"), None)
             if numeric:
                 rules.append(DefectRule(number, defect, {"batch": batch, "field": numeric}))
@@ -112,9 +114,9 @@ def run(schema, config, catalog: dict, events: list, profile: dict, new_event=No
                 drift.next_version(schema.schema_version))
 
     first_drift = next((r for r in config.defects if r.defect_id == "SCHEMA_DRIFT"), None)
-    config.defects, refused = targets.check(
+    config.defects, refused, suggested_checks = targets.check(
         stream, config.defects, catalog, drift_target(first_drift)[0] if first_drift else None,
-        lambda rule_id: ctx.rng("target", rule_id))
+        lambda rule_id: ctx.rng("target", rule_id), config.anomaly_checks)
     shortfalls += refused
     delivery = [r for r in config.defects if _is_delivery(r)]
     row_rules = [r for r in config.defects if not _is_delivery(r)]
@@ -165,7 +167,7 @@ def run(schema, config, catalog: dict, events: list, profile: dict, new_event=No
             entry.record_position = position[id(entry.row)]
         entry.ledger_id = f"L{number:04d}"
         entry.pack_id = pack_id or config.config_id
-    return PipelineResult(partitions, checkpoints, ledger, shortfalls, config, next_entity)
+    return PipelineResult(partitions, checkpoints, ledger, shortfalls, config, next_entity, suggested_checks)
 
 
 def _row_defects(schema: Schema, config, catalog, stream, row_rules, profile):
@@ -196,6 +198,8 @@ def _row_defects(schema: Schema, config, catalog, stream, row_rules, profile):
         batches = allowed[planned.rule_id]
         if id(row) in stream.reserved or (batches is not None and batch_of[id(row)] not in batches):
             return False
+        if planned.defect_id == "VALUE_OUTLIER" and batch_of[id(row)] in stream.shifted:
+            return False  # in a shifted batch the whole distribution moved: no single value stands out there
         return engine._eligible(context, planned, row)
 
     plan = select(ctx, allocation, eligible, engine._claim)

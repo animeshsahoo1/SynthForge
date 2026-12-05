@@ -22,3 +22,4 @@ Probing other configs found crashes, undetectable anomalies, ignored boundary ca
 | Phase | Status | Handover |
 |---|---|---|
 | 22 Clear refusals | done | handovers/PHASE_22.md |
+| 23 Detectable anomalies | done (stream outliers wait on N1) | handovers/PHASE_23.md |
