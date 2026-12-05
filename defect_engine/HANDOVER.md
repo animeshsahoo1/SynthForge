@@ -4,19 +4,19 @@ Read this first when picking the work up. Updated at the end of every phase. Det
 
 | | |
 |---|---|
-| **Current phase** | 1 · Catalog, base, registry, ledger model |
-| **Last completed** | 0 |
-| **Tests** | 6 passed |
+| **Current phase** | 2 · Planner: counts |
+| **Last completed** | 1 |
+| **Tests** | 14 passed |
 | **Blockers** | none |
 
 ## Next step
-Start phase 1 in [PLAN.md](PLAN.md).
+Start phase 2 in [PLAN.md](PLAN.md).
 
 ## Phase log
 | Phase | Status | Handover |
 |---|---|---|
 | 0 Scaffold and stand-ins | done | handovers/PHASE_0.md |
-| 1 Catalog, base, registry, ledger model | not started | |
+| 1 Catalog, base, registry, ledger model | done | handovers/PHASE_1.md |
 | 2 Planner: counts | not started | |
 | 3 Planner: row selection | not started | |
 | 4 Value defects | not started | |
