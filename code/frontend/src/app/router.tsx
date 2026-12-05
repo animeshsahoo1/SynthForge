@@ -7,7 +7,7 @@ import { ScenarioPage } from '@/features/scenario/ScenarioPage';
 import { DefectPreviewPage } from '@/features/defects/DefectPreviewPage';
 import { GeneratePage } from '@/features/generate/GeneratePage';
 import { ResultsPage } from '@/features/results/ResultsPage';
-import { StepPlaceholder } from '@/features/StepPlaceholder';
+import { ValidatePage } from '@/features/validate/ValidatePage';
 import { Foundation } from '@/features/Foundation';
 
 const g = (id: Parameters<typeof StepGuard>[0]['id'], el: React.ReactNode) => <StepGuard id={id}>{el}</StepGuard>;
@@ -24,7 +24,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/defect-preview', element: g('defect-preview', <DefectPreviewPage />) },
       { path: '/generate', element: g('generate', <GeneratePage />) },
       { path: '/results', element: g('results', <ResultsPage />) },
-      { path: '/validate', element: g('validate', <StepPlaceholder id="validate" checkpoint="checkpoint 8" />) },
+      { path: '/validate', element: g('validate', <ValidatePage />) },
       { path: '/foundation', element: <Foundation /> },
       { path: '*', element: <NotFound /> },
     ],
