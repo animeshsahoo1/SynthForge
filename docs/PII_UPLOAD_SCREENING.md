@@ -31,22 +31,12 @@ identifiers.
 - A clean definition is accepted. A field merely *named* like sensitive data (for example `ssn` or `salary`) raises a
   warning rather than a refusal.
 
-## What it cannot catch
+## Limits
 
-These were accepted in testing:
-
-- a person's name written as a default value;
-- a street address written as a default value;
-- a phone number without the +91 prefix;
-- a generic bearer token.
-
-Also:
-
-- A database URL with an embedded password can pass.
-- A confidential schema with no label or recognisable pattern is not detected.
-- A schema typed in the designer is not screened when it is run or saved as a configuration.
-
-Users remain responsible for uploading fictional or team-created definitions only.
+Screening is pattern-based and cannot tell real data from invented data, which is why record files are refused outright.
+Free-text values such as names, addresses or local phone numbers inside a definition, some secret and token formats, and
+unlabelled confidential schemas may not be detected. Schemas typed in the designer are not yet screened. Upload only
+fictional or team-created definitions.
 
 ## Test it
 
