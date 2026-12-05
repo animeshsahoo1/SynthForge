@@ -171,6 +171,11 @@ def violate(rule, row, entity, schema, rng, children=(), others=()):
     return None
 
 
+def applies(rule, row) -> bool:
+    """Does the condition of a conditional_required rule hold for this row?"""
+    return value_at(row, rule["when"]["field"]) in rule["when"]["in"]
+
+
 def edge(rule, row, entity, field_name):
     """Value that puts the row exactly on the rule's limit (valid), or None."""
     if rule["type"] == "min_age" and field_name == rule["field"]:

@@ -10,24 +10,14 @@ from ..adapters.config import DefectRule
 from ..defects import get, registered
 from ..defects.base import Planned
 from .allocate import Shortfall, _Orphans
-from .eligibility import protected_fields, reason_never
+from .coverage import limits, open_fields
+from .eligibility import reason_never
 
 ENTITY_DEFECTS = {"DUPLICATE_RECORD", "DUPLICATE_KEY"}
-SIDES = {"integer": ("min", "max"), "decimal": ("min", "max"), "date": ("min", "max"), "timestamp": ("min", "max"),
-         "string": ("min_length", "max_length"), "text": ("min_length", "max_length"),
-         "array": ("min_items", "max_items")}
 
 
 def needed(config) -> bool:
     return not config.defects and not config.boundary_cases
-
-
-def _paths(fields, prefix=""):
-    for f in fields:
-        if f.type == "object":
-            yield from _paths(f.fields, f"{prefix}{f.name}.")
-        else:
-            yield f"{prefix}{f.name}", f
 
 
 def _targets(schema, entity, defect_id):
@@ -46,22 +36,13 @@ def _targets(schema, entity, defect_id):
         for rule in schema.rules:
             if rule["entity"] == entity.name:
                 yield {"entity": entity.name, "rule": rule["rule_id"]}, {}
+    elif defect_id == "BOUNDARY_VALUE":
+        for _, alternatives in limits(schema, entity):
+            yield from alternatives
     else:
-        keys = set(entity.primary_key) | protected_fields(schema, entity.name)
-        # A value defect on a foreign key would also fail referential integrity unless the validator reports the
-        # root cause only, so auto-targeting leaves foreign keys to BROKEN_FOREIGN_KEY.
-        keys.update(k for r in schema.relationships if r.child == entity.name for k in r.child_key)
-        for path, f in _paths(entity.fields):
-            if path in keys:
-                continue
-            if defect_id != "BOUNDARY_VALUE":
-                yield {"entity": entity.name, "field": path}, {}
-                continue
-            for side in SIDES.get(f.type, ()):
-                yield {"entity": entity.name, "field": path}, {"side": side}
-            for rule in schema.rules:
-                if rule["entity"] == entity.name and rule["type"] in ("min_age", "compare"):
-                    yield {"entity": entity.name, "field": path}, {"side": "rule_edge", "rule": rule["rule_id"]}
+        # Foreign keys are left to BROKEN_FOREIGN_KEY (see coverage.open_fields).
+        for path, _ in open_fields(schema, entity):
+            yield {"entity": entity.name, "field": path}, {}
 
 
 def _usable(ctx, rule: DefectRule, entity: str) -> bool:

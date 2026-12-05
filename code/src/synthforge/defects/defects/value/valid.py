@@ -6,7 +6,7 @@ from ...adapters import rules
 from ...fields import native_like, problem, quantize, value_at
 from ..registry import register
 from .base import SKIP, ValueDefect
-from .limits import FILLER, stretch
+from .limits import fit
 
 
 def iqr_fence(values, k) -> Decimal:
@@ -86,7 +86,7 @@ class BoundaryValue(ValueDefect):
         if "." in planned.field:
             return SKIP
         value = self._build(ctx, planned, f, row)
-        if value is SKIP or problem(value, f) or value is None:
+        if value is SKIP or problem(value, f) or (value is None and planned.params.get("case") == "required"):
             return SKIP
         entity = ctx.schema.entity(planned.entity)
         if f.unique and (any(r is not row and value_at(r, planned.field) == value for r in ctx.originals[entity.name])
@@ -103,6 +103,23 @@ class BoundaryValue(ValueDefect):
             value = self.new_value(ctx, planned, f, ctx.row(planned))
             ctx.cache.setdefault("claimed", set()).add((planned.entity, planned.field, value))
 
+    def blocker(self, ctx, planned, row):
+        """Why this row cannot take the boundary value, or None if no value can be built for it."""
+        if "." in planned.field:
+            return "boundary values on nested fields are not supported"
+        entity = ctx.schema.entity(planned.entity)
+        f = entity.field(planned.field)
+        value = self._build(ctx, planned, f, row)
+        if value is SKIP:
+            return None
+        failed = problem(value, f)
+        if failed:
+            return f"the limit value itself fails the {failed} check"
+        trial = {**row, planned.field: value}
+        broken = next((r["rule_id"] for r in ctx.schema.rules if r["entity"] == entity.name
+                       and r["type"] != "derived_sum" and not rules.check(r, trial, entity, ctx.schema)), None)
+        return f"it would break rule {broken}" if broken else "every value there is already taken"
+
     def _build(self, ctx, planned, f, row):
         side, current = planned.side, self.current(row, planned)
         if side in ("min", "max"):
@@ -114,8 +131,7 @@ class BoundaryValue(ValueDefect):
             length = f.min_length if side == "min_length" else f.max_length
             if not length:
                 return SKIP
-            base = current if isinstance(current, str) and current.strip() else FILLER
-            text = stretch(base, length, f.pattern)
+            text = fit(current, length, f)
             return SKIP if text is None else text
         if side in ("min_items", "max_items"):
             length = f.min_items if side == "min_items" else f.max_items
@@ -127,14 +143,33 @@ class BoundaryValue(ValueDefect):
             return planned.params.get("value", SKIP)
         if side == "rule_edge":
             rule = next((r for r in ctx.schema.rules if r["rule_id"] == planned.rule), None)
+            if rule and rule["type"] == "conditional_required":
+                return self._conditional(rule, planned, f, row)
             edge = rule and rules.edge(rule, row, ctx.schema.entity(planned.entity), planned.field)
             return edge or SKIP
         return SKIP
 
+    def _conditional(self, rule, planned, f, row):
+        """The two edges of "required when": present (as short as allowed) where required, empty where it is not."""
+        if planned.field != rule["field"]:
+            return SKIP
+        required = rules.applies(rule, row)
+        case = planned.params.get("case") or ("required" if required else "empty")
+        if case != ("required" if required else "empty"):
+            return SKIP
+        if not required:
+            return None
+        current = self.current(row, planned)
+        if f.min_length is None:
+            return SKIP if current is None else current
+        text = fit(current, f.min_length, f)
+        return SKIP if text is None else text
+
     def notes(self, planned, f):
         side = planned.side
         if side == "rule_edge":
-            return f"{planned.rule} edge; must pass"
+            case = {"required": ": present where required", "empty": ": empty where not required"}
+            return f"{planned.rule} edge{case.get(planned.params.get('case'), '')}; must pass"
         if side == "value":
             return f"value = {planned.params.get('value')}; must pass"
         return f"{side} = {getattr(f, side)}; must pass"
