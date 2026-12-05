@@ -231,6 +231,20 @@ def _check_row_rule(schema: Schema, rule, extra: dict, row: dict, where: str, pr
             problems.append(f"{where}: {extra['field']} is required here but empty")
         if not applies and extra.get("otherwise") == "must_be_empty" and not empty:
             problems.append(f"{where}: {extra['field']} must be empty here")
+    elif rule.type == "status_dependent":
+        status = row[extra["field"]]
+        for case in extra["cases"]:
+            if status not in case.get("in", []):
+                continue
+            for name in case.get("required", []):
+                if row.get(name) is None:
+                    problems.append(f"{where}: {name} is required when {extra['field']} is {status}")
+            for name in case.get("empty", []):
+                if row.get(name) is not None:
+                    problems.append(f"{where}: {name} must be empty when {extra['field']} is {status}")
+            for name, values in case.get("allowed", {}).items():
+                if row.get(name) is not None and row.get(name) not in values:
+                    problems.append(f"{where}: {name} {row.get(name)!r} is not allowed when {extra['field']} is {status}")
     elif rule.type == "min_age":
         born, reference = row[extra["field"]], row[extra["reference"]]
         if born is not None and reference is not None:

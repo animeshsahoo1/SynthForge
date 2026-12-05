@@ -3,6 +3,11 @@
 Rules are the dicts in the canonical schema's ``rules`` list. Rows may hold
 native values (Decimal, date) or their text form; the text form is kept on write.
 ``children`` is only used by derived_sum.
+
+status_dependent: ``{"field": "status", "cases": [{"in": [...], "required": [...], "empty": [...],
+"allowed": {"other_field": [...]}}]}``. A row whose ``field`` value is in a case's ``in`` must have every
+``required`` field filled, every ``empty`` field empty and each ``allowed`` field set to a listed value.
+Every matching case applies; a row that matches no case is unconstrained.
 """
 
 import operator
@@ -93,9 +98,35 @@ def _expected(rule, row, children, scale):
         return None
 
 
+def status_cases(rule, row):
+    """The cases of a status_dependent rule that apply to row."""
+    status = row.get(rule["field"])
+    return [case for case in rule["cases"] if status in case.get("in", [])]
+
+
+def status_problems(rule, row):
+    """(field, what) pairs that break a status_dependent rule on row; empty when it holds."""
+    found = []
+    for case in status_cases(rule, row):
+        found += [(name, "required") for name in case.get("required", []) if is_empty(row.get(name))]
+        found += [(name, "empty") for name in case.get("empty", []) if not is_empty(row.get(name))]
+        found += [(name, "allowed") for name, values in case.get("allowed", {}).items()
+                  if not is_empty(row.get(name)) and row.get(name) not in values]
+    return found
+
+
+def _status_fields(rule):
+    names = [rule["field"]]
+    for case in rule["cases"]:
+        names += list(case.get("required", [])) + list(case.get("empty", [])) + list(case.get("allowed", {}))
+    return list(dict.fromkeys(names))
+
+
 def fields_used(rule):
     """Fields of the rule's own entity that the rule reads."""
     kind = rule["type"]
+    if kind == "status_dependent":
+        return _status_fields(rule)
     if kind == "compare":
         return [rule["left"], rule["right"]]
     if kind == "derived_product":
@@ -114,6 +145,8 @@ def fields_used(rule):
 def check(rule, row, children=None, scale=2):
     """True when the rule holds or cannot be applied to this row."""
     kind = rule["type"]
+    if kind == "status_dependent":
+        return not status_problems(rule, row)
     if kind == "conditional_required":
         empty = is_empty(row.get(rule["field"]))
         if row.get(rule["when"]["field"]) in rule["when"]["in"]:
@@ -140,6 +173,20 @@ def check(rule, row, children=None, scale=2):
 
 def _violate(rule, row, children=None, scale=2):
     kind = rule["type"]
+    if kind == "status_dependent":
+        if status_problems(rule, row):
+            return None
+        for case in status_cases(rule, row):
+            for name in case.get("required", []):  # a required value removed
+                original, row[name] = row[name], None
+                return name, original, None
+        status = rule["field"]
+        for case in rule["cases"]:  # or a status whose case this row breaks
+            for value in case["in"]:
+                if value != row.get(status) and status_problems(rule, {**row, status: value}):
+                    original, row[status] = row[status], value
+                    return status, original, value
+        return None
     if kind == "conditional_required":
         field = rule["field"]
         required = row.get(rule["when"]["field"]) in rule["when"]["in"]
@@ -209,6 +256,8 @@ def definition_problem(rule, relationships=()):
         "max_duration_minutes": ["start", "end", "value"],
     }
     kind = rule.get("type")
+    if kind == "status_dependent":
+        return _status_definition_problem(rule)
     if kind not in needed:
         return f"unsupported rule type: {kind}"
     missing = [key for key in needed[kind] if key not in rule]
@@ -223,9 +272,42 @@ def definition_problem(rule, relationships=()):
     return None
 
 
+def _status_definition_problem(rule):
+    if not isinstance(rule.get("field"), str):
+        return "missing field"
+    cases = rule.get("cases")
+    if not isinstance(cases, list) or not cases:
+        return "missing cases"
+    for n, case in enumerate(cases):
+        if not isinstance(case, dict) or not isinstance(case.get("in"), list) or not case["in"]:
+            return f"cases[{n}] needs a non-empty 'in' list"
+        if not any(case.get(k) for k in ("required", "empty", "allowed")):
+            return f"cases[{n}] needs required, empty or allowed"
+        for key in ("required", "empty"):
+            if not isinstance(case.get(key, []), list) or not all(isinstance(x, str) for x in case.get(key, [])):
+                return f"cases[{n}].{key} must be a list of field names"
+        allowed = case.get("allowed", {})
+        if not isinstance(allowed, dict) or not all(isinstance(v, list) and v for v in allowed.values()):
+            return f"cases[{n}].allowed must map field names to non-empty value lists"
+        if set(case.get("required", [])) & set(case.get("empty", [])):
+            return f"cases[{n}]: a field cannot be both required and empty"
+        if rule["field"] in set(case.get("required", [])) | set(case.get("empty", [])) | set(allowed):
+            return f"cases[{n}] constrains the status field itself"
+    return None
+
+
 def enforce(rule, row, children=None, scale=2):
     """Change row so the rule holds. Used on clean data and after anomalies."""
     kind = rule["type"]
+    if kind == "status_dependent":
+        # A required but empty value has to come from the generator, as for conditional_required.
+        for case in status_cases(rule, row):
+            for name in case.get("empty", []):
+                row[name] = None
+            for name, values in case.get("allowed", {}).items():
+                if not is_empty(row.get(name)) and row.get(name) not in values:
+                    row[name] = values[0]
+        return
     if kind in ("derived_product", "derived_sum"):
         expected = _expected(rule, row, children, scale)
         if expected is not None:

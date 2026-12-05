@@ -43,6 +43,26 @@ def apply_rules(ctx, schema: Schema, entity: Entity, row: dict[str, Any], rng: r
             _min_age(entity, rule, row, rng)
         elif rule.type == "max_duration_minutes":
             _max_duration(entity, rule, row, rng)
+        elif rule.type == "status_dependent":
+            _status_dependent(entity, rule, row, rng)
+
+
+def _status_dependent(entity: Entity, rule: Rule, row: dict, rng: random.Random) -> None:
+    """Fill required fields, empty the ones that must be empty, keep allowed fields inside their list."""
+    from .values import make_value
+
+    status = row.get(rule.field)
+    for case in rule.cases:
+        if status not in case.get("in", []):
+            continue
+        for name in case.get("required", []):
+            if row.get(name) is None:
+                row[name] = make_value(entity.field(name), rng)
+        for name in case.get("empty", []):
+            row[name] = None
+        for name, values in case.get("allowed", {}).items():
+            if row.get(name) not in values:
+                row[name] = rng.choice(values)
 
 
 def _scale_unit(entity: Entity, target: str) -> Decimal:

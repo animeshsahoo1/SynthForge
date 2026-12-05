@@ -9,8 +9,38 @@ from ..fields import format_temporal, native_like, parse_temporal, problem, valu
 OPERATORS = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "==": operator.eq}
 
 
+def _status_cases(rule, row):
+    status = value_at(row, rule["field"])
+    return [case for case in rule["cases"] if status in case.get("in", [])]
+
+
+def _status_broken(rule, row) -> bool:
+    for case in _status_cases(rule, row):
+        if any(value_at(row, n) is None for n in case.get("required", [])):
+            return True
+        if any(value_at(row, n) is not None for n in case.get("empty", [])):
+            return True
+        if any(value_at(row, n) is not None and value_at(row, n) not in values
+               for n, values in case.get("allowed", {}).items()):
+            return True
+    return False
+
+
+def _status_optional(rule) -> set:
+    """Fields of a status_dependent rule that may be empty in a valid row."""
+    names = set()
+    for case in rule["cases"]:
+        names |= set(case.get("required", [])) | set(case.get("empty", [])) | set(case.get("allowed", {}))
+    return names
+
+
 def involved(rule: dict) -> list:
     kind = rule["type"]
+    if kind == "status_dependent":
+        names = [rule["field"]]
+        for case in rule["cases"]:
+            names += [*case.get("required", []), *case.get("empty", []), *case.get("allowed", {})]
+        return list(dict.fromkeys(names))
     if kind == "compare":
         return [rule["left"], rule["right"]]
     if kind == "derived_product":
@@ -69,6 +99,8 @@ def evaluable(rule, row, entity, schema, children) -> bool:
     for name in involved(rule):
         if rule["type"] == "conditional_required" and name == rule["field"] and value_at(row, name) is None:
             continue
+        if rule["type"] == "status_dependent" and name in _status_optional(rule) and value_at(row, name) is None:
+            continue
         if problem(value_at(row, name), entity.field(name)):
             return False
     if rule["type"] == "derived_sum":
@@ -87,6 +119,8 @@ def check(rule, row, entity, schema, children=()) -> bool:
         return left is None or right is None or OPERATORS[rule["operator"]](left, right)
     if kind in ("derived_product", "derived_sum"):
         return Decimal(str(value_at(row, rule["target"]))) == _expected(rule, row, entity, schema, children)
+    if kind == "status_dependent":
+        return not _status_broken(rule, row)
     if kind == "conditional_required":
         present = value_at(row, rule["field"]) is not None
         if value_at(row, rule["when"]["field"]) in rule["when"]["in"]:
@@ -121,6 +155,23 @@ def _candidates(rule, row, entity, schema, rng, children):
         value = Decimal(str(row[rule["target"]]))
         for new in (value + delta, value - delta):
             yield rule["target"], _quantize(new, f)
+    elif kind == "status_dependent":
+        cases = _status_cases(rule, row)
+        for case in cases:  # a required value removed
+            for name in case.get("required", []):
+                if value_at(row, name) is not None:
+                    yield name, None
+        for case in cases:  # a value outside the allowed list, still inside the field's own enum
+            for name, values in case.get("allowed", {}).items():
+                for other in entity.field(name).enum or []:
+                    if other not in values:
+                        yield name, other
+                        break
+        status = rule["field"]
+        for case in rule["cases"]:  # a status whose case this row breaks
+            for value in case["in"]:
+                if value != value_at(row, status) and _status_broken(rule, {**row, status: value}):
+                    yield status, value
     elif kind == "conditional_required":
         name, when = rule["field"], value_at(row, rule["when"]["field"])
         if when in rule["when"]["in"] and value_at(row, name) is not None:
