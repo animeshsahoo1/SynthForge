@@ -1,47 +1,166 @@
-# SynthForge architecture
 
-![SynthForge architecture](architecture.svg)
+# SynthForge – System Architecture
 
-The same flow as a Mermaid diagram (GitHub renders it):
+SynthForge is a configurable synthetic data generation platform designed to generate realistic, reproducible, and customizable datasets with controlled defect injection and independent validation.
 
-```mermaid
-flowchart LR
-  IN["Schema + generation config<br/>(definitions only)"] --> GATE["Privacy gate<br/>+ pre-flight / dry run"]
-  GATE --> GEN["Generator<br/>values, keys, relationships,<br/>rules, period seeding"]
-  GEN -->|clean rows| DEF["Defect engine<br/>planner + 27 defect types<br/>boundary, anomalies"]
-  DEF -->|rows + ledger| MODES{"Run mode"}
-  MODES -->|dataset| W["Writers<br/>CSV JSON JSONL XML<br/>SQL XLSX SQLite PostgreSQL"]
-  MODES -->|api| W
-  MODES -->|pipeline| W
-  W --> PACK["Pack<br/>ledger, manifest (SHA-256,<br/>fingerprint, expected quality), ZIP"]
-  PACK --> VAL["Validator<br/>re-reads every file,<br/>reconciles with the ledger"]
-  VAL --> QR["Quality report<br/>PASS = 0 missed, 0 unexplained"]
-  QR --> EV["Coverage, check scorer,<br/>evaluation"]
-  STORE["Config store<br/>versions, diff, rerun"] -.-> GATE
-```
+The system follows a modular architecture consisting of five modules, a REST API server, and a file-based artifact store.
 
-## Components
+## Architecture Diagram
 
-| Step | Package (`code/src/synthforge/`) | Owner | Does |
-|---|---|---|---|
-| Import | `schema_service/`, `model/` | 1 | Canonical JSON, SQL DDL, JSON Schema, OpenAPI and CSV dictionary into one pydantic model; config model |
-| Gate | `privacy/`, `planner/preflight.py` | 3 | Refuses data uploads and sensitive field names; checks the config and dry-runs the defect plan |
-| Generate | `generate/`, `rng.py` | 1 | Clean rows. Each value comes from a seeded stream named by entity, row and field, so order never changes results |
-| Inject | `planner/`, `defects/` | 2 | Quotas by precedence (rule > entity > dataset > profile), eligible rows, one defect per row, ledger entry per change, shortfalls reported |
-| Run | `runner/` | 3 | Chains the stages for `dataset`, `api` and `pipeline` modes; clean twin |
-| Write | `writers/`, `pack/` | 3 | Streams every format; defects written as-is; manifest with hashes, fingerprint, applied rules and expected quality; ZIP |
-| Check | `rules/`, `validate/`, `report/` | 4 | Re-reads each format, runs schema, key, reference, rule, outlier and batch checks, reconciles with the ledger, writes the quality report |
-| Measure | `report/coverage.py`, `report/scorer.py`, `report/evaluate.py` | 3 / 4 | Constraint coverage, scoring of external checks, end-to-end evaluation |
-| Keep | `store/`, `assistant/` | 5 / 3 | Saved config versions (clone, diff, export, import, rerun); rule-based schema suggestions |
+![SynthForge System Architecture](./architecture.webp)
 
-## Design choices
+## System Components
 
-- **The validator never trusts the generator.** It reads the written files, not the generator's rows. Every finding
-  must match a ledger row and every ledger row a finding, so the answer key is checked on every run.
-- **One rules module.** The generator uses it to keep rules and the validator to check them, so they cannot
-  disagree. Presence rules run first (`conditional_required`, `status_dependent`), then compares in dependency order,
-  then derived values.
-- **Reproducible by construction.** Seeded streams per value, sorted output, no wall-clock time in the data. The
-  fingerprint is the hash of all file hashes.
-- **Shortfalls are reported, never hidden.** A config asking for something the schema cannot hold (say,
-  `MISSING_FIELD` in CSV) gets a shortfall, and the evaluation flags requested ≠ actual.
+| Module | Component | Responsibility |
+| --- | --- | --- |
+| Module 1 | Schema & Data Generation | Imports schemas, creates canonical models, and generates clean synthetic data with field types, distributions, keys, and relationships. |
+| Module 2 | Defect Injection Engine | Plans and injects configurable defects, maintains an anomaly ledger, and records expected defects as ground truth. |
+| Module 3 | Output & Packaging | Executes generation, streams output files, creates manifests, calculates SHA-256 hashes, and packages artifacts into ZIP files. |
+| Module 4 | Rules & Validation | Independently validates generated files, checks business rules, reconciles detected anomalies with the ledger, and generates quality reports. |
+| Module 5 | Frontend | Provides an interactive interface for schema design, scenario configuration, data preview, generation, and result visualization. |
+
+## Module 1 – Schema & Data Generation
+
+- Schema Importer supports JSON, SQL DDL, and OpenAPI.
+- Canonical Model uses Pydantic v2 for standardized schema representation.
+- Synthetic Data Generator creates realistic data based on field types, distributions, primary keys, foreign keys, and relationships.
+- Seed-based random generation ensures reproducible datasets.
+
+## Module 2 – Defect Injection Engine
+
+- Defect Planner supports nine configurable defect profiles.
+- Defect Injector supports 17 defect types with targeted injection.
+- Defect counts and precedence are configurable.
+- Anomaly Ledger records injected defects and expected anomalies.
+- The ledger acts as the ground truth for validation and testing.
+
+## Module 3 – Output & Packaging
+
+- Runner manages execution and streaming.
+- File Writers support CSV, JSON, JSONL, and SQL.
+- Optional output formats include XLSX, XML, and Parquet.
+- Manifest generation includes SHA-256 hashes and metadata.
+- Generated datasets, anomaly ledgers, manifests, and reports are packaged into downloadable ZIP files.
+
+## Module 4 – Rules & Validation
+
+- Rules Engine supports checking, enforcing, and violating configured rules.
+- Validator independently re-reads generated output files.
+- Reconciler compares detected anomalies against the anomaly ledger.
+- Quality Report provides PASS/FAIL results in JSON and Markdown formats.
+- Validation checks help identify unexpected anomalies and missed defects.
+
+## Module 5 – Frontend
+
+The frontend is developed using React 18, TypeScript, and Vite.
+
+It provides the following features:
+
+- Start / Import: Select a generation mode and import schemas.
+- Schema Designer: Create and visualize schemas using an interactive ERD.
+- Scenario Builder: Configure defect profiles, data volume, and generation parameters.
+- Preview: View clean and defect-injected data.
+- Generate: Execute data generation and monitor progress.
+- Results & Validate: Download generated artifacts and view validation reports and charts.
+
+## API Server
+
+The frontend communicates with the backend through REST APIs using JSON.
+
+The API server is implemented using FastAPI and Uvicorn and runs on port 8080.
+
+| API Endpoint | Purpose |
+| --- | --- |
+| `/api/schemas/import` | Import and process schemas |
+| `/api/preview/clean` | Preview clean synthetic data |
+| `/api/preview/defects` | Preview defect-injected data |
+| `/api/runs` | Manage generation runs |
+| `/api/runs/{id}/status` | Track generation progress |
+| `/api/runs/{id}/cancel` | Cancel a generation run |
+| `/api/runs/{id}/report` | Retrieve validation reports |
+| `/api/runs/{id}/files` | Access generated files |
+| `/api/runs/{id}/zip` | Download packaged artifacts |
+| `/api/catalog` | Access available configurations |
+| `/api/samples` | Access sample datasets and schemas |
+
+## Supported Generation Modes
+
+SynthForge supports four generation modes:
+
+1. **Relational ETL** – Generates structured relational datasets for database and ETL testing.
+2. **API Payloads** – Generates synthetic request and response payloads for API testing.
+3. **Pipeline Events** – Generates event-based data for testing data processing pipelines.
+4. **Web Forms** – Generates valid and invalid form inputs for testing web application validation.
+
+## Artifact Store
+
+SynthForge uses a file-based artifact store without requiring an external database.
+
+The artifact store maintains:
+
+- Generated synthetic datasets
+- Anomaly ledgers
+- Manifest files
+- Validation and quality reports
+- Downloadable ZIP packages
+
+Organizer-provided sample packs (P01–P05) are maintained under `code/test/fixtures` for testing and evaluation.
+
+## End-to-End Workflow
+
+| Step | Stage | Description |
+| --- | --- | --- |
+| 1 | Start | Select the required generation mode. |
+| 2 | Schema | Upload an existing schema or design a new schema. |
+| 3 | Clean Preview | Preview valid synthetic data and schema relationships. |
+| 4 | Scenario | Configure defect profiles, data volume, and seed. |
+| 5 | Defect Preview | Preview injected defects and flagged anomalies. |
+| 6 | Generate | Execute synthetic data generation and track progress. |
+| 7 | Results | View and download generated output files. |
+| 8 | Validate | Review the quality report and validation results. |
+
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS |
+| Backend | FastAPI, Uvicorn |
+| Core Engine | Python 3.12 |
+| Schema & Models | Pydantic v2, SQLGlot |
+| UI Components | 21st.dev-inspired components, TanStack Table, Recharts |
+| API Communication | REST API, JSON |
+| Deployment | Docker, GitHub Actions |
+| Storage | File-based storage (No Database) |
+
+## Architectural Design Choices
+
+- **Modular Architecture:** Separates schema generation, defect injection, output packaging, validation, and frontend responsibilities for maintainability and scalability.
+
+- **Independent Validation:** The validator re-reads generated output files instead of relying directly on the generator's internal data.
+
+- **Ground Truth Tracking:** Every injected defect is recorded in the anomaly ledger, enabling comparison between expected and detected anomalies.
+
+- **Reproducible Generation:** SHA-256-based seeded random number generation ensures consistent output for identical configurations.
+
+- **Configurable Defect Injection:** Users can customize defect profiles, defect types, counts, and targeting based on testing requirements.
+
+- **Transparent Reporting:** Defect shortfalls and validation mismatches are reported rather than silently ignored.
+
+- **File-Based Storage:** Eliminates external database dependencies and simplifies artifact management and portability.
+
+- **Multiple Output Formats:** Supports different testing environments and downstream data processing requirements.
+
+- **Containerized Deployment:** Docker and GitHub Actions support consistent deployment and automated workflows.
+
+## Key Highlights
+
+- Four synthetic data generation modes.
+- Nine configurable defect profiles.
+- Seventeen supported defect types.
+- Interactive schema designer with ERD visualization.
+- Clean and defect-injected data previews.
+- Anomaly ledger as a ground truth answer key.
+- Independent validation and reconciliation.
+- Reproducible seed-based data generation.
+- Multiple output formats and ZIP packaging.
+- Containerized and GitHub-ready architecture.
