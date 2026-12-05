@@ -130,6 +130,22 @@ def validate_pipeline(data_dir, schema, config, drift_schemas=()):
 
     checks = {c.get("check"): c for c in config.get("anomaly_checks", [])}
 
+    # Outliers: valid but unusual values of a field, over the whole stream (a flag, like the other anomaly checks).
+    for setting in config.get("anomaly_checks", []):
+        field = setting.get("field")
+        if setting.get("check") != "outlier" or setting.get("entity") not in (None, name):
+            continue
+        values = [(index, number) for index, record in enumerate(records)
+                  if index + 1 not in skipped and (index + 1, field) not in bad
+                  and (number := rule_functions.number(record.get(field))) is not None and number.is_finite()]
+        if len(values) < 4:
+            continue
+        q1, _, q3 = statistics.quantiles([v for _, v in values], n=4, method="inclusive")
+        spread = (q3 - q1) * Decimal(str(setting.get("k", 3)))
+        for index, number in values:
+            if number < q1 - spread or number > q3 + spread:
+                findings.append(Finding(name, refs[index], index + 1, "outlier", field, str(number), True))
+
     if "volume_profile" in checks and batches:
         limit = checks["volume_profile"].get("factor", 3) * statistics.median(
             len(rows) for _, rows in batches)

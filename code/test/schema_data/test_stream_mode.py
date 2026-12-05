@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from synthforge.generate import ConfigError, extra_event, generate, resolve_volumes
+from synthforge.generate.stream import batch_sizes, locate
 from synthforge.generate.conformance import check_rows
 from synthforge.model import Config, Schema
 
@@ -46,17 +47,33 @@ def test_each_event_sits_in_its_batch_window_with_a_later_arrival(config, events
     """event_time is inside the batch's minutes, ingest_time is 5 to 540 seconds later, and times are real UTC datetimes."""
     start = datetime(2026, 11, 24, tzinfo=timezone.utc)
     for index, e in enumerate(events):
-        batch = index // 40
+        batch = locate(Config.model_validate(config), index)[0]
         begin = start + timedelta(minutes=60 * batch)
         assert isinstance(e["event_time"], datetime) and e["event_time"].utcoffset() == timedelta(0)
         assert begin <= e["event_time"] < begin + timedelta(minutes=50)
         assert timedelta(seconds=5) <= e["ingest_time"] - e["event_time"] <= timedelta(seconds=540)
 
 
-def test_checkpoint_and_schema_version_follow_the_batch(schema, events):
+def test_batch_sizes_vary_around_the_average_and_add_up(config):
+    """Batches hold 34 to 46 events, not always 40; the total stays 12 x 40 and the same seed gives the same sizes."""
+    sizes = batch_sizes(Config.model_validate(config))
+    assert len(sizes) == 12 and sum(sizes) == 480 and len(set(sizes)) > 3
+    assert all(34 <= n <= 46 for n in sizes)
+    assert sizes == batch_sizes(Config.model_validate(config))
+
+
+def test_events_are_spread_over_the_hour_even_with_few_per_batch(schema, config):
+    """Each event has its own slice of the window, so a batch of 6 events has no pause over 30 minutes."""
+    sparse = {**config, "pipeline": {**config["pipeline"], "events_per_batch": 6}}
+    times = sorted(e["event_time"] for e in generate(schema, sparse, "shipment_events"))
+    assert max(b - a for a, b in zip(times, times[1:])) <= timedelta(minutes=30)
+
+
+def test_checkpoint_and_schema_version_follow_the_batch(schema, config, events):
     """One checkpoint id per batch counting from 101, and every event carries the schema's version."""
-    assert {e["checkpoint_id"] for e in events[:40]} == {"CP-000101"}
-    assert {e["checkpoint_id"] for e in events[440:]} == {"CP-000112"}
+    sizes = batch_sizes(Config.model_validate(config))
+    assert {e["checkpoint_id"] for e in events[:sizes[0]]} == {"CP-000101"}
+    assert {e["checkpoint_id"] for e in events[-sizes[-1]:]} == {"CP-000112"}
     assert {e["schema_version"] for e in events} == {schema["schema_version"]}
 
 

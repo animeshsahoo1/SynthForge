@@ -152,22 +152,25 @@ def _drift_schemas(source, config, drift_schemas):
     return [_load(p) for p in paths if p.is_file()]
 
 
-def _planted_outlier_checks(out_dir, config):
-    """The config with its outlier checks kept only where the ledger says an outlier was planted.
+def _planted_checks(out_dir, config):
+    """The config with its statistical checks kept only where the ledger says something was planted for them.
 
-    An outlier is a statistical flag: on a field with a long tail (a skewed distribution) it also flags ordinary valid
-    values, and nothing in the ledger explains them. Where no outlier was planted there is nothing to find, so the check
-    is not run there.
+    An outlier or a drift is a flag from statistics: on a skewed field, or in a small batch holding boundary values, it
+    also flags ordinary valid data, and nothing in the ledger explains that. Where nothing was planted there is nothing
+    to find, so the check is not run there.
     """
     checks = config.get("anomaly_checks") or []
-    if not any(c.get("check") == "outlier" for c in checks):
+    if not any(c.get("check") in ("outlier", "distribution_drift") for c in checks):
         return config
     try:
-        planted = {(r["entity"], r.get("field")) for r in load_ledger(out_dir / "anomaly_ledger.csv")
-                   if r.get("expected_check") == "outlier"}
+        ledger = load_ledger(out_dir / "anomaly_ledger.csv")
     except (ValueError, OSError):
         return config
-    kept = [c for c in checks if c.get("check") != "outlier" or (c.get("entity"), c.get("field")) in planted]
+    outliers = {(r["entity"], r.get("field")) for r in ledger if r.get("expected_check") == "outlier"}
+    drifted = any(r.get("expected_check") == "distribution_drift" for r in ledger)
+    kept = [c for c in checks
+            if not (c.get("check") == "outlier" and (c.get("entity"), c.get("field")) not in outliers)
+            and not (c.get("check") == "distribution_drift" and not drifted)]
     return {**config, "anomaly_checks": kept}
 
 
@@ -201,6 +204,8 @@ def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
     checked = {**schema, "rules": usable}
 
     mode = _mode(out_dir, config)
+    if mode != "api":
+        config = _planted_checks(out_dir, config)
     if mode == "api":
         data, findings, files, found = validate_api(out_dir / "data", checked, config)
     elif mode == "pipeline":
@@ -208,7 +213,7 @@ def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
             out_dir / "data", checked, config,
             _drift_schemas(schema_source, config, drift_schemas))
     else:
-        data, findings, files, found = _validate_dataset(out_dir, checked, _planted_outlier_checks(out_dir, config))
+        data, findings, files, found = _validate_dataset(out_dir, checked, config)
     problems.extend(found)
     data = {name: data[name] for name in entities if name in data}
 

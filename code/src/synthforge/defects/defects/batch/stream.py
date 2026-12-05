@@ -81,7 +81,10 @@ def volume_spike(stream, rule, rng, new_event):
     multiplier = rule.params.get("multiplier", 4)
     if new_event is None:
         return [], Shortfall(rule.id, rule.defect_id, 1, 0, "no event factory to create the extra volume")
-    stream.batches[n] += [new_event(n, i) for i in range(int(len(stream.batches[n]) * (multiplier - 1)))]
+    # Batches differ in size, and the volume check compares with the median batch: size the spike from that median.
+    typical = statistics.median(len(rows) for rows in stream.batches)
+    extra = max(int(len(stream.batches[n]) * (multiplier - 1)), int(typical * multiplier) + 1 - len(stream.batches[n]))
+    stream.batches[n] += [new_event(n, i) for i in range(extra)]
     notes = f"x{multiplier:g} normal volume; {len(stream.batches[n])} events in batch"
     return [stream.batch_entry(rule, "anomaly", "volume_profile", n, notes=notes)], None
 

@@ -7,7 +7,7 @@ Made by `python -m synthforge.report.evaluate` (or `python scripts/evaluate.py`)
 | `api_hotel_bookings.json` | api | 44 | 26 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 8/8 parse, csv, json, jsonl | yes | n/a | PASS |
 | `etl_library_loans.json` | dataset | 582 | 59 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | all match | 26/26 parse, csv, json, jsonl, sql_insert, xlsx, xml | yes | 10.9% | PASS |
 | `form_workshop_signup.json` | dataset | 120 | 21 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 4/4 parse, csv, json, xlsx, xml | yes | 26.4% | PASS |
-| `pipeline_greenhouse_readings.json` | pipeline | 564 | 108 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 11/11 parse, jsonl | yes | n/a | PASS |
+| `pipeline_greenhouse_readings.json` | pipeline | 565 | 99 | PASS (0 missed, 0 unexplained) | 100.0% | 100.0% | 100.0% | as asked | n/a | 11/11 parse, jsonl | yes | n/a | PASS |
 
 ## What each column means
 
@@ -69,11 +69,11 @@ Constraint coverage 14/53 (26.4%): array_size 1/1, duplicate_record 0/1, enum 2/
 
 ## `pipeline_greenhouse_readings.json` (PIPE-greenhouse-readings)
 
-Seed 20261208, fingerprint `dc8692cb67aea192…`.
+Seed 20261208, fingerprint `ea2adf4984d4167f…`.
 
 | Entity | Expected validity | Measured |
 |---|---:|---:|
-| sensor_readings | 81.6% | 81.6% |
+| sensor_readings | 83.2% | 83.2% |
 
-Planted row defects 108, caught 108, false alarms 0, wrong check name 0, batch-level defects 4.
+Planted row defects 99, caught 99, false alarms 0, wrong check name 0, batch-level defects 4.
 

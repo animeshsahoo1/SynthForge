@@ -7,9 +7,9 @@ the median of the batch means, a quiet stretch longer than ``max_gap_minutes``.
 from ...fields import parse_timestamp, value_at
 from ...planner.allocate import Shortfall
 
-# The pipeline validator does not run the config's outlier check yet (docs/defect_engine/req_for_pipeline.md, N1).
-# Set to True once it does; placement already keeps outliers on checked fields and off shifted batches.
-OUTLIERS_VALIDATED = False
+# The pipeline validator runs the config's outlier check (N1 of docs/defect_engine/req_for_pipeline.md); placement keeps
+# outliers on checked fields and off shifted batches.
+OUTLIERS_VALIDATED = True
 
 DEFAULTS = {
     "volume_profile": {"check": "volume_profile", "method": "batch count > factor x median batch count", "factor": 3},

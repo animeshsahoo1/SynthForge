@@ -685,15 +685,15 @@
     "config_id": "PIPE-greenhouse-readings",
     "mode": "pipeline",
     "seed": 20261208,
-    "records": 564,
-    "ledger_rows": 108,
+    "records": 565,
+    "ledger_rows": 99,
     "validator": {
       "status": "PASS",
       "missed": 0,
       "unexplained": 0
     },
     "schema_conformance": {
-      "untouched_rows": 460,
+      "untouched_rows": 470,
       "unexplained_findings": 0,
       "rate": 1.0
     },
@@ -708,8 +708,8 @@
         {
           "id": "S02",
           "defect_id": "SCHEMA_DRIFT",
-          "requested": 80,
-          "actual": 80
+          "requested": 71,
+          "actual": 71
         },
         {
           "id": "S03",
@@ -786,16 +786,16 @@
       ],
       "rules_short": [],
       "expected_validity": {
-        "sensor_readings": 0.8156
+        "sensor_readings": 0.8319
       },
       "measured_validity": {
-        "sensor_readings": 0.8156
+        "sensor_readings": 0.8319
       },
       "validity_match": true
     },
     "anomaly_accuracy": {
-      "planted": 108,
-      "caught": 108,
+      "planted": 99,
+      "caught": 99,
       "missed": 0,
       "recall": 1.0,
       "precision": 1.0,
@@ -813,6 +813,6 @@
       "problems": []
     },
     "reproducible": true,
-    "fingerprint": "dc8692cb67aea1920ef657de3fb41440bb44df214b4b7dffc980904bdd4643ae"
+    "fingerprint": "ea2adf4984d4167fe34d0df942f0a23898e31801ea84e6551b134126471e1477"
   }
 ]

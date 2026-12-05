@@ -128,11 +128,12 @@ def test_late_events_need_the_allowed_lateness():
     assert "allowed_lateness_minutes" in plan(pair).shortfalls[0].reason
 
 
-def test_stream_outliers_wait_for_the_validator(validated):
+def test_stream_outliers_are_planted_where_the_validator_checks_and_found(validated):
     pair = p03([{"id": "X1", "defect_id": "VALUE_OUTLIER", "target": {"field": "weight_kg"}, "count": 3}])
-    result = plan(pair)
-    assert result.ledger == [] and "does not run outlier checks yet" in result.shortfalls[0].reason
-    assert validated(pair) == ("PASS", 0, 0)
+    assert plan(pair).ledger == [] and "add" in plan(pair).shortfalls[0].reason     # no outlier check in the config yet
+    pair[1]["anomaly_checks"].append({"check": "outlier", "entity": "shipment_events", "field": "weight_kg", "k": 3})
+    assert [e.defect_id for e in plan(pair).ledger] == ["VALUE_OUTLIER"] * 3
+    assert validated(pair) == ("PASS", 0, 0)                  # the pipeline validator finds all three, nothing else
 
 
 def test_switched_on_outliers_keep_off_the_shifted_batch(monkeypatch):

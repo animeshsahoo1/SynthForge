@@ -126,8 +126,9 @@ class GenerationContext:
                 row[f.name] = self._value(entity, f, rng, index, used)
         apply_rules(self, self.schema, entity, row, rng, index)
         if entity.stream and self.config.mode == "pipeline":  # an event: place it on the timeline
+            where = stream_mode.locate(self.config, index) if batch is None else None
             stream_mode.apply_timing(self.schema, self.config, entity, row, stream(self.config.seed, entity.name, index, "timing"),
-                                     stream_mode.batch_of(self.config, index) if batch is None else batch)
+                                     where[0] if where else batch, where[1:] if where else None)
         row["_row_id"] = f"{entity.name}:{index + 1}"
         row["_position"] = index + 1
         return row
