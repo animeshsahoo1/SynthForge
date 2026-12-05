@@ -16,10 +16,12 @@ from .. import engine
 from ..adapters.rng import stream
 from ..defects import get
 from ..ledger import LedgerEntry
-from ..planner.allocate import Shortfall
+from ..planner.allocate import BATCH_DEFECTS, Shortfall
+from ..planner.eligibility import ROW_COUNT
 
 SPECIAL = ("IDEMPOTENCY_REPLAY", "BATCH_SIZE_VIOLATION")  # add whole cases or batches, so the engine does not see them
 DEFAULT_MAX_BATCH = 20
+PIPELINE_ONLY = BATCH_DEFECTS | {"LATE_OR_OUT_OF_ORDER_EVENT"}
 
 
 @dataclass
@@ -79,20 +81,48 @@ def _sizes(schema, config) -> dict:
 def entities(schema, config) -> tuple:
     """(request entity, response entity) from the rules' targets, defaulting to schema order."""
     groups = _groups(config)
-    request = next((d.target["entity"] for d in groups["single"]), schema.entities[0].name)
-    response = next((d.target["entity"] for d in groups["response"]), schema.entities[-1].name)
+    request = next((d.target["entity"] for d in groups["single"] if "entity" in d.target), schema.entities[0].name)
+    response = next((d.target["entity"] for d in groups["response"] if "entity" in d.target), schema.entities[-1].name)
     return request, response
 
 
 def layout(schema, config) -> dict:
+    config = refused(config)[0]
     sizes = _sizes(schema, config)
     request, response = entities(schema, config)
     return {request: sizes["single"] + sizes["batch"], response: sizes["response"]}
 
 
+def refused(config, catalog: dict | None = None) -> tuple:
+    """(config without the rules API mode cannot apply, a shortfall for each, with the reason).
+    With no catalog, unknown defect ids are kept (the engine reports them)."""
+    api = config.raw["api"]
+    named = {d.id for d in config.defects}
+    out, kept = [], []
+    for rule in config.defects:
+        if catalog is not None and rule.defect_id not in catalog:
+            reason = f"{rule.defect_id!r} is not a defect in the catalog"
+        elif rule.defect_id in PIPELINE_ONLY:
+            reason = f"{rule.defect_id} needs pipeline mode (batches of events)"
+        elif rule.defect_id in ROW_COUNT:
+            reason = f"{rule.defect_id} is not available in API mode: each request is one body "                      "(use IDEMPOTENCY_REPLAY to send one twice)"
+        else:
+            kept.append(rule)
+            continue
+        out.append(Shortfall(rule.id, rule.defect_id, counted(rule) or 0, 0, reason))
+    for section, key in (("batch", "invalid_items_from"), ("response_contract_cases", "invalid_from")):
+        for missing in [i for i in (api.get(section) or {}).get(key, []) if i not in named]:
+            out.append(Shortfall(missing, "", 1, 0, f"api.{section}.{key} names {missing}, which is not a defect rule"))
+    config = copy.copy(config)
+    config.defects = kept
+    return config, out
+
+
 def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str | None = None) -> ApiResult:
     if config.mode != "api" or "api" not in config.raw:
         raise ValueError("API provider needs a config with mode 'api' and an 'api' section")
+    named = bool(config.defects or config.boundary_cases)  # before refusals: a refused rule still means "not the profile"
+    config, refusals = refused(config, catalog)
     request, response = entities(schema, config)
     for name, needed in layout(schema, config).items():
         if len(rows.get(name, [])) < needed:
@@ -107,7 +137,7 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
         ("response", response, rows[response][: sizes["response"]], f"response contract: "
          f"{''.join(w.title() for w in response.split('_'))}", lambda i: f"RSP-{i + 1:03d}"),
     )
-    cases, ledger, shortfalls, applied = [], [], [], []
+    cases, ledger, shortfalls, applied = [], [], list(refusals), []
     for b in config.boundary_cases:
         if b.target.get("entity", request) != request:
             shortfalls.append(Shortfall(b.id, "BOUNDARY_VALUE", 1, 0,
@@ -127,7 +157,7 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
             # A boundary case is a valid request with a value exactly on a limit: expected 201, listed in the ledger.
             part.boundary_cases = [b for b in config.boundary_cases if b.target.get("entity", request) == request]
             planned = bool(part.defects or part.boundary_cases) or (
-                not config.defects and not config.boundary_cases and bool(profile.get("suggested_defects")))
+                not named and bool(profile.get("suggested_defects")))
         else:
             part.defects, part.boundary_cases, part_profile = _as_counted(groups[group]), [], {}
             part.quality_mix = {}

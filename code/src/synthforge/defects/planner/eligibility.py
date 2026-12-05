@@ -19,6 +19,9 @@ API_ONLY = {"ARRAY_DUPLICATE_ITEMS", "UNKNOWN_FIELD", "MALFORMED_JSON", "WRONG_C
             "RESPONSE_CONTRACT_BREAK"}
 ENTITY_WIDE = {"DUPLICATE_RECORD", "DUPLICATE_KEY", "ORPHAN_RECORD", "UNKNOWN_FIELD", "MALFORMED_JSON",
                "WRONG_CONTENT_TYPE", "MISSING_REQUIRED_HEADER", "RESPONSE_CONTRACT_BREAK"}
+# A request is one body: a defect that adds or removes records has nothing to work on (a repeated request is
+# IDEMPOTENCY_REPLAY).
+ROW_COUNT = {"DUPLICATE_RECORD", "DUPLICATE_KEY", "ORPHAN_RECORD"}
 REQUIRED_ONLY = {"NULL_VALUE", "BLANK_VALUE", "MISSING_FIELD"}
 NO_ABSENT_KEYS = {"csv", "xlsx"}
 
@@ -64,6 +67,8 @@ def reason_never(schema, config, planned) -> str | None:
         return None
     if defect in API_ONLY and getattr(config, "mode", "api") != "api":
         return f"{defect} needs API mode"
+    if defect in ROW_COUNT and getattr(config, "mode", None) == "api":
+        return f"{defect} is not available in API mode: each request is one body (use IDEMPOTENCY_REPLAY to send one twice)"
     if planned.field is None:
         return None if defect in ENTITY_WIDE else "target names no field"
     try:

@@ -40,6 +40,7 @@ rather than adding new ones, so `valid_cases` plus the counted defects is still 
 |---|---|---|
 | 17 Case budget | done | handovers/PHASE_17.md |
 | 18 Boundary cases | done | handovers/PHASE_18.md |
+| 19 Clear refusals | done | handovers/PHASE_19.md |
 
 ## Depends on others
 - UI (`api/scenario.py` `api_counts`): counts a rule without `count` as one extra request; since phase 17 only counted rules add requests.
