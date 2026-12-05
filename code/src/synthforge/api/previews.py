@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from synthforge.defects.planner.precedence import budget as class_budget
 from synthforge.planner import make_api_plan, make_pipeline_plan, make_plan
 
 from .samples import load_drift_schema
@@ -51,7 +52,32 @@ def _dataset(schema, config, defects: bool):
     if defects:
         notes += [f"Rule {s['rule_id']} ({s['defect_id']}): asked for {s['requested']}, can place {s['actual']}. "
                   "Not enough rows can take it without breaking a rule, key or relationship." for s in plan.shortfalls]
-    return tables, found, plan.ledger, notes
+    budget = _budget(plan) if defects else None
+    for b in budget or []:
+        if b["planned"] < b["requested"]:
+            notes.append(f"Quality mix: {b['entity']}: {b['requested']} {b['class']} row(s) requested, {b['planned']} planned. {b['reason']}")
+    return tables, found, plan.ledger, notes, budget
+
+
+def _budget(plan) -> list[dict]:
+    """Requested versus planned versus injected rows per entity and class, from the engine's own allocation summary.
+
+    Additive information for the UI: nothing in the plan changes. A percentage the plan could not spend (no rule of
+    that class targets the entity) is reported here instead of disappearing."""
+    rules = {(r["entity"], r["class"]) for r in plan.report["applied_rules"] if not r["how"].startswith("batch")}
+    out = []
+    for m in plan.report["quality_mix"]:
+        for cls, key, done in (("bad", "bad", "bad_rows"), ("anomaly", "anomaly", "anomaly_rows"), ("boundary_valid", "boundary", "boundary_rows")):
+            requested = class_budget(m["base_rows"], m[f"requested_{key}_pct"])
+            planned = m[f"allocated_{key}_rows"]
+            if not requested and not planned:
+                continue
+            reason = ""
+            if planned < requested:
+                reason = (f"No {cls} defect rule targets {m['entity']}, so the {m[f'requested_{key}_pct']}% was not spent. "
+                          "Add a rule for it, or no defect of that class fits any of its fields.") if (m["entity"], cls) not in rules else                          "The rules on this entity plan fewer rows than the percentage asks for."
+            out.append({"entity": m["entity"], "class": cls, "requested": requested, "planned": planned, "injected": m[done], "reason": reason})
+    return out
 
 
 def _api(schema, config, defects: bool):
@@ -94,10 +120,14 @@ def _pipeline(schema, config, defects: bool):
 
 def _preview(schema: Mapping, config: Mapping, defects: bool) -> dict:
     mode = config.get("mode", "dataset")
-    tables, loose, ledger, notes = {"api": _api, "pipeline": _pipeline}.get(mode, _dataset)(schema, config, defects)
+    result = {"api": _api, "pipeline": _pipeline}.get(mode, _dataset)(schema, config, defects)
+    tables, loose, ledger, notes = result[:4]
     if not defects:
         return {"tables": tables, "notes": notes}
-    return {"tables": tables, "findings": [finding(e) for e in loose], "counts": counts(ledger), "notes": notes}
+    out = {"tables": tables, "findings": [finding(e) for e in loose], "counts": counts(ledger), "notes": notes}
+    if len(result) > 4 and result[4] is not None:
+        out["budget"] = result[4]
+    return out
 
 
 def clean_preview(schema: Mapping, config: Mapping) -> dict:

@@ -124,6 +124,18 @@ export interface DefectPreview {
   findings: Finding[];
   counts: { bad: number; anomaly: number; boundary_valid: number };
   notes: string[];
+  /** live backend only: rows requested by the quality mix, planned by the engine and actually injected, per entity and class */
+  budget?: PreviewBudgetLine[];
+}
+
+export interface PreviewBudgetLine {
+  entity: string;
+  class: 'bad' | 'anomaly' | 'boundary_valid';
+  requested: number;
+  planned: number;
+  injected: number;
+  /** why requested rows were not planned; empty when they were */
+  reason: string;
 }
 
 export type RunState = 'running' | 'succeeded' | 'failed' | 'cancelled';

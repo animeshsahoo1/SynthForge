@@ -45,14 +45,23 @@ export function DefectPreviewPage() {
   const budget = useMemo(() => resolveBudget(scenario, catalogQ.data), [scenario, catalogQ.data]);
   const recon = useMemo<ReconcileRow[]>(() => {
     const want = requestedByEntity(budget);
+    const live = data?.budget; // the engine's own numbers when the live backend sent them
     return schema.entities.map((e) => {
+      if (live) {
+        const mine = live.filter((b) => b.entity === e.name);
+        return { entity: e.name, requested: mine.reduce((n, b) => n + b.requested, 0), injected: mine.reduce((n, b) => n + b.injected, 0), detected: null, missed: null, unexplained: null };
+      }
       const t = data?.tables.find((x) => x.entity === e.name);
       const rows = t ? t.rows.filter((r) => Object.keys(r.flags).length > 0 || r.rowFlags.length > 0).length : 0;
       const extra = (data?.findings ?? []).filter((f) => f.entity === e.name).length;
       return { entity: e.name, requested: want[e.name] ?? 0, injected: rows + extra, detected: null, missed: null, unexplained: null };
     });
   }, [budget, data, schema]);
-  const why = useMemo(() => capacityWarnings(budget, catalogQ.data, draft.mode ?? undefined, schema).map((w) => w.text), [budget, catalogQ.data, draft.mode, schema]);
+  const why = useMemo(
+    () => (data?.budget
+      ? data.budget.filter((b) => b.reason).map((b) => `${b.entity}: ${b.requested - b.planned} ${b.class === 'boundary_valid' ? 'boundary' : b.class} row(s) not planned. ${b.reason}`)
+      : capacityWarnings(budget, catalogQ.data, draft.mode ?? undefined, schema).map((w) => w.text)),
+    [data, budget, catalogQ.data, draft.mode, schema]);
 
   return (
     <StepFrame
