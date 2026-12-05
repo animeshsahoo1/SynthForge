@@ -73,7 +73,7 @@ export function Select({ label, hint, error, id, className, children, ...rest }:
 
 /* ---------- Card, Skeleton ---------- */
 export function Card({ children, className, as: Tag = 'section', ...rest }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'article' } & React.HTMLAttributes<HTMLElement>) {
-  return <Tag {...rest} className={cx('rounded-lg border border-line bg-surface p-4', className)}>{children}</Tag>;
+  return <Tag {...rest} className={cx('sf-glow rounded-xl border border-line bg-surface p-5', className)}>{children}</Tag>;
 }
 export function Skeleton({ className, label = 'Loading' }: { className?: string; label?: string }) {
   return <div role="status" aria-label={label} className={cx('sf-skeleton rounded-md', className ?? 'h-4 w-full')} />;

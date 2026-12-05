@@ -32,10 +32,10 @@ export function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to main content</a>
-      <header className="border-b border-line bg-surface">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
           <Link to="/start" className="flex items-center gap-2 font-semibold">
-            <span aria-hidden className="grid size-7 place-items-center rounded-md bg-primary text-primary-ink">S</span>
+            <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-primary to-brand text-sm font-bold text-primary-ink shadow-sm">S</span>
             <span>SynthForge</span>
           </Link>
           <span className="hidden text-xs text-muted sm:inline">Test data with an answer key</span>

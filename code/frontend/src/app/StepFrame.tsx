@@ -36,13 +36,15 @@ export function StepFrame({ id, children, proceed, nextLabel, onNext, hideNext, 
   };
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-5">
-      <header className="mb-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">Step {step.n} of {STEPS.length}</p>
-        <h1 className="text-2xl font-semibold" tabIndex={-1} id="step-heading">{step.label}</h1>
-        <p className="text-muted">{step.summary}</p>
+      <header className="mb-6">
+        <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-muted">
+          <span className="size-1.5 rounded-full bg-brand" aria-hidden />Step {step.n} of {STEPS.length}
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight" tabIndex={-1} id="step-heading">{step.label}</h1>
+        <p className="mt-1 max-w-2xl text-muted">{step.summary}</p>
       </header>
       <div className="space-y-4">{children}</div>
-      <footer className="mt-6 border-t border-line pt-4">
+      <footer className="mt-8 border-t border-line pt-4">
         {!check.ok && !hideNext && (
           <div id="next-reasons" role="status" className="mb-3 rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-[13px] text-warn">
             <strong>To continue:</strong>

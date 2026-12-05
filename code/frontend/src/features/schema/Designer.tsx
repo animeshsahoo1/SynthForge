@@ -36,30 +36,31 @@ export function Designer({ schema, issues, onChange }: Props) {
           );
         })}
       </div>
-      <div className="grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
         <Input label="Entity name" value={entity.name} error={issues.find((i) => i.entity === entity.name && !i.field && /name/i.test(i.message))?.message}
           onChange={(e) => { const n = renameEntity(schema, entity.name, e.target.value); onChange(n); setActive(e.target.value); }} />
         <Input label="Description" value={entity.description ?? ''} onChange={(e) => onChange(patchEntity(schema, entity.name, { description: e.target.value }))} />
-        <Button variant="danger" size="sm" onClick={() => setRemoving(entity.name)} disabled={schema.entities.length < 2} title={schema.entities.length < 2 ? 'A schema needs at least one entity' : undefined}><IconTrash /> Remove entity</Button>
+        <Button variant="danger" className="whitespace-nowrap" onClick={() => setRemoving(entity.name)} disabled={schema.entities.length < 2} title={schema.entities.length < 2 ? 'A schema needs at least one entity' : undefined}><IconTrash /> Remove entity</Button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+        <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
+          <colgroup><col className="w-14" /><col className="w-[30%]" /><col className="w-24" /><col className="w-16" /><col /><col className="w-28" /></colgroup>
           <caption className="sr-only">Fields of {entity.name}</caption>
-          <thead className="border-b border-line text-xs uppercase text-muted"><tr><th className="py-2 pr-2">Key</th><th className="pr-2">Name</th><th className="pr-2">Type</th><th className="pr-2">Req.</th><th className="pr-2">Constraints</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <thead className="border-b border-line text-xs uppercase text-muted"><tr><th className="px-2 py-2 font-medium">Key</th><th className="px-2 font-medium">Name</th><th className="px-2 font-medium">Type</th><th className="px-2 font-medium">Req.</th><th className="px-2 font-medium">Constraints</th><th className="px-2"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {entity.fields.map((f, i) => {
               const errs = errFor(f.name);
               return (
                 <tr key={`${f.name}-${i}`} className={`border-b border-line/60 ${errs.length ? 'bg-bad-bg' : ''}`}>
-                  <td className="py-1.5 pr-2"><Checkbox aria-label={`Primary key: ${f.name}`} checked={!!entity.primary_key?.includes(f.name)} onChange={() => onChange(togglePk(schema, entity.name, f.name))} label="" /></td>
-                  <td className="pr-2 font-mono">{f.name}{errs.length > 0 && <span className="ml-1 text-bad" title={errs.map((e) => e.message).join(' ')} aria-label={errs.map((e) => e.message).join(' ')}>▲</span>}</td>
-                  <td className="pr-2"><Badge>{f.type}</Badge></td>
-                  <td className="pr-2">{f.required ? 'Yes' : '—'}</td>
-                  <td className="pr-2 text-xs text-muted">{describeConstraints(f)}</td>
-                  <td className="whitespace-nowrap text-right">
+                  <td className="px-2 py-1.5 align-middle"><Checkbox aria-label={`Primary key: ${f.name}`} checked={!!entity.primary_key?.includes(f.name)} onChange={() => onChange(togglePk(schema, entity.name, f.name))} label="" /></td>
+                  <td className="truncate px-2 align-middle font-mono">{f.name}{errs.length > 0 && <span className="ml-1 text-bad" title={errs.map((e) => e.message).join(' ')} aria-label={errs.map((e) => e.message).join(' ')}>▲</span>}</td>
+                  <td className="px-2 align-middle"><Badge>{f.type}</Badge></td>
+                  <td className="px-2 align-middle">{f.required ? 'Yes' : '—'}</td>
+                  <td className="px-2 align-middle text-xs text-muted">{describeConstraints(f)}</td>
+                  <td className="whitespace-nowrap px-2 text-right align-middle"><span className="inline-flex items-center justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={() => setEditing({ index: i, field: f })} aria-label={`Edit field ${f.name}`}>Edit</Button>
                     <Button size="sm" variant="ghost" onClick={() => onChange(removeField(schema, entity.name, i))} aria-label={`Remove field ${f.name}`}><IconTrash /></Button>
-                  </td>
+                  </span></td>
                 </tr>
               );
             })}
