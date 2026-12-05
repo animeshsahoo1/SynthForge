@@ -16,7 +16,9 @@ from pathlib import Path
 
 import pytest
 
+from synthforge.planner import default_stages
 from synthforge.runner import run
+from synthforge.schema_service.canonical import SchemaImportError
 from synthforge.writers import SCHEMA_WRITERS, write_postgres, write_sqlite
 from synthforge.writers.tables import REJECTED_TABLE, column_type, create_table_sql, table_specs
 
@@ -307,6 +309,39 @@ if SAMPLES:
     SCHEMA_FILES += sorted(glob.glob(os.path.join(SAMPLES, "**", "*.canonical.json"), recursive=True))
 
 
+def volume_for(schema_file, schema, n):
+    """The volume of a config that names this schema (child volumes per parent), else n rows each.
+
+    Looks next to the schema and, for the organisers' layout, in 03_sample_packs/*/input/.
+    """
+    here = Path(schema_file).parent
+    places = [here.glob("*config*.json")]
+    for up in list(here.parents)[:3]:
+        places.append(up.glob("03_sample_packs/*/input/generation_config.json"))
+    for found in places:
+        for cfg_path in sorted(found):
+            try:
+                cfg = json.loads(cfg_path.read_text())
+            except ValueError:
+                continue
+            ref = (cfg.get("schema") or {}).get("path") or ""
+            if Path(ref).name == Path(schema_file).name and cfg.get("volume"):
+                return cfg["volume"]
+    return {e["name"]: n for e in schema["entities"]}
+
+
+def generated_run(schema_file, schema, n, formats, out):
+    """Run with the real generator (it honours lengths and patterns). A schema it refuses (keys outside the
+    canonical format, kept by older team schemas) falls back to the stand-ins."""
+    config = {"schema": {"path": str(schema_file)}, "seed": 1, "volume": volume_for(schema_file, schema, n),
+              "outputs": {"formats": list(formats)}}
+    try:
+        return run(schema, config, out, default_stages())
+    except SchemaImportError:
+        shutil.rmtree(out, ignore_errors=True)
+        return run(schema, dict(config, volume={e["name"]: n for e in schema["entities"]}), out)
+
+
 @pytest.mark.parametrize("schema_file", SCHEMA_FILES, ids=lambda p: Path(p).name)
 def test_every_known_schema_builds_tables(tmp_path, schema_file):
     schema = json.loads(Path(schema_file).read_text())
@@ -391,12 +426,10 @@ def test_every_known_schema_loads_in_real_postgres(pg, tmp_path, schema_file):
     schema = json.loads(Path(schema_file).read_text())
     name = "s_" + "".join(ch if ch.isalnum() else "_" for ch in Path(schema_file).stem).lower()
     psql(pg, "-c", f"CREATE DATABASE {name}")
-    config = {"seed": 1, "volume": {e["name"]: 30 for e in schema["entities"]},
-              "outputs": {"formats": ["postgres"]}}
-    res = run(schema, config, tmp_path / "p")
+    res = generated_run(schema_file, schema, 30, ["postgres"], tmp_path / "p")
     script = next(Path(f["path"]) for f in res.files if f["format"] == "postgres")
     out = psql(pg, "-v", "ON_ERROR_STOP=0", "-f", str(script), db=name)
-    assert out.returncode == 0 and out.stderr == "", out.stderr      # clean stand-in data: no row refused
+    assert out.returncode == 0 and out.stderr == "", out.stderr      # clean generated data: no row refused
     for e in schema["entities"]:
         want = str(res.manifest["record_counts"][e["name"]])
         assert scalar(pg, name, f'SELECT count(*) FROM "{e["name"]}"') == want

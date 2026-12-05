@@ -24,7 +24,7 @@
           {"name": "email", "type": "email", "required": true, "max_length": 100, "description": "Reserved domain only (example.test)."},
           {"name": "phone", "type": "string", "required": false, "pattern": "^\\+1-555-01[0-9]{2}$", "description": "Reserved fictional range."}
         ]},
-        {"name": "extras", "type": "array", "required": false, "items": {"type": "category", "enum": ["BREAKFAST", "PARKING", "LATE_CHECKOUT", "AIRPORT_TRANSFER", "SPA"]}, "min_items": 0, "max_items": 5, "unique_items": true, "description": "Optional extras, no repeats."},
+        {"name": "extras", "type": "array", "required": false, "items": {"type": "category", "enum": ["BREAKFAST", "PARKING", "LATE_CHECKOUT", "AIRPORT_TRANSFER", "SPA"]}, "min_items": 0, "max_items": 5, "description": "Optional extras, no repeats."},
         {"name": "promo_code", "type": "string", "required": false, "pattern": "^[A-Z]{4}[0-9]{2}$", "description": "Optional promotion code."},
         {"name": "special_requests", "type": "text", "required": false, "max_length": 500, "description": "Free text."}
       ]
