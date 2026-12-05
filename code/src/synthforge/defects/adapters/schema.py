@@ -21,6 +21,7 @@ class Field:
     items: "Field | None" = None
     min_items: int | None = None
     max_items: int | None = None
+    unique_items: bool | None = None
     fields: list = field(default_factory=list)
     csv_delimiter: str = "|"
 

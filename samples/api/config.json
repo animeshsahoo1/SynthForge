@@ -2,7 +2,7 @@
   "config_id": "T38-API-hotel-bookings",
   "config_version": "1.0.0",
   "mode": "api",
-  "description": "API demo (runnable subset): valid and invalid booking requests (one defect each) with expected status codes, a mixed batch and response-contract cases. The full negative config is api_hotel_bookings_negative.json (needs the extra API defect types).",
+  "description": "API demo: valid and invalid booking requests (one defect each, including header, content-type, malformed-JSON, unknown-field and replay cases), a mixed batch, an oversize batch and response-contract cases. Uses the core schema (only the rule types the rules engine supports); the full schema is hotel_bookings.canonical.json.",
   "schema": {
     "path": "samples/api/hotel_bookings_core.canonical.json",
     "format": "canonical_json",
@@ -18,13 +18,15 @@
       "valid_items": 6,
       "invalid_items_from": [
         "D03",
-        "D06",
-        "D08"
-      ]
+        "D06"
+      ],
+      "max_items": 25
     },
     "response_contract_cases": {
       "valid": 3,
-      "invalid_from": []
+      "invalid_from": [
+        "D16"
+      ]
     },
     "exports": [
       "requests.jsonl",
@@ -131,24 +133,97 @@
       "expected_status": 422
     },
     {
-      "id": "D07",
-      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "id": "D09",
+      "defect_id": "ARRAY_DUPLICATE_ITEMS",
       "target": {
         "entity": "booking_request",
-        "rule": "R03"
+        "field": "extras"
       },
       "count": 1,
       "expected_status": 422
     },
     {
-      "id": "D08",
-      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "id": "D10",
+      "defect_id": "UNKNOWN_FIELD",
       "target": {
-        "entity": "booking_request",
-        "rule": "R04"
+        "entity": "booking_request"
       },
       "count": 1,
+      "params": {
+        "name": "discount_pct"
+      },
       "expected_status": 422
+    },
+    {
+      "id": "D11",
+      "defect_id": "MALFORMED_JSON",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "variant": "trailing_comma"
+      },
+      "expected_status": 400
+    },
+    {
+      "id": "D12",
+      "defect_id": "WRONG_CONTENT_TYPE",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "value": "text/plain"
+      },
+      "expected_status": 415
+    },
+    {
+      "id": "D13",
+      "defect_id": "MISSING_REQUIRED_HEADER",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "params": {
+        "header": "Idempotency-Key"
+      },
+      "expected_status": 400
+    },
+    {
+      "id": "D14",
+      "defect_id": "IDEMPOTENCY_REPLAY",
+      "target": {
+        "entity": "booking_request"
+      },
+      "count": 1,
+      "expected_status": [
+        201,
+        409
+      ]
+    },
+    {
+      "id": "D15",
+      "defect_id": "BATCH_SIZE_VIOLATION",
+      "target": {
+        "batch": "extra"
+      },
+      "count": 1,
+      "params": {
+        "side": "above"
+      },
+      "expected_status": 413
+    },
+    {
+      "id": "D16",
+      "defect_id": "RESPONSE_CONTRACT_BREAK",
+      "target": {
+        "entity": "booking_confirmation"
+      },
+      "count": 1,
+      "params": {
+        "variant": "missing_required"
+      }
     }
   ],
   "outputs": {

@@ -69,3 +69,20 @@ Subclass `Defect` (or `ValueDefect`) and register it. Batch defects are function
 - **Validator contract test** waits for module 4's validator (see section 14 of `MODULE1_PLAN.md` for the counting convention).
 - Stand-in readers (`adapters/rows.py`, `api_rows.py`, `events.py`) are now only for tests: `adapters/native.py` switches them to the
   generator's row shape.
+
+## API-mode bonus defects (FAQ Q24)
+
+Eight defects beyond the organisers' 22, for API mode only (a dataset config that names one gets a shortfall "needs API mode"):
+
+| Defect | What the request or response looks like | Check | Status |
+|---|---|---|---|
+| `ARRAY_DUPLICATE_ITEMS` | a value repeated in an array with `unique_items` | `array_unique` | 422 |
+| `UNKNOWN_FIELD` | a key the contract does not have (`params.name`) | `unknown_field` | 422 |
+| `MALFORMED_JSON` | body is text that is not JSON (`params.variant`: `trailing_comma`, `truncated`, `single_quotes`, `unquoted_key`) | `malformed_json` | 400 |
+| `WRONG_CONTENT_TYPE` | `Content-Type` is not `application/json` (`params.value`) | `content_type` | 415 |
+| `MISSING_REQUIRED_HEADER` | a required header is left out (`params.header`, default `Idempotency-Key`) | `missing_header` | 400 |
+| `IDEMPOTENCY_REPLAY` | an earlier valid request is sent again with the same `Idempotency-Key` (a new case at the end of the single requests) | `idempotency_replay` | 409 |
+| `BATCH_SIZE_VIOLATION` | an extra batch (`BATCH-02`, `batch_request_oversize.json`) with `api.batch.max_items` + 1 items (default 20) | `batch_size` | 413 |
+| `RESPONSE_CONTRACT_BREAK` | a response-contract case with a required field missing or a wrong type (`params.variant`: `missing_required`, `wrong_type`) | `required` / `type` | violates |
+
+Limits: the header, malformed-body and unknown-field defects apply to single requests, not batch items. Every request carries the headers in `api.required_headers` (or `Idempotency-Key` when a replay or missing-header rule is used). Code: `defects/defects/api/` (engine), `providers/api.py` (replays and oversize batches), `runner/modes.py` (headers, raw bodies, statuses), `validate/api.py` (the checks).

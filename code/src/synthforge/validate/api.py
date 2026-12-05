@@ -6,12 +6,43 @@ disagreement is a problem, which fails the run.
 """
 
 import csv
+import json
+from pathlib import Path
 
-from .checks import validate_records
+from .checks import Finding, validate_records
 from .readers import read_json, read_jsonl
 
 BATCH_ID = "BATCH-01"
 ECHOED = ("customer_ref", "service_code", "start_time", "end_time")
+JSON_TYPE = "application/json"
+DEFAULT_MAX_BATCH = 20
+# What the server should answer for a request whose only problem is this check (anything else: 422).
+STATUS_OF = {"malformed_json": 400, "content_type": 415, "missing_header": 400, "idempotency_replay": 409,
+             "batch_size": 413}
+
+
+def expected_status(names):
+    """The status for a case's errors ({"path:check"}): 201 when there are none."""
+    for name in sorted(names):
+        check = name.rsplit(":", 1)[-1]
+        if check in STATUS_OF:
+            return STATUS_OF[check]
+    return 422 if names else 201
+
+
+def required_headers(config):
+    """Headers every request must carry: ``api.required_headers``, else Idempotency-Key when a defect needs it."""
+    config = config or {}
+    declared = (config.get("api") or {}).get("required_headers")
+    if declared is not None:
+        return [str(h) for h in declared]
+    needs = any(d.get("defect_id") in ("IDEMPOTENCY_REPLAY", "MISSING_REQUIRED_HEADER") for d in config.get("defects", []))
+    return ["Idempotency-Key"] if needs else []
+
+
+def _header(headers, name):
+    lowered = name.lower()
+    return next((v for k, v in headers.items() if k.lower() == lowered), None)
 
 
 def _entity_names(schema):
@@ -68,7 +99,7 @@ def _error_names(errors):
     return names
 
 
-def validate_api(data_dir, schema):
+def validate_api(data_dir, schema, config=None):
     """Return (data, findings, files, problems) for an API output folder."""
     files, problems = [], []
     request_entity, response_entity = _entity_names(schema)
@@ -91,11 +122,35 @@ def validate_api(data_dir, schema):
         return value
 
     bodies, refs, classes = [], [], {}
+    envelope, checked_out, seen = [], set(), {}  # findings from the request itself; cases kept out of the body check
+    required = required_headers(config)
     for line in requests:
         case = str(line.get("case_id"))
         refs.append(case)
-        bodies.append(body(line.get("request"), case))
+        request = _dict(line.get("request"))
+        raw, headers = request.get("body"), request.get("headers")
+        if isinstance(raw, str):  # a body sent as text: is it JSON at all?
+            try:
+                raw = json.loads(raw)
+            except ValueError:
+                envelope.append((case, len(refs), "malformed_json", "body", None))
+                checked_out.add(case)
+        bodies.append(body({"body": raw}, case) if case not in checked_out else {})
         classes[case] = line.get("case_class")
+        if isinstance(headers, dict):
+            sent = _header(headers, "Content-Type")
+            if sent is None or sent.split(";")[0].strip().lower() != JSON_TYPE:
+                envelope.append((case, len(refs), "content_type", "headers.Content-Type", sent))
+            for name in required:
+                if _header(headers, name) is None:
+                    envelope.append((case, len(refs), "missing_header", f"headers.{name}", None))
+            key = _header(headers, "Idempotency-Key")
+            if key is not None and case not in checked_out:
+                if key in seen and seen[key][1] == bodies[-1]:
+                    envelope.append((case, len(refs), "idempotency_replay", "headers.Idempotency-Key", key))
+                    checked_out.add(case)  # the same body again is the point, not a duplicate record
+                else:
+                    seen.setdefault(key, (case, bodies[-1]))
     items = _dict(batch.get("body")).get("items")
     for index, item in enumerate(items if isinstance(items, list) else []):
         case = f"{BATCH_ID}#{index}"
@@ -103,6 +158,17 @@ def validate_api(data_dir, schema):
         if not isinstance(item, dict):
             problems.append(f"{case}: item is not an object")
         bodies.append(_dict(item))
+
+    # batches over the size limit: batch_request_oversize.json, batch_request_oversize2.json ...
+    limit = int(((config or {}).get("api") or {}).get("batch", {}).get("max_items", DEFAULT_MAX_BATCH))
+    oversize = {}
+    for path in sorted(Path(data_dir).glob("batch_request_oversize*.json")):
+        suffix = path.stem[len("batch_request_oversize"):]
+        case = f"BATCH-{int(suffix or 1) + 1:02d}"
+        content = _read(path, _read_object, files, problems, {})
+        count = len(_dict(content.get("body")).get("items") or [])
+        answer = _read(path.with_name(path.name.replace("request", "response")), _read_object, files, problems, {})
+        oversize[case] = (count, answer)
 
     contract_refs, contract_bodies = [], []
     for line in contracts:
@@ -112,14 +178,24 @@ def validate_api(data_dir, schema):
         classes[case] = line.get("case_class")
 
     data = {request_entity: bodies, response_entity: contract_bodies}
-    case_refs = {request_entity: refs, response_entity: contract_refs}
-    findings = validate_records(schema, data, True, refs=case_refs)
+    kept = [i for i, case in enumerate(refs) if case not in checked_out]
+    check_refs = {request_entity: [refs[i] for i in kept], response_entity: contract_refs}
+    findings = validate_records(schema, {request_entity: [bodies[i] for i in kept], response_entity: contract_bodies},
+                                True, refs=check_refs)
+    findings = [Finding(request_entity, case, position, check, field, None if value is None else str(value), False)
+                for case, position, check, field, value in envelope] + findings
+    for case, (count, _) in oversize.items():
+        if count > limit:
+            findings.append(Finding(request_entity, case, count, "batch_size", "items", str(count), False))
 
-    errors = {case: set() for case in refs + contract_refs}
+    errors = {case: set() for case in refs + contract_refs + list(oversize)}
     for finding in findings:
         errors[finding.record_ref].add(f"{finding.field}:{finding.check}")
-    if len(errors) != len(refs) + len(contract_refs):
+    if len(errors) != len(refs) + len(contract_refs) + len(oversize):
         problems.append("case ids are not unique")
+    for case, (count, answer) in oversize.items():
+        if answer and answer.get("status") != expected_status(errors[case]):
+            problems.append(f"{case}: response status {answer.get('status')}, expected {expected_status(errors[case])}")
 
     for case, kind in classes.items():
         if kind != ("invalid" if errors[case] else "valid"):
@@ -138,7 +214,7 @@ def _check_responses(schema, request_entity, response_entity, bodies, refs, erro
     success_bodies = {}
 
     def compare(case, response):
-        status = 422 if errors[case] else 201
+        status = expected_status(errors[case])
         if response.get("status") != status:
             problems.append(f"{case}: response status {response.get('status')}, "
                             f"expected {status}")
@@ -201,7 +277,7 @@ def _check_outcomes(outcomes, errors, contract_cases, problems):
         if case in contract_cases:
             status = "violates" if failed else "conforms"
         else:
-            status = "422" if failed else "201"
+            status = str(expected_status(errors[case]))
         expected = set(filter(None, (row.get("expected_errors") or "").split(";")))
         if (row.get("expected_status") != status or expected != errors[case]
                 or row.get("case_class") != ("invalid" if failed else "valid")):

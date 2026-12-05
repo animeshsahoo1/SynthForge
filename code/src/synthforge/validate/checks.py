@@ -155,6 +155,9 @@ def _check_present(field, value, path, typed, out):
         if not field.get("min_items", 0) <= len(value) <= field.get("max_items", len(value)):
             out.append((path, "array_size", value))
             return
+        if field.get("unique_items") and len({json.dumps(v, sort_keys=True, default=str) for v in value}) != len(value):
+            out.append((path, "array_unique", value))
+            return
         for item in value:
             before = len(out)
             if item is None:

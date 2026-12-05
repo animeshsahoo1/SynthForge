@@ -42,7 +42,7 @@ def test_health_and_root(client):
 
 def test_catalog_has_defects_and_nine_profiles(client):
     body = client.get("/api/catalog").json()
-    assert len(body["defects"]) == 22 and len(body["profiles"]) == 9
+    assert len(body["defects"]) == 30 and len(body["profiles"]) == 9  # 22 from the organisers + 8 API-mode extras
     assert {"defect_id", "name", "class"} <= set(body["defects"][0])
 
 

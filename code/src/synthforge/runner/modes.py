@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Callable, Mapping
@@ -22,8 +23,49 @@ from typing import Callable, Mapping
 from synthforge.generate import ConfigError, generate
 from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
 from synthforge.writers.modes import _jsonl, write_api_batch, write_api_cases, write_contract_cases
+from synthforge.writers.render import to_json as _to_json
 
 HEADERS = {"Content-Type": "application/json"}
+MESSAGES = {
+    "malformed_json": "the request body is not valid JSON", "content_type": "Content-Type must be application/json",
+    "missing_header": "a required header is missing", "unknown_field": "this field is not part of the contract",
+    "array_unique": "the items of this array must be unique", "batch_size": "the batch has more items than allowed",
+    "idempotency_replay": "this request was already processed with the same Idempotency-Key"}
+MALFORMED = ("trailing_comma", "truncated", "single_quotes", "unquoted_key")
+
+
+def required_headers(config: Mapping) -> list[str]:
+    """Headers every request carries: ``api.required_headers``, else Idempotency-Key when a defect needs it."""
+    declared = (config.get("api") or {}).get("required_headers")
+    if declared is not None:
+        return [str(h) for h in declared]
+    needs = any(d.get("defect_id") in ("IDEMPOTENCY_REPLAY", "MISSING_REQUIRED_HEADER") for d in config.get("defects", []))
+    return ["Idempotency-Key"] if needs else []
+
+
+def malform(body: Mapping, variant: str) -> str:
+    """The body as text that is not valid JSON."""
+    text = _to_json(body)
+    broken = {"trailing_comma": text[:-1] + ",}", "truncated": text[: max(1, len(text) // 2)],
+              "single_quotes": text.replace('"', "'"), "unquoted_key": re.sub(r'^\{"([^"]+)":', r"{\1:", text, count=1)
+              }.get(variant, text[:-1] + ",}")
+    try:
+        json.loads(broken)
+    except ValueError:
+        return broken
+    return text[: max(1, len(text) // 2)]
+
+
+def request_headers(case: Mapping, config: Mapping, key_of) -> dict:
+    """The headers of one request: the usual ones, the required ones, then what a header defect changes."""
+    env = case.get("envelope") or {}
+    headers = dict(HEADERS)
+    for name in required_headers(config):
+        headers[name] = key_of(case)
+    headers.update(env.get("headers", {}))
+    for name in env.get("drop_headers", []):
+        headers.pop(name, None)
+    return headers
 
 
 def _finish(layout, schema, config, files, counts, ledger, applied, skipped, validate, make_zip, note):
@@ -68,7 +110,8 @@ def _errors(case: Mapping, schema: Mapping) -> list[dict]:
         error = {"path": path, "check": check}
         if rest:
             error["rule_id"] = rest[0]
-        error["message"] = rules.get(rest[0]) if rest and rules.get(rest[0]) else f"{check} check failed on {path}"
+        error["message"] = (rules.get(rest[0]) if rest and rules.get(rest[0])
+                            else MESSAGES.get(check, f"{check} check failed on {path}"))
         out.append(error)
     return out
 
@@ -116,26 +159,30 @@ def run_api(schema, config, out_dir, stages, make_zip, note: Callable[[str], Non
     ok_cases = [c for c in singles + batch if c["expected_status"] == 201]
     templates = iter(_success_bodies(schema, config, response_entity, len(ok_cases)))
     ok_body = {c["case_id"]: _ok_response(c["body"], next(templates)) for c in ok_cases}
+    keys = {c["case_id"]: f"idem-{c['case_id']}" for c in singles}
+    key_of = lambda c: keys.get((c.get("envelope") or {}).get("replay_of") or c["case_id"], f"idem-{c['case_id']}")
 
     note("writing api files")
     data_dir = layout.data_dir
     writer_cases = []
     for c in singles:
-        status = c["expected_status"]
-        body = {"errors": _errors(c, schema)} if status == 422 else ok_body[c["case_id"]]
+        status, env = c["expected_status"], c.get("envelope") or {}
+        body = ok_body[c["case_id"]] if status == 201 else {"errors": _errors(c, schema)}
+        sent = malform(clean(c["body"]), env["malformed"]) if env.get("malformed") else clean(c["body"])
         writer_cases.append({
             "case_id": c["case_id"], "case_class": c["case_class"], "endpoint": c["endpoint"],
-            "request": {"method": method, "path": path, "headers": dict(HEADERS), "body": clean(c["body"])},
+            "request": {"method": method, "path": path, "headers": request_headers(c, config, key_of), "body": sent},
             "response": {"status": status, "headers": dict(HEADERS), "body": body},
             "expected_status": status, "expected_errors": c["expected_errors"], "config_rule_ids": c["config_rule_ids"]})
+    oversize = list(getattr(result, "batches", []))
     extra = [{k: c[k] for k in ("case_id", "endpoint", "case_class", "expected_status", "expected_errors",
-                                "config_rule_ids")} for c in batch + contract]
+                                "config_rule_ids")} for c in batch + oversize + contract]
     files = write_api_cases(data_dir, writer_cases, extra_outcomes=extra)
     if batch:
         results = []
         for index, c in enumerate(batch):
-            if c["expected_status"] == 422:
-                results.append({"index": index, "status": 422, "errors": _errors(c, schema)})
+            if c["expected_status"] != 201:
+                results.append({"index": index, "status": c["expected_status"], "errors": _errors(c, schema)})
                 continue
             ident = next((f for f in schema_entity(schema, response_entity)["primary_key"] or []), None)
             created = ok_body[c["case_id"]]
@@ -145,6 +192,13 @@ def run_api(schema, config, out_dir, stages, make_zip, note: Callable[[str], Non
             {"method": batch_method, "path": batch_path, "headers": dict(HEADERS),
              "body": {"items": [clean(c["body"]) for c in batch]}},
             {"status": 207, "headers": dict(HEADERS), "body": {"results": results}})
+    for n, big in enumerate(oversize):
+        suffix = "_oversize" if len(oversize) == 1 else f"_oversize{n + 1}"
+        files += write_api_batch(
+            data_dir,
+            {"method": batch_method, "path": batch_path, "headers": dict(HEADERS),
+             "body": {"items": [clean(b) for b in big["items"]]}},
+            {"status": 413, "headers": dict(HEADERS), "body": {"errors": _errors(big, schema)}}, suffix)
     if contract:
         files.append(write_contract_cases(data_dir, [
             {"case_id": c["case_id"], "case_class": c["case_class"],

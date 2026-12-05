@@ -4,10 +4,16 @@ Case ids: API-001.., BATCH-01#<index>, RSP-001... Each body carries only its sch
 layout(config)[request] bodies (singles first, then batch items), the response entity layout(config)[response].
 """
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .. import engine
+from ..adapters.rng import stream
+from ..defects import get
+from ..ledger import LedgerEntry
 from ..planner.allocate import Shortfall
+
+SPECIAL = ("IDEMPOTENCY_REPLAY", "BATCH_SIZE_VIOLATION")  # add whole cases or batches, so the engine does not see them
+DEFAULT_MAX_BATCH = 20
 
 
 @dataclass
@@ -15,21 +21,24 @@ class ApiResult:
     cases: list  # {case_id, endpoint, case_class, expected_status, expected_errors, config_rule_ids, entity, body}
     ledger: list
     shortfalls: list
+    batches: list = field(default_factory=list)  # oversize batches: {case_id, endpoint, items, expected_status, ...}
 
 
 def _groups(config) -> dict:
     """Which defect rules belong to singles, batch items and response cases."""
     batch = set(config.raw["api"].get("batch", {}).get("invalid_items_from", []))
     response = set(config.raw["api"].get("response_contract_cases", {}).get("invalid_from", []))
-    return {"single": [d for d in config.defects if d.id not in batch | response],
-            "batch": [d for d in config.defects if d.id in batch],
-            "response": [d for d in config.defects if d.id in response]}
+    usual = [d for d in config.defects if d.defect_id not in SPECIAL]
+    return {"single": [d for d in usual if d.id not in batch | response],
+            "batch": [d for d in usual if d.id in batch],
+            "response": [d for d in usual if d.id in response],
+            "special": [d for d in config.defects if d.defect_id in SPECIAL]}
 
 
 def _sizes(config) -> dict:
     api = config.raw["api"]
     groups = _groups(config)
-    invalid = {name: sum(d.count or 1 for d in rules) for name, rules in groups.items()}
+    invalid = {name: sum(d.count or 1 for d in rules) for name, rules in groups.items() if name != "special"}
     return {"single": api.get("valid_cases", 0) + invalid["single"],
             "batch": api.get("batch", {}).get("valid_items", 0) + invalid["batch"],
             "response": api.get("response_contract_cases", {}).get("valid", 0) + invalid["response"]}
@@ -89,6 +98,7 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
         for entry in entries:
             by_row.setdefault(id(entry.row), []).append(entry)
         for i, body in enumerate(out):
+            envelope = body.get("_envelope") or {}
             for tag in [k for k in body if k.startswith("_")]:  # the generator's row tags mean nothing for a request
                 del body[tag]
             body["_case_id"] = case_id(i)  # internal tag (build plan); writers never write _ keys
@@ -100,15 +110,64 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
             if group == "response":
                 status = "violates" if bad else "conforms"
             else:
-                status = 422 if bad else 201
+                status = (getattr(get(bad[0].defect_id), "status", 422) if bad else 201)
             cases.append({"case_id": case_id(i), "endpoint": where, "case_class": "invalid" if bad else "valid",
                           "expected_status": status,
                           "expected_errors": ";".join(_error(e) for e in bad),
                           "config_rule_ids": ";".join(e.config_rule_id for e in mine), "entity": entity,
-                          "body": body})
+                          "body": body, "envelope": envelope})
+    batches = []
+    if groups["special"]:
+        _special(groups["special"], config, request, cases, ledger, shortfalls, batches, batch_endpoint)
     for number, entry in enumerate(ledger, 1):
         entry.ledger_id = f"L{number:04d}"
-    return ApiResult(cases, ledger, shortfalls)
+    return ApiResult(cases, ledger, shortfalls, batches)
+
+
+def _special(rules, config, request, cases, ledger, shortfalls, batches, batch_endpoint) -> None:
+    """Replays of a valid request, and batches over the size limit. They add cases, so they run after the engine."""
+    valid = [c for c in cases if c["case_id"].startswith("API-") and c["case_class"] == "valid"]
+    singles = [c for c in cases if c["case_id"].startswith("API-")]
+    for rule in rules:
+        wanted = rule.count if rule.count is not None else 1
+        if rule.defect_id == "IDEMPOTENCY_REPLAY":
+            order = list(range(len(valid)))
+            stream(config.seed, "defects", "replay", rule.id).shuffle(order)
+            made = 0
+            for index in order[:wanted]:
+                original = valid[index]
+                new_id = f"API-{len(singles) + 1:03d}"
+                key_name = rule.params.get("header", "Idempotency-Key")
+                replay = {**copy.deepcopy(original), "case_id": new_id, "case_class": "invalid", "expected_status": 409,
+                          "expected_errors": f"headers.{key_name}:idempotency_replay", "config_rule_ids": rule.id,
+                          "envelope": {"replay_of": original["case_id"]}}
+                replay["body"]["_case_id"] = new_id
+                position = max(i for i, c in enumerate(cases) if c["case_id"].startswith("API-")) + 1
+                cases.insert(position, replay)
+                singles.append(replay)
+                ledger.append(LedgerEntry(rule.id, "bad", "IDEMPOTENCY_REPLAY", request, "idempotency_replay",
+                                          record_ref=new_id, record_position=new_id, field=f"headers.{key_name}",
+                                          original_value="", injected_value=f"same key as {original['case_id']}",
+                                          notes=f"same request and key as {original['case_id']}; expected 409"))
+                made += 1
+            if made < wanted:
+                shortfalls.append(Shortfall(rule.id, rule.defect_id, wanted, made, "not enough valid requests to replay"))
+        else:  # BATCH_SIZE_VIOLATION
+            limit = int((config.raw["api"].get("batch") or {}).get("max_items", DEFAULT_MAX_BATCH))
+            pool = [c["body"] for c in cases if c["case_class"] == "valid" and c["case_id"].startswith(("API-", "BATCH-"))]
+            if not pool:
+                shortfalls.append(Shortfall(rule.id, rule.defect_id, wanted, 0, "no valid request to fill a batch"))
+                continue
+            for n in range(wanted):
+                case_id = f"BATCH-{len(batches) + 2:02d}"
+                items = [copy.deepcopy(pool[i % len(pool)]) for i in range(limit + 1)]
+                batches.append({"case_id": case_id, "endpoint": batch_endpoint, "case_class": "invalid", "expected_status": 413,
+                                "expected_errors": "items:batch_size", "config_rule_ids": rule.id, "entity": request,
+                                "items": items, "limit": limit})
+                ledger.append(LedgerEntry(rule.id, "bad", "BATCH_SIZE_VIOLATION", request, "batch_size",
+                                          record_ref=case_id, record_position=case_id, field="items",
+                                          original_value=f"at most {limit}", injected_value=str(limit + 1),
+                                          notes=f"batch of {limit + 1} items; expected 413"))
 
 
 def _error(entry) -> str:

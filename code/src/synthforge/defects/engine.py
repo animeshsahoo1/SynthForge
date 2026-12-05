@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from . import apply
-from .defects import get, record, registered, relationship, rule, value  # noqa: F401  (subpackages register)
+from .defects import api, get, record, registered, relationship, rule, value  # noqa: F401  (subpackages register)
 from .defects.base import Context
 from .ledger.positions import finalise, retag
 from .planner import autotarget

@@ -88,12 +88,13 @@ def write_api_cases(data_dir: Path, cases: Iterable[Mapping[str, Any]],
 
 
 def write_api_batch(data_dir: Path, batch_request: Mapping[str, Any],
-                    batch_response: Mapping[str, Any] | None = None) -> list[FileInfo]:
+                    batch_response: Mapping[str, Any] | None = None, suffix: str = "") -> list[FileInfo]:
+    """batch_request.json and batch_response.json; ``suffix`` names further batches (``_oversize``)."""
     data_dir = Path(data_dir)
     items = len(((batch_request.get("body") or {}).get("items")) or [])
-    files = [_json_doc(data_dir / "batch_request.json", batch_request, items)]
+    files = [_json_doc(data_dir / f"batch_request{suffix}.json", batch_request, items)]
     if batch_response is not None:
-        files.append(_json_doc(data_dir / "batch_response.json", batch_response, items))
+        files.append(_json_doc(data_dir / f"batch_response{suffix}.json", batch_response, items))
     return files
 
 

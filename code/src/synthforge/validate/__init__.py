@@ -183,7 +183,7 @@ def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
 
     mode = _mode(out_dir, config)
     if mode == "api":
-        data, findings, files, found = validate_api(out_dir / "data", checked)
+        data, findings, files, found = validate_api(out_dir / "data", checked, config)
     elif mode == "pipeline":
         data, findings, files, found = validate_pipeline(
             out_dir / "data", checked, config,

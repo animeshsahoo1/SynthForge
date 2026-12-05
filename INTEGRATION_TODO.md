@@ -48,7 +48,7 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 ## D. Found while building the API (6 Dec)
 
 - [ ] **Module 4 (rules):** `samples/api/hotel_bookings.canonical.json` (Neha) uses rule types the rules module does not have: `max_duration_days`, `max_sum`, `status_dependent`, `derived_date_diff_days`, `currency_scale`. The API demo uses `hotel_bookings_core.canonical.json` (only `compare`) until they exist
-- [ ] **Module 2 (defects):** `samples/api/api_hotel_bookings_negative.json` uses defect ids the engine does not have: `ARRAY_DUPLICATE_ITEMS`, `UNKNOWN_FIELD`, `MALFORMED_JSON`, `WRONG_CONTENT_TYPE`, `MISSING_REQUIRED_HEADER`, `IDEMPOTENCY_REPLAY`, `BATCH_SIZE_VIOLATION`, `RESPONSE_CONTRACT_BREAK`. `samples/api/config.json` is the runnable subset
+- [x] **Module 2 (defects):** the 8 API-mode bonus defects are built (`ARRAY_DUPLICATE_ITEMS`, `UNKNOWN_FIELD`, `MALFORMED_JSON`, `WRONG_CONTENT_TYPE`, `MISSING_REQUIRED_HEADER`, `IDEMPOTENCY_REPLAY`, `BATCH_SIZE_VIOLATION`, `RESPONSE_CONTRACT_BREAK`): catalog, engine, API runner, validator, 54 tests. Not done: `RESPONSE_CONTRACT_BREAK` variant `derived_mismatch` (needs the derived rule types); envelope defects only on single requests (not batch items)
 - [ ] Our own fictional pipeline and form samples: `samples/pipeline/` and `samples/form/` hold interim copies of the organisers' schemas and P03/P05 configs
 - [ ] The privacy gate blocks CSV *templates* (rows of sample values); only CSV data dictionaries pass, so the template importer is reachable from code only
 - [ ] UI "Parquet" and the runner: the runner records unsupported formats in `skipped_formats`; the API does not show this yet

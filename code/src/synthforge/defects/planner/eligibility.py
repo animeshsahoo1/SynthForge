@@ -13,7 +13,12 @@ TYPES = {
     "ILLEGAL_CHARACTERS": {"string", "text"},
     "INVALID_ENUM": {"category", "array", "string"},
     "VALUE_OUTLIER": {"integer", "decimal"},
+    "ARRAY_DUPLICATE_ITEMS": {"array"},
 }
+API_ONLY = {"ARRAY_DUPLICATE_ITEMS", "UNKNOWN_FIELD", "MALFORMED_JSON", "WRONG_CONTENT_TYPE", "MISSING_REQUIRED_HEADER",
+            "RESPONSE_CONTRACT_BREAK"}
+ENTITY_WIDE = {"DUPLICATE_RECORD", "DUPLICATE_KEY", "ORPHAN_RECORD", "UNKNOWN_FIELD", "MALFORMED_JSON",
+               "WRONG_CONTENT_TYPE", "MISSING_REQUIRED_HEADER", "RESPONSE_CONTRACT_BREAK"}
 REQUIRED_ONLY = {"NULL_VALUE", "BLANK_VALUE", "MISSING_FIELD"}
 NO_ABSENT_KEYS = {"csv", "xlsx"}
 
@@ -57,8 +62,10 @@ def reason_never(schema, config, planned) -> str | None:
         if not any(r["rule_id"] == planned.rule and r["entity"] == entity.name for r in schema.rules):
             return f"schema has no rule {planned.rule!r} on {entity.name}"
         return None
+    if defect in API_ONLY and getattr(config, "mode", "api") != "api":
+        return f"{defect} needs API mode"
     if planned.field is None:
-        return None if defect in ("DUPLICATE_RECORD", "DUPLICATE_KEY", "ORPHAN_RECORD") else "target names no field"
+        return None if defect in ENTITY_WIDE else "target names no field"
     try:
         f = entity.field(planned.field)
     except KeyError as error:
@@ -82,6 +89,8 @@ def reason_never(schema, config, planned) -> str | None:
         return "field has no pattern"
     if defect == "EXCESSIVE_LENGTH" and f.max_length is None:
         return "field has no max_length"
+    if defect == "ARRAY_DUPLICATE_ITEMS" and not f.unique_items:
+        return "the array does not require unique items"
     if defect == "INVALID_ENUM" and not (f.enum or (f.items and f.items.enum)):
         return "field has no enumeration"
     if defect == "OUT_OF_RANGE":
