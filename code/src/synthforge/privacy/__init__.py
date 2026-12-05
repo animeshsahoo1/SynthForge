@@ -7,7 +7,8 @@ check_upload(text, filename=None) -> GateResult
 Blocks: oversized files, SQL with data statements (INSERT / COPY / VALUES / LOAD DATA),
 JSON that holds records instead of a definition, CSV that is not a data dictionary,
 confidentiality labels, credentials, and real-looking personal values
-(non-reserved emails, Luhn-valid card numbers, SSN-style numbers).
+(non-reserved emails, Luhn-valid card numbers, SSN-style numbers, and Indian identifiers:
+PAN, Aadhaar with its Verhoeff check, +91 mobile numbers, GSTIN, IBAN, UPI ids; IFSC warns).
 Warns: sensitive field names (ssn, password, card_number, iban, salary...), which are
 allowed as fictional definitions but worth a second look.
 
@@ -103,7 +104,69 @@ _SSN = re.compile(r"(?<![\d-])(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?
 _CARD = re.compile(r"(?<![\d])(?:\d[ -]?){12,18}\d(?![\d])")
 _SENSITIVE_NAMES = re.compile(
     r"(?i)\b(ssn|social_security(_number)?|tax_id|national_id|passport(_no|_number)?|password|passwd|"
-    r"card_number|card_no|pan|cvv|cvc|iban|account_number|routing_number|salary|date_of_birth|dob)\b")
+    r"card_number|card_no|pan|pan_no|pan_number|aadhaar(_no|_number)?|aadhar(_no|_number)?|gstin|ifsc|"
+    r"upi_id|vpa|cvv|cvc|iban|account_number|routing_number|salary|date_of_birth|dob)\b")
+
+# Indian identifiers. Each is strict (official shape plus check digit where one exists) to avoid false alarms.
+_PAN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{3}[ABCFGHLJPTK][A-Z]\d{4}[A-Z](?![A-Za-z0-9])")
+_AADHAAR_GROUPED = re.compile(r"(?<![\d-])[2-9]\d{3}([ -])\d{4}\1\d{4}(?![\d-])")
+_AADHAAR_PLAIN = re.compile(r"(?<!\d)[2-9]\d{11}(?!\d)")
+_AADHAAR_WORD = re.compile(r"(?i)aadhaa?r|uidai|(?<![a-z])uid(?![a-z])")   # also aadhaar_no, uid_number
+_IN_MOBILE = re.compile(r"(?<![\d+])(?:\+91|0091)[ -]?([6-9]\d{4})[ -]?(\d{5})(?!\d)")
+_GSTIN = re.compile(r"(?<![A-Za-z0-9])\d{2}[A-Z]{3}[ABCFGHLJPTK][A-Z]\d{4}[A-Z][1-9A-Z]Z[0-9A-Z](?![A-Za-z0-9])")
+_IFSC = re.compile(r"(?<![A-Za-z0-9])[A-Z]{4}0[A-Z0-9]{6}(?![A-Za-z0-9])")
+_IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![A-Za-z0-9])")
+_UPI = re.compile(r"(?i)(?<![\w.@-])[\w.\-]{2,}@(okaxis|oksbi|okhdfcbank|okicici|ybl|ibl|axl|paytm|apl|upi|"
+                  r"waicici|wahdfcbank|waaxis|wasbi|axisbank|icici|hdfcbank|sbi|kotak|airtel|freecharge)(?![\w.])")
+# Documentation examples published by the IBAN standard: fictional, so allowed.
+_EXAMPLE_IBANS = {"GB82WEST12345698765432", "DE89370400440532013000", "GB29NWBK60161331926819",
+                  "FR1420041010050500013M02606"}
+
+_VERHOEFF_D = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
+    [3, 4, 0, 1, 2, 8, 9, 5, 6, 7], [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3], [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
+    [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]]
+_VERHOEFF_P = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 5, 7, 6, 2, 8, 3, 0, 9, 4], [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
+    [8, 9, 1, 6, 0, 4, 3, 5, 2, 7], [9, 4, 5, 3, 1, 2, 6, 8, 7, 0], [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8]]
+
+
+def verhoeff_ok(digits: str) -> bool:
+    """Aadhaar check digit (Verhoeff)."""
+    c = 0
+    for i, ch in enumerate(reversed(digits)):
+        c = _VERHOEFF_D[c][_VERHOEFF_P[i % 8][int(ch)]]
+    return c == 0
+
+
+_GST_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def gstin_ok(gstin: str) -> bool:
+    """GSTIN check character (mod 36 over the first 14 characters)."""
+    total = 0
+    for i, ch in enumerate(gstin[:14]):
+        product = _GST_CHARS.index(ch) * (2 if i % 2 else 1)
+        total += product // 36 + product % 36
+    return _GST_CHARS[(36 - total % 36) % 36] == gstin[14]
+
+
+_IBAN_LENGTHS = {"AD": 24, "AE": 23, "AT": 20, "BE": 16, "BH": 22, "CH": 21, "CY": 28, "CZ": 24, "DE": 22,
+                 "DK": 18, "EE": 20, "ES": 24, "FI": 18, "FR": 27, "GB": 22, "GR": 27, "HR": 21, "HU": 28,
+                 "IE": 22, "IL": 23, "IT": 27, "LU": 20, "MT": 31, "NL": 18, "NO": 15, "PL": 28, "PT": 25,
+                 "QA": 29, "RO": 24, "SA": 24, "SE": 24, "SI": 19, "SK": 24, "TR": 26}
+
+
+def iban_ok(iban: str) -> bool:
+    """IBAN: known country length and the mod-97 check."""
+    iban = iban.replace(" ", "")
+    if _IBAN_LENGTHS.get(iban[:2]) != len(iban):
+        return False
+    moved = iban[4:] + iban[:4]
+    return int("".join(str(int(ch, 36)) for ch in moved)) % 97 == 1
+
 
 
 def luhn_ok(digits: str) -> bool:
@@ -228,11 +291,56 @@ def _scan_content(text: str, issues: list[Issue]) -> None:
             issues.append(Issue("personal_value", "Found a number that passes the card-number check (Luhn).",
                                 _line_of(text, m.start())))
             break
+    _scan_indian_ids(text, issues)
     names = sorted({m.group().lower() for m in _SENSITIVE_NAMES.finditer(text)})
     if names:
         issues.append(Issue("sensitive_field_name", "Sensitive field names found: " + ", ".join(names)
                             + ". Allowed for fictional definitions; values will be generated, never copied.",
                             severity="warn"))
+
+
+def _first(text: str, pattern: re.Pattern, keep) -> re.Match | None:
+    for m in pattern.finditer(text):
+        if keep(m):
+            return m
+    return None
+
+
+def _line_text(text: str, index: int) -> str:
+    start = text.rfind("\n", 0, index) + 1
+    end = text.find("\n", index)
+    return text[start:] if end < 0 else text[start:end]
+
+
+def _scan_indian_ids(text: str, issues: list[Issue]) -> None:
+    def block(m: re.Match | None, what: str, advice: str) -> None:
+        if m:
+            issues.append(Issue("personal_value", f"Found what looks like {what} ({_mask(m.group())}). {advice}",
+                                _line_of(text, m.start())))
+
+    gstins = [m for m in _GSTIN.finditer(text) if gstin_ok(m.group())]
+    inside_gstin = {(m.start() + 2, m.start() + 12) for m in gstins}
+    block(_first(text, _PAN, lambda m: (m.start(), m.end()) not in inside_gstin),
+          "a PAN (Indian tax id)", "Use a made-up pattern or a generated value instead.")
+    block(gstins[0] if gstins else None, "a GSTIN (Indian business tax id)", "Use a generated value instead.")
+
+    def aadhaar(m: re.Match) -> bool:
+        digits = re.sub(r"\D", "", m.group())
+        return len(set(digits)) > 2 and verhoeff_ok(digits)
+
+    m = _first(text, _AADHAAR_GROUPED, aadhaar) or _first(
+        text, _AADHAAR_PLAIN, lambda m: aadhaar(m) and bool(_AADHAAR_WORD.search(_line_text(text, m.start()))))
+    block(m, "an Aadhaar number (passes its check digit)", "Never put real identity numbers in a definition.")
+    block(_first(text, _IN_MOBILE, lambda m: len(set(m.group(1) + m.group(2))) > 2),
+          "an Indian mobile number", "Use the fictional +1-555-0100 to +1-555-0199 range.")
+    block(_first(text, _IBAN, lambda m: m.group().replace(" ", "") not in _EXAMPLE_IBANS and iban_ok(m.group())),
+          "an IBAN (passes its check digits)", "Use a documentation example or a generated value.")
+    block(_first(text, _UPI, lambda m: True), "a UPI payment id", "Use a generated value instead.")
+    m = _IFSC.search(text)
+    if m:
+        issues.append(Issue("bank_code", "Found what looks like an IFSC bank branch code. Branch codes are public, "
+                            "but check this is not copied from real account data.",
+                            _line_of(text, m.start()), severity="warn"))
 
 
 # --------------------------------------------------------------------------- entry point
@@ -260,4 +368,5 @@ def check_upload(text: str | bytes, filename: str | None = None) -> GateResult:
     return result
 
 
-__all__ = ["check_upload", "GateResult", "Issue", "detect_kind", "luhn_ok", "max_bytes"]
+__all__ = ["check_upload", "GateResult", "Issue", "detect_kind", "luhn_ok", "verhoeff_ok", "gstin_ok",
+           "iban_ok", "max_bytes"]
