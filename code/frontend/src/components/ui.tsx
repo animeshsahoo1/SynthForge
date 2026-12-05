@@ -169,7 +169,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
   return (
     <span className="relative inline-flex" onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)} onFocus={() => setShow(true)} onBlur={() => setShow(false)} onKeyDown={(e) => e.key === 'Escape' && setShow(false)} aria-describedby={show ? id : undefined}>
       {children}
-      {show && <span id={id} role="tooltip" className="absolute bottom-full left-1/2 z-40 mb-1 w-max max-w-64 -translate-x-1/2 rounded bg-primary px-2 py-1 text-xs text-primary-ink shadow">{text}</span>}
+      {show && <span id={id} role="tooltip" className="absolute bottom-full left-1/2 z-40 mb-1 w-max max-w-72 -translate-x-1/2 whitespace-normal rounded bg-primary px-2 py-1 text-left text-xs font-normal text-primary-ink shadow">{text}</span>}
     </span>
   );
 }

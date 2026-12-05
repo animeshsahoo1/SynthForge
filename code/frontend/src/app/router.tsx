@@ -2,6 +2,7 @@ import { createHashRouter, createMemoryRouter, type RouteObject } from 'react-ro
 import { IndexRedirect, NotFound, Shell, StepGuard } from './Shell';
 import { StartPage } from '@/features/StartPage';
 import { SchemaPage } from '@/features/schema/SchemaPage';
+import { CleanPreviewPage } from '@/features/clean/CleanPreviewPage';
 import { StepPlaceholder } from '@/features/StepPlaceholder';
 import { Foundation } from '@/features/Foundation';
 
@@ -14,7 +15,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/', element: <IndexRedirect /> },
       { path: '/start', element: g('start', <StartPage />) },
       { path: '/schema', element: g('schema', <SchemaPage />) },
-      { path: '/clean-preview', element: g('clean-preview', <StepPlaceholder id="clean-preview" checkpoint="checkpoint 4" />) },
+      { path: '/clean-preview', element: g('clean-preview', <CleanPreviewPage />) },
       { path: '/scenario', element: g('scenario', <StepPlaceholder id="scenario" checkpoint="checkpoint 5" />) },
       { path: '/defect-preview', element: g('defect-preview', <StepPlaceholder id="defect-preview" checkpoint="checkpoint 6" />) },
       { path: '/generate', element: g('generate', <StepPlaceholder id="generate" checkpoint="checkpoint 7" />) },
