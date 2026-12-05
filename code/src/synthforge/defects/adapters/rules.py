@@ -10,8 +10,17 @@ OPERATORS = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operat
 
 
 def _status_cases(rule, row):
-    status = value_at(row, rule["field"])
-    return [case for case in rule["cases"] if status in case.get("in", [])]
+    from synthforge.rules import status_shape
+
+    field, cases = status_shape(rule)
+    status = value_at(row, field)
+    return [case for case in cases if status in case.get("in", [])]
+
+
+def _shape(rule):
+    from synthforge.rules import status_shape
+
+    return status_shape(rule)
 
 
 def _status_broken(rule, row) -> bool:
@@ -29,7 +38,7 @@ def _status_broken(rule, row) -> bool:
 def _status_optional(rule) -> set:
     """Fields of a status_dependent rule that may be empty in a valid row."""
     names = set()
-    for case in rule["cases"]:
+    for case in _shape(rule)[1]:
         names |= set(case.get("required", [])) | set(case.get("empty", [])) | set(case.get("allowed", {}))
     return names
 
@@ -37,8 +46,9 @@ def _status_optional(rule) -> set:
 def involved(rule: dict) -> list:
     kind = rule["type"]
     if kind == "status_dependent":
-        names = [rule["field"]]
-        for case in rule["cases"]:
+        field, cases = _shape(rule)
+        names = [field]
+        for case in cases:
             names += [*case.get("required", []), *case.get("empty", []), *case.get("allowed", {})]
         return list(dict.fromkeys(names))
     if kind == "compare":
@@ -167,8 +177,8 @@ def _candidates(rule, row, entity, schema, rng, children):
                     if other not in values:
                         yield name, other
                         break
-        status = rule["field"]
-        for case in rule["cases"]:  # a status whose case this row breaks
+        status, cases = _shape(rule)
+        for case in cases:  # a status whose case this row breaks
             for value in case["in"]:
                 if value != value_at(row, status) and _status_broken(rule, {**row, status: value}):
                     yield status, value

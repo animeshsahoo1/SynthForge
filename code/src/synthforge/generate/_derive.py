@@ -51,8 +51,14 @@ def _status_dependent(entity: Entity, rule: Rule, row: dict, rng: random.Random)
     """Fill required fields, empty the ones that must be empty, keep allowed fields inside their list."""
     from .values import make_value
 
-    status = row.get(rule.field)
-    for case in rule.cases:
+    from synthforge.rules import definition_problem, status_shape
+
+    raw = rule.model_dump()
+    if definition_problem(raw):  # a malformed rule is reported by the validator, not applied
+        return
+    field, cases = status_shape(raw)
+    status = row.get(field)
+    for case in cases:
         if status not in case.get("in", []):
             continue
         for name in case.get("required", []):

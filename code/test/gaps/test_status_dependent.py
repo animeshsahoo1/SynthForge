@@ -173,3 +173,29 @@ def test_validator_flags_a_hand_made_break(tmp_path):
     report = validate(res.pack_root, SCHEMA, cfg, write=False)
     text = json.dumps(report)
     assert "rule:R01" in text
+
+
+# ------------------------------------------------------------------ short form
+
+SHORT = {"rule_id": "R02", "type": "status_dependent", "entity": "m", "field": "kwh",
+         "when": {"field": "status", "in": ["OUTAGE"]}, "value": 0}
+METER = {"schema_id": "m", "schema_version": "1", "relationships": [], "rules": [SHORT], "entities": [{
+    "name": "m", "primary_key": ["id"], "fields": [
+        {"name": "id", "type": "uuid", "required": True},
+        {"name": "status", "type": "category", "required": True, "enum": ["OK", "OUTAGE"]},
+        {"name": "kwh", "type": "integer", "required": True, "min": 0, "max": 99}]}]}
+
+
+def test_short_form_everywhere(tmp_path):
+    assert rules.definition_problem(SHORT) is None and rules.fields_used(SHORT) == ["status", "kwh"]
+    assert rules.check(SHORT, {"status": "OUTAGE", "kwh": 0}) and not rules.check(SHORT, {"status": "OUTAGE", "kwh": 3})
+    assert rules.check(SHORT, {"status": "OK", "kwh": 3})
+    cfg = {"config_id": "M", "schema": {"path": "m"}, "seed": 1, "volume": {"m": 200}, "outputs": {"formats": ["json"]}}
+    rows = list(generate(METER, cfg, "m"))
+    assert all(r["kwh"] == 0 for r in rows if r["status"] == "OUTAGE") and any(r["kwh"] for r in rows)
+    assert check_rows(Schema.model_validate(METER), {"m": rows}, Config.model_validate(cfg)) == []
+    cfg["defects"] = [{"id": "D1", "defect_id": "INCONSISTENT_FIELD_COMBINATION", "target": {"entity": "m", "rule": "R02"},
+                       "count": 6}]
+    res = run(METER, cfg, tmp_path / "p", default_stages(validate=lambda root: validate(root, METER, cfg)))
+    summary = res.manifest["results"]["summary"]
+    assert res.ledger_rows == 6 and (summary["status"], summary["missed_defects"], summary["unexplained_findings"]) == ("PASS", 0, 0)

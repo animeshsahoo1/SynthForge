@@ -54,7 +54,7 @@
     {"rule_id": "R01", "entity": "booking_request", "type": "compare", "left": "check_out", "operator": ">", "right": "check_in", "description": "check_out is after check_in."},
     {"rule_id": "R02", "entity": "booking_request", "type": "max_duration_days", "start": "check_in", "end": "check_out", "value": 30, "description": "A stay is at most 30 nights."},
     {"rule_id": "R03", "entity": "booking_request", "type": "max_sum", "fields": ["adults", "children"], "value": 5, "description": "adults + children is at most 5."},
-    {"rule_id": "R04", "entity": "booking_request", "type": "status_dependent", "field": "children", "when": {"field": "room_type", "in": ["SINGLE"]}, "value": 0, "description": "SINGLE rooms take no children."},
+    {"rule_id": "R04", "entity": "booking_request", "type": "status_dependent", "field": "room_type", "cases": [{"in": ["SINGLE"], "allowed": {"children": [0]}}], "description": "SINGLE rooms take no children."},
     {"rule_id": "R05", "entity": "booking_confirmation", "type": "derived_date_diff_days", "target": "nights", "start": "check_in", "end": "check_out", "description": "nights equals check_out minus check_in."},
     {"rule_id": "R06", "entity": "booking_confirmation", "type": "derived_product", "target": "total_price", "operands": ["nights", "nightly_rate"], "description": "total_price equals nights x nightly_rate."},
     {"rule_id": "R07", "entity": "booking_confirmation", "type": "currency_scale", "field": "total_price", "currency_field": "currency", "scales": {"JPY": 0, "USD": 2, "EUR": 2, "GBP": 2}, "description": "Amounts use the currency's minor-unit scale."}

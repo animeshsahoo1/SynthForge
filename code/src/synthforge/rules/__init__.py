@@ -98,10 +98,20 @@ def _expected(rule, row, children, scale):
         return None
 
 
+def status_shape(rule):
+    """(status field, cases) of a status_dependent rule. Also accepts the short form
+    ``{"field": "kwh", "when": {"field": "status", "in": ["OUTAGE"]}, "value": 0}`` (kwh is 0 during OUTAGE)."""
+    if "cases" not in rule and isinstance(rule.get("when"), dict) and "value" in rule:
+        when = rule["when"]
+        return when.get("field"), [{"in": list(when.get("in", [])), "allowed": {rule.get("field"): [rule["value"]]}}]
+    return rule.get("field"), rule.get("cases")
+
+
 def status_cases(rule, row):
     """The cases of a status_dependent rule that apply to row."""
-    status = row.get(rule["field"])
-    return [case for case in rule["cases"] if status in case.get("in", [])]
+    field, cases = status_shape(rule)
+    status = row.get(field)
+    return [case for case in cases if status in case.get("in", [])]
 
 
 def status_problems(rule, row):
@@ -116,8 +126,9 @@ def status_problems(rule, row):
 
 
 def _status_fields(rule):
-    names = [rule["field"]]
-    for case in rule["cases"]:
+    field, cases = status_shape(rule)
+    names = [field]
+    for case in cases:
         names += list(case.get("required", [])) + list(case.get("empty", [])) + list(case.get("allowed", {}))
     return list(dict.fromkeys(names))
 
@@ -180,8 +191,8 @@ def _violate(rule, row, children=None, scale=2):
             for name in case.get("required", []):  # a required value removed
                 original, row[name] = row[name], None
                 return name, original, None
-        status = rule["field"]
-        for case in rule["cases"]:  # or a status whose case this row breaks
+        status, cases = status_shape(rule)
+        for case in cases:  # or a status whose case this row breaks
             for value in case["in"]:
                 if value != row.get(status) and status_problems(rule, {**row, status: value}):
                     original, row[status] = row[status], value
@@ -273,9 +284,9 @@ def definition_problem(rule, relationships=()):
 
 
 def _status_definition_problem(rule):
-    if not isinstance(rule.get("field"), str):
+    field, cases = status_shape(rule)
+    if not isinstance(field, str):
         return "missing field"
-    cases = rule.get("cases")
     if not isinstance(cases, list) or not cases:
         return "missing cases"
     for n, case in enumerate(cases):
@@ -291,7 +302,7 @@ def _status_definition_problem(rule):
             return f"cases[{n}].allowed must map field names to non-empty value lists"
         if set(case.get("required", [])) & set(case.get("empty", [])):
             return f"cases[{n}]: a field cannot be both required and empty"
-        if rule["field"] in set(case.get("required", [])) | set(case.get("empty", [])) | set(allowed):
+        if field in set(case.get("required", [])) | set(case.get("empty", [])) | set(allowed):
             return f"cases[{n}] constrains the status field itself"
     return None
 

@@ -263,6 +263,8 @@ def _fields_used_by_rules(schema: Schema, entity: str) -> set[str]:
         when = extra.get("when")
         if isinstance(when, dict) and isinstance(when.get("field"), str):
             used.add(when["field"])
+        if rule.type == "status_dependent" and "cases" not in extra and isinstance(extra.get("field"), str):
+            used.add(extra["field"])  # short form: the constrained field
         for case in extra.get("cases", []) if isinstance(extra.get("cases"), list) else []:
             if isinstance(case, dict):
                 used.update(n for n in [*case.get("required", []), *case.get("allowed", {})] if isinstance(n, str))
