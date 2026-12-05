@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +21,8 @@ from synthforge.privacy import check_upload
 from synthforge.schema_service import SchemaImportError, import_schema
 from synthforge.schema_service import load_canonical
 
+from synthforge.store import FILE_FORMAT, ConfigStore, StoreError
+
 from . import previews
 from .report import ui_report
 from .jobs import Jobs
@@ -26,6 +31,7 @@ from .samples import MODES, SampleMissing, base_config, sample_schema
 from .scenario import build_config, catalog, main_entity, profiles, scenario_from_config, volumes
 
 STATIC = Path(__file__).parent / "static"
+STORE_DIR = Path(os.environ.get("SYNTHFORGE_STORE_DIR") or Path(tempfile.gettempdir()) / "synthforge_configs")
 MODE_OF = {"etl": "dataset", "form": "dataset", "pipeline": "pipeline", "api": "api"}
 BLOCK_ORDER = {"credential": 0, "label": 1, "size_limit": 2, "encoding": 3}  # the clearest reason first
 RULE_OF_CHECK = {"credential": "no-credentials", "label": "no-confidential-labels", "size_limit": "upload-size-limit",
@@ -135,9 +141,10 @@ def _run_guard(fn, *args):
 
 # ---- app ------------------------------------------------------------------------------------------
 
-def create_app() -> FastAPI:
+def create_app(store_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="SynthForge", version="1.0.0")
     jobs = Jobs()
+    store = ConfigStore(store_dir or STORE_DIR)
     api = APIRouter(prefix="/api")
 
     @app.exception_handler(ApiProblem)
@@ -218,7 +225,7 @@ def create_app() -> FastAPI:
     def start_run(body: dict):
         mode, schema, config = _prepare(body)
         total = sum(volumes(schema, config).values())
-        job = jobs.start(mode, schema, config, total)
+        job = jobs.start(mode, schema, config, total, request=copy.deepcopy(body))
         return {"runId": job.id, "startedAt": int(job.started * 1000)}
 
     def _job(run_id: str):
@@ -278,6 +285,95 @@ def create_app() -> FastAPI:
         if not job.zip.is_file():
             raise ApiProblem(404, "zip-missing", "This run has no ZIP.")
         return FileResponse(job.zip, media_type="application/zip", filename=f"{job.id}.zip")
+
+    # -- rerun and compare -------------------------------------------------------------------
+    @api.post("/runs/{run_id}/rerun")
+    def rerun(run_id: str, body: dict | None = None):
+        """Run the same request again (identical files expected), or with another seed (an intentionally varied dataset)."""
+        job = _job(run_id)
+        if job.request is None:
+            raise ApiProblem(409, "cannot-rerun", "This run has no saved request to repeat.")
+        again = copy.deepcopy(job.request)
+        seed = (body or {}).get("seed")
+        if seed not in (None, ""):
+            again["scenario"]["seed"] = str(seed)
+        mode, schema, config = _prepare(again)
+        started = jobs.start(mode, schema, config, sum(volumes(schema, config).values()), request=again)
+        return {"runId": started.id, "startedAt": int(started.started * 1000), "rerunOf": run_id, "varied": seed not in (None, "")}
+
+    @api.get("/runs/{a}/compare/{b}")
+    def compare(a: str, b: str):
+        """Whether two finished runs wrote byte-identical files (the SHA-256 values of their manifests)."""
+        left, right = _finished(a), _finished(b)
+        hashes = lambda job: {o["path"]: o.get("sha256") for o in json.loads((output_dir(job) / "manifest.json").read_text(encoding="utf-8")).get("outputs", [])}
+        la, lb = hashes(left), hashes(right)
+        rows = [{"path": p, "a": la.get(p), "b": lb.get(p), "same": la.get(p) is not None and la.get(p) == lb.get(p)} for p in sorted(set(la) | set(lb))]
+        seeds = [str((j.config or {}).get("seed")) for j in (left, right)]
+        return {"a": a, "b": b, "seedA": seeds[0], "seedB": seeds[1], "identical": bool(rows) and all(r["same"] for r in rows),
+                "same": sum(r["same"] for r in rows), "different": sum(not r["same"] for r in rows), "files": rows}
+
+    # -- saved configurations ----------------------------------------------------------------
+    def _storing(fn, *args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except StoreError as exc:
+            raise ApiProblem(404 if exc.code.endswith("not-found") else 422, exc.code, str(exc))
+
+    def _valid_schema(schema):
+        try:
+            return load_canonical(schema).model_dump(mode="json", exclude_none=True)
+        except SchemaImportError as exc:
+            raise ApiProblem(422, "invalid-schema", "The schema is not valid.", exc.problems)
+
+    @api.get("/configs")
+    def configs_list():
+        return {"configs": store.list()}
+
+    @api.post("/configs")
+    def configs_save(body: dict):
+        record = _storing(store.save, body.get("name"), body.get("mode"), _valid_schema(body.get("schema") or {}), body.get("scenario"),
+                          config_id=body.get("id"), note=body.get("note", ""))
+        return {k: v for k, v in record.items() if k not in ("schema", "scenario")}
+
+    @api.get("/configs/{config_id}")
+    def configs_get(config_id: str, version: int | None = None):
+        return _storing(store.get, config_id, version)
+
+    @api.get("/configs/{config_id}/versions")
+    def configs_versions(config_id: str):
+        return {"versions": _storing(store.versions, config_id)}
+
+    @api.post("/configs/{config_id}/clone")
+    def configs_clone(config_id: str, body: dict | None = None):
+        body = body or {}
+        record = _storing(store.clone, config_id, body.get("name"), body.get("version"))
+        return {k: v for k, v in record.items() if k not in ("schema", "scenario")}
+
+    @api.delete("/configs/{config_id}")
+    def configs_delete(config_id: str):
+        _storing(store.delete, config_id)
+        return {}
+
+    @api.post("/configs/import")
+    def configs_import(body: dict):
+        """A configuration file made by "Download": read it as a new configuration (the privacy gate looks at it first)."""
+        text = body.get("text")
+        if not isinstance(text, str):
+            raise ApiProblem(400, "bad-request", "Expected {text}.")
+        gate = check_upload(text, "configuration.json")
+        blocking = [i for i in gate.issues if i.severity == "block" and i.check != "data_shaped"]
+        if blocking:
+            return {"ok": False, "rejection": {"code": blocking[0].check, "message": blocking[0].message,
+                                               "rule": RULE_OF_CHECK.get(blocking[0].check, "definitions-only")}}
+        try:
+            data = json.loads(text)
+        except ValueError as exc:
+            return {"ok": False, "rejection": {"code": "invalid-json", "message": f"Not valid JSON: {exc}", "rule": "parse"}}
+        if not isinstance(data, dict) or data.get("format") != FILE_FORMAT:
+            raise ApiProblem(422, "bad-config-file", "This is not a SynthForge configuration file.")
+        data = {**data, "schema": _valid_schema(data.get("schema") or {})}
+        record = _storing(store.import_file, data)
+        return {"ok": True, **{k: v for k, v in record.items() if k not in ("schema", "scenario")}}
 
     app.include_router(api)
 

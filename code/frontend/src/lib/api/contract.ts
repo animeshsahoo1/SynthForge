@@ -174,6 +174,28 @@ export type ImportResult = { ok: true; schema: CanonicalSchema; warnings: string
 
 export interface PreviewRequest { mode: ModeId; schema: CanonicalSchema; scenario: Scenario }
 
+/** A saved configuration (requirement 16): the mode, the schema and the scenario, with its history. */
+export interface ConfigOrigin { id: string; version: number; name: string }
+export interface ConfigSummary {
+  id: string; name: string; mode: ModeId; version: number; versions: number; updated_at: string; note: string;
+  parent: ConfigOrigin | null; entities: string[];
+}
+export interface SavedConfig {
+  id: string; name: string; mode: ModeId; version: number; created_at: string; note: string; parent: ConfigOrigin | null; hash: string;
+  schema: CanonicalSchema; scenario: Scenario;
+}
+export interface ConfigVersionInfo { version: number; created_at: string; note: string; hash: string }
+export interface SaveConfigRequest { id?: string; name: string; mode: ModeId; schema: CanonicalSchema; scenario: Scenario; note?: string }
+export interface SaveConfigResult { id: string; name: string; version: number; unchanged: boolean }
+export type ConfigImportResult = ({ ok: true } & ConfigSummary) | { ok: false; rejection: Rejection };
+
+/** A second run of the same request, and how its files compare with the first run's. */
+export interface RerunResult { runId: string; startedAt: number; rerunOf: string; varied: boolean }
+export interface RunComparison {
+  a: string; b: string; seedA: string; seedB: string; identical: boolean; same: number; different: number;
+  files: { path: string; a: string | null; b: string | null; same: boolean }[];
+}
+
 export interface SynthForgeApi {
   readonly source: DataSource;
   listModes(): Promise<ModeInfo[]>;
@@ -190,4 +212,13 @@ export interface SynthForgeApi {
   getResults(handle: RunHandle, mode: ModeId, scenario: Scenario): Promise<RunResults>;
   getQualityReport(handle: RunHandle, mode: ModeId): Promise<QualityReport>;
   getFile(handle: RunHandle, mode: ModeId, fileId: string): Promise<FileContent>;
+  listConfigs(): Promise<ConfigSummary[]>;
+  saveConfig(req: SaveConfigRequest): Promise<SaveConfigResult>;
+  getConfig(id: string, version?: number): Promise<SavedConfig>;
+  listConfigVersions(id: string): Promise<ConfigVersionInfo[]>;
+  cloneConfig(id: string, name?: string, version?: number): Promise<SaveConfigResult>;
+  deleteConfig(id: string): Promise<void>;
+  importConfig(text: string): Promise<ConfigImportResult>;
+  rerun(handle: RunHandle, seed?: string): Promise<RerunResult>;
+  compareRuns(a: string, b: string): Promise<RunComparison>;
 }

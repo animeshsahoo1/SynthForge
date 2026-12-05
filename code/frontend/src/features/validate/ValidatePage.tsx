@@ -5,6 +5,7 @@ import { Badge, Card, Skeleton } from '@/components/ui';
 import { EmptyState, ErrorState } from '@/components/feedback';
 import { IconCheck } from '@/components/icons';
 import { api } from '@/lib/api';
+import { RerunPanel } from '@/features/configs/RerunPanel';
 import { useDraft } from '@/state/draft';
 
 function Table({ caption, head, children }: { caption: string; head: string[]; children: ReactNode }) {
@@ -99,8 +100,9 @@ export function ValidatePage() {
               <dt className="text-muted">Seed</dt><dd className="font-mono">{String(r.reproducibility?.seed ?? r.seed ?? draft.scenario?.seed)}</dd>
               <dt className="text-muted">Rule</dt><dd>{r.reproducibility?.rerun_rule ?? 'The same configuration and seed give identical files.'}</dd>
             </dl>
-            <p className="mt-2 text-xs text-muted">A live rerun comparison needs the backend. Change the seed in the scenario and run again to see the files differ.</p>
           </PanelCard>
+
+          <RerunPanel />
         </>
       )}
     </StepFrame>

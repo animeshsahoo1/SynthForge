@@ -19,6 +19,7 @@ from synthforge.model import Config, Schema
 
 DATA = Path(__file__).resolve().parents[1] / "defects" / "data"
 BOUNDARY = "BOUNDARY_VALUE"
+NOT_BUILT = {"parquet"}   # skipped on purpose (BUILD_PLAN, 6 Dec): never shown, never requested
 MIX = (("bad_pct", "badPct"), ("anomaly_pct", "anomalyPct"), ("boundary_valid_pct", "boundaryPct"))
 
 
@@ -124,7 +125,7 @@ def scenario_from_config(config: Mapping, schema: Mapping) -> dict:
     scenario["defects"] = rules
     scenario["distributions"] = [{"key": key, **{k: v for k, v in dist.items() if v is not None}}
                                  for key, dist in (config.get("distributions") or {}).items()]
-    scenario["formats"] = list((config.get("outputs") or {}).get("formats") or ["csv", "json"])
+    scenario["formats"] = [f for f in ((config.get("outputs") or {}).get("formats") or ["csv", "json"]) if f not in NOT_BUILT]
     dr = config.get("date_range") or {}
     scenario["dateFrom"] = str(dr.get("start") or "2026-01-01")[:10]
     scenario["dateTo"] = str(dr.get("end") or "2026-12-31")[:10]
@@ -206,7 +207,7 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
                                 for d in scenario["distributions"] if d.get("key") and d.get("type")}
 
     outputs = dict(cfg.get("outputs") or {})
-    outputs["formats"] = list(scenario.get("formats") or outputs.get("formats") or ["csv", "json"])
+    outputs["formats"] = [f for f in (scenario.get("formats") or outputs.get("formats") or ["csv", "json"]) if f not in NOT_BUILT] or ["csv", "json"]
     cfg["outputs"] = outputs
 
     if cfg.get("date_range") and scenario.get("dateFrom") and scenario.get("dateTo"):

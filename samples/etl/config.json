@@ -34,7 +34,7 @@
     "loan_items.item_condition": { "type": "weighted", "weights": { "GOOD": 75, "WORN": 20, "DAMAGED": 5 } }
   },
   "outputs": {
-    "formats": ["csv", "json", "jsonl", "xml", "sql_insert", "parquet", "xlsx"],
+    "formats": ["csv", "json", "jsonl", "xml", "sql_insert", "xlsx"],
     "file_naming": "data/<format>/<entity>.<ext>"
   }
 }

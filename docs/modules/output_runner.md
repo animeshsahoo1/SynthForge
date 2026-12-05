@@ -42,7 +42,7 @@
 
 ## Limits
 
-- Parquet is not built (it needs the `pyarrow` package); requested formats that are not supported are listed in
+- Parquet is skipped on purpose (decision of 6 Dec: four formats are enough for requirement 11, and CSV, JSON, JSONL, SQL, XLSX and XML are built). A requested format that is not supported is listed in `skipped_formats` in the manifest.
   the manifest as `skipped_formats`.
 - XLSX: as in the samples, decimals are plain numbers and dates/timestamps are Excel dates; malformed dates, dates
   before 1900-03-01, integers of 16+ digits and decimals over 15 digits stay text (Excel would change them);

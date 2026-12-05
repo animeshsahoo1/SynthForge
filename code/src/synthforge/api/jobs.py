@@ -27,7 +27,8 @@ class Cancelled(Exception):
 
 
 class Job:
-    def __init__(self, mode: str, schema: Mapping, config: Mapping, rows_total: int):
+    def __init__(self, mode: str, schema: Mapping, config: Mapping, rows_total: int, request: Mapping | None = None):
+        self.request = request   # what the user sent (mode, schema, scenario): a rerun starts from it
         self.id = "run-" + uuid.uuid4().hex[:10]
         self.mode, self.schema, self.config, self.rows_total = mode, schema, config, rows_total
         self.state = "running"
@@ -83,8 +84,8 @@ class Jobs:
         self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="synthforge-run")
         self.jobs: dict[str, Job] = {}
 
-    def start(self, mode: str, schema: dict, config: dict, rows_total: int) -> Job:
-        job = Job(mode, schema, config, rows_total)
+    def start(self, mode: str, schema: dict, config: dict, rows_total: int, request: Mapping | None = None) -> Job:
+        job = Job(mode, schema, config, rows_total, request)
         self.jobs[job.id] = job
         RUNS_DIR.mkdir(parents=True, exist_ok=True)
         self.pool.submit(self._work, job)

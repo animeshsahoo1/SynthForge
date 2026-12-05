@@ -9,12 +9,13 @@ import { api, type DefectRule, type Scenario } from '@/lib/api';
 import { classOfDefect, preflight, resolveBudget, MIX_KEY, type MixClass } from '@/lib/budget';
 import { validateScenario } from '@/lib/validation';
 import { DistributionsPanel } from './DistributionsPanel';
+import { SaveBar } from '@/features/configs/SaveBar';
 import { useDraft } from '@/state/draft';
 import { useEnsureScenario } from '@/state/useScenario';
 
 const FORMATS = [
   { id: 'csv', label: 'CSV', required: true }, { id: 'json', label: 'JSON', required: true }, { id: 'jsonl', label: 'JSONL', required: true }, { id: 'sql_insert', label: 'SQL INSERT', required: true },
-  { id: 'xml', label: 'XML' }, { id: 'xlsx', label: 'XLSX' }, { id: 'parquet', label: 'Parquet' },
+  { id: 'xml', label: 'XML' }, { id: 'xlsx', label: 'XLSX' },
 ];
 const CLS: { id: MixClass; label: string; key: 'badPct' | 'anomalyPct' | 'boundaryPct' }[] = [
   { id: 'bad', label: 'Bad (must fail)', key: 'badPct' }, { id: 'anomaly', label: 'Anomaly (valid, flagged)', key: 'anomalyPct' }, { id: 'boundary_valid', label: 'Boundary (valid, must pass)', key: 'boundaryPct' },
@@ -140,6 +141,8 @@ export function ScenarioPage() {
               </div>
               {issues.find((i) => i.path === 'formats') && <p role="alert" className="text-[13px] text-bad">{issues.find((i) => i.path === 'formats')!.message}</p>}
             </PanelCard>
+
+            <SaveBar blocked={errors.length > 0} />
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start" aria-label="Budget and pre-flight">

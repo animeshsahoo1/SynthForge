@@ -17,7 +17,7 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 - [x] `GET /api/runs/{id}` (results), `/report`, `/files/{fileId}`, whole-pack ZIP (`zipUrl`)
 - [x] Report keys: the validator's report lacked `requested`, `requested_rows`, `class`, `violations_expected`, `cardinality`; `api/report.py` adds them for the UI (the pack file is unchanged)
 - [ ] Row-level progress (rows done / total) from the runner instead of stage names only
-- [ ] Rerun with SHA-256 comparison (`POST /api/runs/{id}/rerun`) and config save / clone / version (req 16, `store/`)
+- [x] Rerun with SHA-256 comparison (`POST /api/runs/{id}/rerun`, `GET /api/runs/{a}/compare/{b}`) and saved configurations: save, version, clone, delete, download as a file, open a file (req 16, `store/`, `GET/POST /api/configs`)
 - [x] API tests in `code/test/app/`
 
 ## B. Frontend (`code/frontend/`, Mrudani)
@@ -26,11 +26,11 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 - [x] Import report shown after an upload: what was guessed, and what the format could not hold (`ImportReport` in `ImportPanel.tsx`)
 - [x] Schema designer: relationship editor (parent, child, key fields, cardinality, optional parent) and rule editor (compare, product, sum of lines, conditional required, minimum age, maximum duration), with validation that mirrors the backend; renaming a field updates the keys and rules that use it (`RelationshipsPanel.tsx`, `RulesPanel.tsx`). Done by us, not Mrudani
 - [x] Scenario: distributions per field (uniform, normal, weighted, sequential, skewed) with an editor that offers only the kinds that fit the field's type and checks the settings the way the backend does (`DistributionsPanel.tsx`, `lib/distributions.ts`); the scenario carries them to the config (`api/scenario.py`)
-- [ ] Scenario: remove **Parquet** from the format list (skipped on purpose, see BUILD_PLAN decision 6 Dec)
+- [x] Parquet removed from the format list, the pre-flight warning, our sample configs and the profile copy; the server never offers or passes it on
 - [ ] Defect targeting by record position (req 9)
 - [ ] Pipeline and API mode settings (batch windows, endpoint, batch size): the `Scenario` type has no place for them yet
-- [ ] Config save, load, clone and version (req 16); config diff
-- [ ] Rerun button with hash comparison; whole-pack ZIP link; "copy as curl"
+- [x] Config save, load, clone and version (req 16): Save bar on the Scenario step, Saved configurations on the Start page. Not built: a side-by-side diff of two versions
+- [x] Rerun button with hash comparison (Validate step); whole-pack ZIP link is in Results. Not built: "copy as curl"
 - [ ] Binary downloads (XLSX): `getFile` reads the body as text, so use a download URL for binary files
 - [ ] Drop the fixture data from the production build once live mode works (`src/fixtures/sample/`, `fixtureApi.ts`); the build warns about a chunk over 500 kB
 - [x] Built UI copied into `code/src/synthforge/api/static/` (committed). Remaining: rebuild it after any frontend change
@@ -64,3 +64,5 @@ Still open: the UI offers Parquet, and the Import dropdown has only canonical JS
 Note: on the machine used on 6 Dec the UI test runner's default pool failed to start (`Vitest failed to find the current suite`, even with the code unchanged); `npx vitest run --pool=vmThreads` runs all 181 tests and passes.
 
 Distribution keys: the generator reads `entity.field`, or a bare `field` only in a one-entity schema. `samples/api/config.json` used bare keys in a two-entity schema, so its distributions were silently ignored; they are now `booking_request.<field>`. (The organisers' P04 config has the same bare keys.)
+
+Saved configurations live in `SYNTHFORGE_STORE_DIR` (default: a `synthforge_configs` folder in the system temp directory). In Docker, mount a volume there if they must survive a restart.

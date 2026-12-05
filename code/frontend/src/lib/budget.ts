@@ -90,7 +90,7 @@ export function preflight(s: Scenario, catalog: Catalog | undefined, schemaEntit
     else if (d.field && !e.fields.some((f) => f.name === d.field || d.field!.startsWith(`${f.name}.`))) w.push({ id: `rule-field-${d.id}`, severity: 'error', text: `Rule ${d.id} targets ${d.entity}.${d.field}, which is not in the schema.` });
   }
   const dirty = s.badPct > 0 || Object.values(s.entityMix ?? {}).some((m) => (m.badPct ?? 0) > 0);
-  for (const f of ['parquet', 'sql_insert']) if (dirty && s.formats.includes(f)) w.push({ id: `fmt-${f}`, severity: 'warn', text: `${f === 'parquet' ? 'Parquet' : 'SQL INSERT'} holds typed values only, so bad rows cannot be written there (FAQ Q26). Bad data goes to the text formats.` });
+  if (dirty && s.formats.includes('sql_insert')) w.push({ id: 'fmt-sql_insert', severity: 'warn', text: 'SQL INSERT holds typed values only, so bad rows cannot be written there (FAQ Q26). Bad data goes to the text formats.' });
   return w;
 }
 

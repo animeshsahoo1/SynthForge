@@ -11,7 +11,7 @@ export function adaptScenario(sc: Scenario, schema: CanonicalSchema): Scenario {
   for (const e of schema.entities) volume[e.name] = sc.volume[e.name] ?? 100;
   // a distribution that names a field the user's schema does not have is dropped, not carried along
   const distributions = sc.distributions?.filter((d) => resolveKey(schema, d.key));
-  return { ...sc, volume, ...(distributions ? { distributions } : {}) };
+  return { ...sc, formats: sc.formats.filter((f) => f !== 'parquet'), volume, ...(distributions ? { distributions } : {}) };
 }
 
 /** Makes sure draft.scenario exists (seeded from the mode's defaults) and returns it. */

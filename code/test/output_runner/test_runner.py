@@ -22,14 +22,14 @@ SCHEMA = {
     "relationships": [{"parent": "customers", "child": "orders"}],
 }
 CONFIG = {"config_id": "C1", "seed": 42, "volume": {"customers": 5, "orders": 12},
-          "outputs": {"formats": ["csv", "json", "jsonl", "sql", "parquet"]}}
+          "outputs": {"formats": ["csv", "json", "jsonl", "sql", "avro"]}}
 
 
 def test_end_to_end_with_standins(tmp_path: Path):
     r = run(SCHEMA, CONFIG, tmp_path / "pack", make_zip=True)
     m = r.manifest
     assert m["record_counts"] == {"customers": 5, "orders": 12}
-    assert r.skipped_formats == ["parquet"] and m["skipped_formats"] == ["parquet"]
+    assert r.skipped_formats == ["avro"] and m["skipped_formats"] == ["avro"]
     for o in m["outputs"]:
         assert sha256_file(r.pack_root / o["path"]) == o["sha256"]
     sql = (r.pack_root / "output/data/sql_insert/shop_inserts.sql").read_text()   # the samples' name

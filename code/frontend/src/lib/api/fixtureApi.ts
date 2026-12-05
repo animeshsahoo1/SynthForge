@@ -13,7 +13,7 @@ import { pctFor } from '../budget';
 import { ApiError } from './errors';
 import { flatten, parseCsvObjects } from './csv';
 import type {
-  CellFlag, CleanPreview, DistributionRule, DefectPreview, Finding, ImportFormat, ImportRequest, ImportResult, ModeId, ModeInfo,
+  CellFlag, CleanPreview, ConfigImportResult, ConfigOrigin, ConfigSummary, DistributionRule, SaveConfigRequest, SaveConfigResult, SavedConfig, DefectPreview, Finding, ImportFormat, ImportRequest, ImportResult, ModeId, ModeInfo,
   PreviewRequest, PreviewRow, PreviewTable, ResultFile, RunHandle, RunResults, RunStage, RunStatus, Scenario, SynthForgeApi,
 } from './contract';
 
@@ -39,6 +39,47 @@ const PACKS: Record<ModeId, PackDef> = {
   form: { pack: 'P05_event_registration_boundary', cleanPack: 'P05_event_registration_boundary', schema: 'schemas/web_form/event_registration.canonical.json', entities: ['registrations'], mainEntity: 'registrations' },
 };
 const HOURS = ['00', '01', '02', '03', '04', '06', '07', '08', '09', '10', '11'];
+
+/** Demo-mode store for saved configurations: kept in the browser, with the same rules as the server's (versions, clone, file). */
+const STORE_KEY = 'synthforge.configs.v1';
+type Store = Record<string, SavedConfig[]>;
+const readStore = (): Store => { try { return JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Store; } catch { return {}; } };
+const writeStore = (s: Store) => { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch { /* storage full or unavailable */ } };
+const fnv = (text: string): string => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+const hashOf = (mode: string, schema: unknown, scenario: unknown) => fnv(JSON.stringify({ mode, schema, scenario }));
+const newId = () => `cfg-${Math.random().toString(16).slice(2, 10).padEnd(8, '0')}`;
+const origin = (c: SavedConfig): ConfigOrigin => ({ id: c.id, version: c.version, name: c.name });
+const summaryOf = (versions: SavedConfig[]): ConfigSummary => {
+  const c = versions[versions.length - 1]!;
+  return { id: c.id, name: c.name, mode: c.mode, version: c.version, versions: versions.length, updated_at: c.created_at, note: c.note, parent: c.parent, entities: c.schema.entities.map((e) => e.name) };
+};
+function storeSave(req: SaveConfigRequest, parent: ConfigOrigin | null = null, note = ''): SaveConfigResult {
+  const name = req.name.trim();
+  if (!name) throw new ApiError('validation', 'Give the configuration a name.', 'bad-config');
+  if (name.length > 80) throw new ApiError('validation', 'The name is longer than 80 characters.', 'bad-config');
+  const store = readStore();
+  const hash = hashOf(req.mode, req.schema, req.scenario);
+  const prior = req.id ? store[req.id] : undefined;
+  if (req.id && !prior) throw new ApiError('not-found', `No saved configuration ${req.id}.`, 'config-not-found');
+  if (prior) {
+    const latest = prior[prior.length - 1]!;
+    if (latest.hash === hash && latest.name === name) return { id: latest.id, name, version: latest.version, unchanged: true };
+  }
+  const id = req.id ?? newId();
+  const version = (prior?.length ?? 0) + 1;
+  const record: SavedConfig = { id, name, mode: req.mode, version, created_at: new Date().toISOString().slice(0, 19) + 'Z', note: (req.note ?? note).slice(0, 200),
+    parent: prior ? prior[0]!.parent : parent, hash, schema: structuredClone(req.schema), scenario: structuredClone(req.scenario) };
+  store[id] = [...(prior ?? []), record];
+  writeStore(store);
+  return { id, name, version, unchanged: false };
+}
+const storeGet = (id: string, version?: number): SavedConfig => {
+  const versions = readStore()[id];
+  if (!versions?.length) throw new ApiError('not-found', `No saved configuration ${id}.`, 'config-not-found');
+  const found = version ? versions.find((v) => v.version === version) : versions[versions.length - 1];
+  if (!found) throw new ApiError('not-found', `${id} has no version ${version}.`, 'version-not-found');
+  return found;
+};
 
 export const MODES: ModeInfo[] = [
   { id: 'etl', title: 'Relational ETL', tagline: 'Related tables with defects planted', description: 'Multi-entity relational data (suppliers to order lines) with preserved keys and relationships, then deliberately broken.', outputs: ['One file per table', 'Anomaly ledger', 'Referential-integrity report'], recordNoun: 'rows' },
@@ -287,6 +328,27 @@ export const fixtureApi: SynthForgeApi = {
 
   async cancelRun(h) { cancelled.add(h.runId); },
 
+  async listConfigs() { return Object.values(readStore()).filter((v) => v.length).map(summaryOf).sort((a, b) => b.updated_at.localeCompare(a.updated_at)); },
+  async saveConfig(req) { return storeSave(req); },
+  async getConfig(id, version) { return storeGet(id, version); },
+  async listConfigVersions(id) { storeGet(id); return readStore()[id]!.map((v) => ({ version: v.version, created_at: v.created_at, note: v.note, hash: v.hash })); },
+  async cloneConfig(id, name, version) {
+    const src = storeGet(id, version);
+    return storeSave({ name: name || `${src.name} (copy)`, mode: src.mode, schema: src.schema, scenario: src.scenario }, origin(src), `cloned from ${src.name} v${src.version}`);
+  },
+  async deleteConfig(id) { storeGet(id); const s = readStore(); delete s[id]; writeStore(s); },
+  async importConfig(text): Promise<ConfigImportResult> {
+    const rejection = privacyGate(text, 'canonical_json');
+    if (rejection && rejection.code !== 'looks-like-data') return { ok: false, rejection };
+    let data: Partial<SavedConfig> & { format?: string };
+    try { data = JSON.parse(text); } catch (e) { return { ok: false, rejection: { code: 'invalid-json', rule: 'parse', message: `Not valid JSON: ${(e as Error).message}` } }; }
+    if (data.format !== 'synthforge-config' || !data.schema || !data.scenario || !data.mode) throw new ApiError('validation', 'This is not a SynthForge configuration file.', 'bad-config-file');
+    const saved = storeSave({ name: data.name ?? 'Imported configuration', mode: data.mode, schema: data.schema, scenario: data.scenario }, { id: data.id ?? '', version: data.version ?? 1, name: data.name ?? '' }, `imported from a file (${data.name} v${data.version})`);
+    const summary = summaryOf(readStore()[saved.id]!);
+    return { ok: true, ...summary };
+  },
+  async rerun(): Promise<never> { throw new ApiError('server', 'Rerunning needs the backend; the demo mode only replays the organisers sample packs.', 'fixture-mode'); },
+  async compareRuns(): Promise<never> { throw new ApiError('server', 'Comparing runs needs the backend.', 'fixture-mode'); },
   async getQualityReport(_h, mode) { return reportOf(mode); },
 
   async getResults(h, mode): Promise<RunResults> {

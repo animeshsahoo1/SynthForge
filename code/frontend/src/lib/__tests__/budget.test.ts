@@ -38,10 +38,10 @@ describe('budget maths', () => {
     expect(w.some((x) => /no bad defect rule/.test(x.text))).toBe(true);
   });
   it('flags rules for unknown entities/fields and formats that cannot hold bad data', () => {
-    const s = sc({ badPct: 10, formats: ['parquet'], defects: [{ id: 'D1', defectId: 'INVALID_ENUM', entity: 'ghost' }, { id: 'D2', defectId: 'INVALID_ENUM', entity: 'orders', field: 'nope' }] });
+    const s = sc({ badPct: 10, formats: ['sql_insert'], defects: [{ id: 'D1', defectId: 'INVALID_ENUM', entity: 'ghost' }, { id: 'D2', defectId: 'INVALID_ENUM', entity: 'orders', field: 'nope' }] });
     const t = preflight(s, catalog, [{ name: 'orders', fields: [{ name: 'id' }] }]).map((x) => x.text).join('|');
     expect(t).toMatch(/"ghost"/);
     expect(t).toMatch(/orders\.nope/);
-    expect(t).toMatch(/Parquet holds typed values/);
+    expect(t).toMatch(/SQL INSERT holds typed values/);
   });
 });

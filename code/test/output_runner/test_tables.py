@@ -279,11 +279,11 @@ def test_writers_registered():
 
 def test_runner_writes_tables_into_pack(tmp_path):
     config = {"config_id": "C1", "seed": 7, "volume": {"customers": 5, "orders": 20},
-              "outputs": {"formats": ["sqlite", "postgres", "parquet"]}}
+              "outputs": {"formats": ["sqlite", "postgres", "avro"]}}
     res = run(SCHEMA, config, tmp_path / "pack")
     db = res.pack_root / "output/data/sqlite/shop.sqlite"
     pg = res.pack_root / "output/data/postgres/shop.sql"
-    assert db.exists() and pg.exists() and res.skipped_formats == ["parquet"]
+    assert db.exists() and pg.exists() and res.skipped_formats == ["avro"]
     assert res.manifest["record_counts"] == {"customers": 5, "orders": 20}   # counted without a per-entity format
     out = {o["format"]: o for o in res.manifest["outputs"]}
     assert out["sqlite"]["load"]["orders"]["inserted"] + out["sqlite"]["load"]["orders"]["rejected"] == 20

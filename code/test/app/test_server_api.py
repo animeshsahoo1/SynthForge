@@ -16,7 +16,7 @@ SCHEMAS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "fixtures" 
 @pytest.fixture(scope="module")
 def client(tmp_path_factory):
     jobs_module.RUNS_DIR = tmp_path_factory.mktemp("runs")
-    return TestClient(create_app())
+    return TestClient(create_app(store_dir=tmp_path_factory.mktemp("configs")))
 
 
 def payload(client, mode):
@@ -328,3 +328,84 @@ def test_a_distribution_that_cannot_work_is_a_clear_422(client):
     request["scenario"]["distributions"] = [{"key": "books.nope", "type": "uniform"}]
     r = client.post("/api/preview/clean", json=request)
     assert r.status_code == 422 and "no such field" in r.json()["error"]["message"]
+
+
+# ---- saved configurations, rerun and compare ------------------------------------------------------
+
+def save(client, name="Demo", mode="form", **extra):
+    body = payload(client, mode)
+    r = client.post("/api/configs", json={"name": name, "mode": mode, "schema": body["schema"], "scenario": body["scenario"], **extra})
+    assert r.status_code == 200, r.text
+    return r.json(), body
+
+
+def test_save_list_open_version_clone_delete(client):
+    saved, body = save(client, "Registration demo")
+    assert saved["version"] == 1 and "schema" not in saved
+    assert any(c["id"] == saved["id"] and c["name"] == "Registration demo" for c in client.get("/api/configs").json()["configs"])
+    opened = client.get(f"/api/configs/{saved['id']}").json()
+    assert opened["scenario"] == body["scenario"] and opened["mode"] == "form"
+
+    body["scenario"]["seed"] = "777"
+    v2 = client.post("/api/configs", json={"id": saved["id"], "name": "Registration demo", "mode": "form", "schema": body["schema"],
+                                           "scenario": body["scenario"], "note": "new seed"}).json()
+    assert v2["version"] == 2
+    assert [v["version"] for v in client.get(f"/api/configs/{saved['id']}/versions").json()["versions"]] == [1, 2]
+    assert client.get(f"/api/configs/{saved['id']}", params={"version": 1}).json()["scenario"]["seed"] != "777"
+
+    copy = client.post(f"/api/configs/{saved['id']}/clone", json={"name": "Another", "version": 1}).json()
+    assert copy["id"] != saved["id"] and copy["parent"]["id"] == saved["id"]
+    assert client.delete(f"/api/configs/{copy['id']}").status_code == 200
+    assert client.get(f"/api/configs/{copy['id']}").status_code == 404
+
+
+def test_saving_an_invalid_schema_or_name_is_refused(client):
+    body = payload(client, "form")
+    bad = json.loads(json.dumps(body["schema"]))
+    bad["entities"][0]["fields"] = []
+    r = client.post("/api/configs", json={"name": "x", "mode": "form", "schema": bad, "scenario": body["scenario"]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid-schema"
+    r = client.post("/api/configs", json={"name": " ", "mode": "form", "schema": body["schema"], "scenario": body["scenario"]})
+    assert r.status_code == 422 and "name" in r.json()["error"]["message"]
+    assert client.get("/api/configs/cfg-00000000").status_code == 404
+
+
+def test_a_downloaded_configuration_file_can_be_imported_as_a_new_one(client):
+    saved, body = save(client, "Shared", mode="etl")
+    text = json.dumps(client.get(f"/api/configs/{saved['id']}").json())
+    r = client.post("/api/configs/import", json={"text": text}).json()
+    assert r["ok"] is True and r["id"] != saved["id"] and r["name"] == "Shared" and r["parent"]["id"] == saved["id"]
+    assert client.get(f"/api/configs/{r['id']}").json()["scenario"] == body["scenario"]
+
+
+def test_importing_something_that_is_not_a_configuration_is_explained(client):
+    assert client.post("/api/configs/import", json={"text": "{oops"}).json()["rejection"]["rule"] == "parse"
+    r = client.post("/api/configs/import", json={"text": json.dumps({"hello": 1})})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "bad-config-file"
+    secret = json.dumps({"format": "synthforge-config", "note": "password = hunter2hunter2"})
+    assert client.post("/api/configs/import", json={"text": secret}).json()["rejection"]["rule"] == "no-credentials"
+
+
+def test_rerun_with_the_same_seed_writes_identical_files(client):
+    first = client.post("/api/runs", json=payload(client, "form")).json()["runId"]
+    wait(client, first)
+    again = client.post(f"/api/runs/{first}/rerun", json={}).json()
+    assert again["rerunOf"] == first and again["varied"] is False
+    assert wait(client, again["runId"])["state"] == "succeeded"
+    same = client.get(f"/api/runs/{first}/compare/{again['runId']}").json()
+    assert same["identical"] is True and same["different"] == 0 and same["same"] >= 2 and same["seedA"] == same["seedB"]
+
+
+def test_rerun_with_another_seed_changes_the_data(client):
+    first = client.post("/api/runs", json=payload(client, "form")).json()["runId"]
+    wait(client, first)
+    varied = client.post(f"/api/runs/{first}/rerun", json={"seed": "99999"}).json()
+    assert varied["varied"] is True
+    assert wait(client, varied["runId"])["state"] == "succeeded"
+    diff = client.get(f"/api/runs/{first}/compare/{varied['runId']}").json()
+    assert diff["identical"] is False and diff["different"] >= 1 and diff["seedB"] == "99999"
+    assert client.get(f"/api/runs/{varied['runId']}/report").json()["summary"]["status"] == "PASS"
+
+
+def test_compare_needs_finished_runs(client):
+    assert client.get("/api/runs/run-nope/compare/run-nope2").status_code == 404

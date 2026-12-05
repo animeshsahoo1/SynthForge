@@ -117,7 +117,6 @@
       "jsonl",
       "xml",
       "sql_insert",
-      "parquet",
       "xlsx"
     ],
     "file_naming": "data/<format>/<entity>.<ext>"
