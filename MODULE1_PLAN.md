@@ -421,3 +421,12 @@ failures disagree and the accuracy criterion (20 %) suffers. The data is not wro
   (`make_plan`, `make_api_plan`, `make_pipeline_plan` take dicts or models). Module 1 now generates pipeline events (`generate/stream.py`)
   and API bodies, so those configs no longer fail with "no volume". Random stream swapped to `synthforge.rng`. Details: `docs/modules/defects.md`.
 
+
+### 14.1 Result of the check (6 Dec, after merging Riju's validator)
+- Ran `scripts/validate_our_pack.py`: our generator, Arpit's defects and Neha's writers, then Riju's `validate()`.
+- Clean data (`config.json`): 581 of 581 records valid, PASS. Small defect pack: PASS, 0 missed, 0 unexplained.
+- `config_defects.json`: 59 ledger entries, 59 expected failures, **0 missed**; at 3,000 books and members, 3,311 and 3,311, 0 missed.
+  So the one-root-cause-per-bad-row and duplicate-counted-once convention matches between the engine and the validator.
+- The only "unexplained" findings are the config's own `outlier` check (IQR, k=1.5) on `loan_items.days`, which is a skewed
+  distribution with a long tail, so natural values (27 to 32) are flagged beside the planted 38 to 42. Not a bug; a config choice.
+- Validator needs `pyarrow` to read Parquet (organisers' P01 pack). Add it to the requirements.
