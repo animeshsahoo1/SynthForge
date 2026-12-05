@@ -92,7 +92,7 @@ export function firstBlocking(id: StepId, d: Draft): StepId | null {
 
 function load(): Draft {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = sessionStorage.getItem(KEY);
     if (!raw) return EMPTY_DRAFT;
     const parsed = JSON.parse(raw) as { v: number; draft: Draft };
     return parsed.v === 1 ? { ...EMPTY_DRAFT, ...parsed.draft } : EMPTY_DRAFT;
@@ -103,7 +103,7 @@ const Ctx = createContext<{ draft: Draft; dispatch: Dispatch<DraftAction> } | nu
 export function DraftProvider({ children, initial }: { children: ReactNode; initial?: Draft }) {
   const [draft, dispatch] = useReducer(draftReducer, initial ?? EMPTY_DRAFT, (i) => (initial ? i : load()));
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, draft })); } catch { /* storage full or unavailable */ }
+    try { sessionStorage.setItem(KEY, JSON.stringify({ v: 1, draft })); } catch { /* storage full or unavailable */ }
   }, [draft]);
   const value = useMemo(() => ({ draft, dispatch }), [draft]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
