@@ -9,6 +9,7 @@ import {
   type CanonicalSchema, type Catalog, type DefectSpec, type LedgerRow, type Manifest, type Profile, type QualityReport,
 } from '../types';
 import { privacyGate } from '../privacy';
+import { pctFor } from '../budget';
 import { ApiError } from './errors';
 import { flatten, parseCsvObjects } from './csv';
 import type {
@@ -163,7 +164,7 @@ async function defaultScenario(mode: ModeId): Promise<Scenario> {
   type Cfg = {
     seed: number | string; profile: string;
     quality_mix?: { dataset?: Record<string, number>; entities?: Record<string, Record<string, number>> };
-    defects?: { id: string; defect_id: string; target?: { entity?: string; field?: string } }[];
+    defects?: { id: string; defect_id: string; count?: number; percentage?: number; target?: { entity?: string; field?: string } }[];
     boundary_cases?: { id: string; target: { entity: string; field?: string } }[];
     outputs?: { formats?: string[] }; date_range?: { start: string; end: string };
   };
@@ -171,17 +172,22 @@ async function defaultScenario(mode: ModeId): Promise<Scenario> {
   const profile = (await profilesOf()).find((p) => p.profile_id === cfg.profile);
   const manifest = await manifestOf(mode);
   const main = PACKS[mode].mainEntity;
-  const ent = Object.values(cfg.quality_mix?.entities ?? {});
-  const maxOf = (k: string) => Math.max(0, PCT(cfg.quality_mix?.dataset?.[k]), ...ent.map((e) => PCT(e[k])));
-  const bad = maxOf('bad_pct') || PCT(profile?.quality_mix?.bad_pct);
-  const anomaly = maxOf('anomaly_pct') || PCT(profile?.quality_mix?.anomaly_pct);
-  const boundary = maxOf('boundary_valid_pct') || PCT(profile?.quality_mix?.boundary_valid_pct);
+  const ds = cfg.quality_mix?.dataset ?? {};
+  const pick = (k: string, fallback: unknown) => (ds[k] !== undefined ? PCT(ds[k]) : PCT(fallback));
+  const entityMix: Scenario['entityMix'] = {};
+  for (const [e, m] of Object.entries(cfg.quality_mix?.entities ?? {})) {
+    entityMix[e] = {};
+    if (m.bad_pct !== undefined) entityMix[e].badPct = PCT(m.bad_pct);
+    if (m.anomaly_pct !== undefined) entityMix[e].anomalyPct = PCT(m.anomaly_pct);
+    if (m.boundary_valid_pct !== undefined) entityMix[e].boundaryPct = PCT(m.boundary_valid_pct);
+  }
   return {
     profileId: cfg.profile, seed: String(cfg.seed),
     volume: { ...(manifest.record_counts ?? {}) },
-    badPct: bad, anomalyPct: anomaly, boundaryPct: boundary,
+    badPct: pick('bad_pct', profile?.quality_mix?.bad_pct), anomalyPct: pick('anomaly_pct', profile?.quality_mix?.anomaly_pct), boundaryPct: pick('boundary_valid_pct', profile?.quality_mix?.boundary_valid_pct),
+    entityMix,
     defects: [
-      ...(cfg.defects ?? []).map((d) => ({ id: d.id, defectId: d.defect_id, entity: d.target?.entity ?? main, field: d.target?.field })),
+      ...(cfg.defects ?? []).map((d) => ({ id: d.id, defectId: d.defect_id, entity: d.target?.entity ?? main, field: d.target?.field, ...(d.count !== undefined ? { count: d.count } : {}), ...(d.percentage !== undefined ? { pct: d.percentage } : {}) })),
       ...(cfg.boundary_cases ?? []).map((b) => ({ id: b.id, defectId: 'BOUNDARY_VALUE', entity: b.target.entity, field: b.target.field })),
     ],
     formats: cfg.outputs?.formats ?? ['csv', 'json'],
@@ -194,10 +200,8 @@ export function applyScenario(ledger: LedgerRow[], s: Scenario): LedgerRow[] {
   const ids = new Set(s.defects.map((d) => d.id));
   return ledger.filter((l) => {
     if (!ids.has(l.config_rule_id)) return false;
-    if (l.case_class === 'bad') return s.badPct > 0;
-    if (l.case_class === 'anomaly') return s.anomalyPct > 0;
-    if (l.case_class === 'boundary_valid') return s.boundaryPct > 0;
-    return true;
+    const cls = l.case_class === 'anomaly' ? 'anomaly' : l.case_class === 'boundary_valid' ? 'boundary_valid' : 'bad';
+    return pctFor(s, l.entity, cls).pct > 0;
   });
 }
 

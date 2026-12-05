@@ -25,7 +25,13 @@ export interface DefectRule {
   defectId: string;
   entity: string;
   field?: string;
+  /** explicit row count (wins over percentages) */
+  count?: number;
+  /** explicit percentage of the entity's rows */
+  pct?: number;
 }
+
+export interface MixOverride { badPct?: number; anomalyPct?: number; boundaryPct?: number }
 
 export interface Scenario {
   profileId: string;
@@ -35,6 +41,8 @@ export interface Scenario {
   badPct: number;
   anomalyPct: number;
   boundaryPct: number;
+  /** entity-level overrides of the dataset percentages (precedence: rule > entity > dataset > profile) */
+  entityMix?: Record<string, MixOverride>;
   defects: DefectRule[];
   formats: string[];
   dateFrom: string;

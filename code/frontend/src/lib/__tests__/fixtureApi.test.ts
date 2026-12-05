@@ -29,7 +29,10 @@ describe('fixture API (organizer sample ZIP)', () => {
     expect(sc.profileId).toBe('mixed_quality');
     expect(sc.volume.orders).toBe(80);
     expect(sc.badPct).toBeGreaterThan(0);
-    expect(sc.anomalyPct).toBe(2);
+    expect(sc.badPct).toBe(8);
+    expect(sc.entityMix?.order_items?.anomalyPct).toBe(2);
+    expect(sc.entityMix?.orders?.badPct).toBe(12);
+    expect(sc.defects.find((d) => d.id === 'D09')?.count).toBe(2);
   });
 
   it('ETL clean preview has six valid tables with no flagged cells', async () => {
@@ -60,7 +63,7 @@ describe('fixture API (organizer sample ZIP)', () => {
   it('scenario controls shape the defect preview', async () => {
     const sch = await api.getSampleSchema('etl');
     const sc = await api.getDefaultScenario('etl');
-    const none = await api.getDefectPreview({ mode: 'etl', schema: sch, scenario: { ...sc, badPct: 0, anomalyPct: 0, boundaryPct: 0 } });
+    const none = await api.getDefectPreview({ mode: 'etl', schema: sch, scenario: { ...sc, badPct: 0, anomalyPct: 0, boundaryPct: 0, entityMix: {} } });
     expect(none.tables).toHaveLength(0);
     const noRules = await api.getDefectPreview({ mode: 'etl', schema: sch, scenario: { ...sc, defects: [] } });
     expect(noRules.counts).toEqual({ bad: 0, anomaly: 0, boundary_valid: 0 });

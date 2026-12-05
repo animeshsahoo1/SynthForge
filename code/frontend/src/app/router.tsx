@@ -3,6 +3,7 @@ import { IndexRedirect, NotFound, Shell, StepGuard } from './Shell';
 import { StartPage } from '@/features/StartPage';
 import { SchemaPage } from '@/features/schema/SchemaPage';
 import { CleanPreviewPage } from '@/features/clean/CleanPreviewPage';
+import { ScenarioPage } from '@/features/scenario/ScenarioPage';
 import { StepPlaceholder } from '@/features/StepPlaceholder';
 import { Foundation } from '@/features/Foundation';
 
@@ -16,7 +17,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/start', element: g('start', <StartPage />) },
       { path: '/schema', element: g('schema', <SchemaPage />) },
       { path: '/clean-preview', element: g('clean-preview', <CleanPreviewPage />) },
-      { path: '/scenario', element: g('scenario', <StepPlaceholder id="scenario" checkpoint="checkpoint 5" />) },
+      { path: '/scenario', element: g('scenario', <ScenarioPage />) },
       { path: '/defect-preview', element: g('defect-preview', <StepPlaceholder id="defect-preview" checkpoint="checkpoint 6" />) },
       { path: '/generate', element: g('generate', <StepPlaceholder id="generate" checkpoint="checkpoint 7" />) },
       { path: '/results', element: g('results', <StepPlaceholder id="results" checkpoint="checkpoint 7" />) },
