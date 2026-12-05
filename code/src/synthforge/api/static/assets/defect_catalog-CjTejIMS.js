@@ -327,7 +327,115 @@ var e=`{\r
       "example": "comments with exactly 500 characters (max 500)",\r
       "expected_check": "none",\r
       "expected_outcome": "Row must pass every check."\r
+    },\r
+    {\r
+      "defect_id": "ARRAY_DUPLICATE_ITEMS",\r
+      "name": "Duplicate array item",\r
+      "class": "bad",\r
+      "compatible_types": "array of values that must be unique",\r
+      "targeting": "field",\r
+      "parameters": {},\r
+      "description": "A value is repeated in an array that must hold each value once.",\r
+      "example": "extras: ['SPA','PARKING'] -> ['SPA','SPA']",\r
+      "expected_check": "array_unique",\r
+      "expected_outcome": "Request fails the unique-items check (422)."\r
+    },\r
+    {\r
+      "defect_id": "UNKNOWN_FIELD",\r
+      "name": "Unknown field",\r
+      "class": "bad",\r
+      "compatible_types": "object / request body",\r
+      "targeting": "entity",\r
+      "parameters": {\r
+        "name": "unexpected_field",\r
+        "value": "x"\r
+      },\r
+      "description": "A field that is not in the contract is added to the body.",\r
+      "example": "body + discount_pct",\r
+      "expected_check": "unknown_field",\r
+      "expected_outcome": "Request fails the unknown-field check (422)."\r
+    },\r
+    {\r
+      "defect_id": "MALFORMED_JSON",\r
+      "name": "Malformed JSON body",\r
+      "class": "bad",\r
+      "compatible_types": "request body (API mode)",\r
+      "targeting": "entity",\r
+      "parameters": {\r
+        "variant": "trailing_comma | truncated | single_quotes | unquoted_key"\r
+      },\r
+      "description": "The body is not valid JSON text, so it cannot be parsed.",\r
+      "example": "{\\"a\\": 1,} (trailing comma)",\r
+      "expected_check": "malformed_json",\r
+      "expected_outcome": "Request is refused as unparseable (400)."\r
+    },\r
+    {\r
+      "defect_id": "WRONG_CONTENT_TYPE",\r
+      "name": "Wrong content type",\r
+      "class": "bad",\r
+      "compatible_types": "request headers (API mode)",\r
+      "targeting": "entity",\r
+      "parameters": {\r
+        "value": "text/plain"\r
+      },\r
+      "description": "The Content-Type header is not application/json.",\r
+      "example": "Content-Type: text/plain",\r
+      "expected_check": "content_type",\r
+      "expected_outcome": "Request is refused as an unsupported media type (415)."\r
+    },\r
+    {\r
+      "defect_id": "MISSING_REQUIRED_HEADER",\r
+      "name": "Missing required header",\r
+      "class": "bad",\r
+      "compatible_types": "request headers (API mode)",\r
+      "targeting": "entity",\r
+      "parameters": {\r
+        "header": "Idempotency-Key"\r
+      },\r
+      "description": "A header the API requires is left out of the request.",\r
+      "example": "no Idempotency-Key header",\r
+      "expected_check": "missing_header",\r
+      "expected_outcome": "Request is refused for a missing header (400)."\r
+    },\r
+    {\r
+      "defect_id": "IDEMPOTENCY_REPLAY",\r
+      "name": "Idempotency replay",\r
+      "class": "bad",\r
+      "compatible_types": "request (API mode)",\r
+      "targeting": "entity",\r
+      "parameters": {},\r
+      "description": "The same request is sent again with the same Idempotency-Key.",\r
+      "example": "a booking sent twice with one key",\r
+      "expected_check": "idempotency_replay",\r
+      "expected_outcome": "The replay is answered as a conflict, not booked again (409)."\r
+    },\r
+    {\r
+      "defect_id": "BATCH_SIZE_VIOLATION",\r
+      "name": "Batch over the size limit",\r
+      "class": "bad",\r
+      "compatible_types": "batch request (API mode)",\r
+      "targeting": "batch",\r
+      "parameters": {\r
+        "side": "above"\r
+      },\r
+      "description": "A batch holds more items than the endpoint allows.",\r
+      "example": "21 items sent to a 20-item batch endpoint",\r
+      "expected_check": "batch_size",\r
+      "expected_outcome": "The whole batch is refused (413)."\r
+    },\r
+    {\r
+      "defect_id": "RESPONSE_CONTRACT_BREAK",\r
+      "name": "Response breaks its contract",\r
+      "class": "bad",\r
+      "compatible_types": "response body (API mode)",\r
+      "targeting": "entity",\r
+      "parameters": {\r
+        "variant": "missing_required | wrong_type"\r
+      },\r
+      "description": "A response body leaves out a required field or gives a field the wrong type; for consumer contract tests.",\r
+      "example": "201 body without appointment_id",\r
+      "expected_check": "required | type",\r
+      "expected_outcome": "Response fails the response-contract check."\r
     }\r
   ]\r
-}\r
-`;export{e as default};
+}`;export{e as default};
