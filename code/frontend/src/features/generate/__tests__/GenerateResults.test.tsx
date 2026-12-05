@@ -89,3 +89,22 @@ describe('Results step', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('Results mode panels', () => {
+  const doneFor = async (m: 'etl' | 'form' | 'api' | 'pipeline') => ({ ...(await base(m)), run: { runId: `fx-${m}-1`, startedAt: 1 }, runDone: true });
+  it('shows the answer-key ledger in every mode and filters by class', async () => {
+    at('/results', await doneFor('etl'));
+    expect(await screen.findByRole('table', { name: 'Anomaly ledger' })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Class'), 'anomaly');
+    const t = screen.getByRole('table', { name: 'Anomaly ledger' });
+    await waitFor(() => expect(within(t).queryAllByText('Bad')).toHaveLength(0));
+  });
+  it('web form shows boundary pairs', async () => {
+    at('/results', await doneFor('form'));
+    expect(await screen.findByRole('table', { name: 'Boundary pairs per field' })).toBeInTheDocument();
+  });
+  it('pipeline shows the batch strip', async () => {
+    at('/results', await doneFor('pipeline'));
+    expect(await screen.findByRole('list', { name: 'Batches with findings' })).toBeInTheDocument();
+  });
+});

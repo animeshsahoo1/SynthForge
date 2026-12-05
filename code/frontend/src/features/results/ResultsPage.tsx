@@ -6,6 +6,7 @@ import { EmptyState, ErrorState } from '@/components/feedback';
 import { IconDownload } from '@/components/icons';
 import { ClassLegend, DataTable } from '@/components/DataTable';
 import { api, type ResultFile } from '@/lib/api';
+import { BatchStrip, BoundaryPairs, LedgerPanel } from './ModePanels';
 import { useDraft } from '@/state/draft';
 
 const bytes = (n?: number | null) => (n == null ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
@@ -61,6 +62,10 @@ export function ResultsPage() {
               </>
             )}
           </PanelCard>
+
+          {draft.mode === 'form' && <BoundaryPairs ledger={r.ledger} />}
+          {draft.mode === 'pipeline' && <BatchStrip run={run} mode={draft.mode} />}
+          <LedgerPanel ledger={r.ledger} />
 
           <PanelCard title="Downloads">
             <div className="overflow-x-auto">
