@@ -22,6 +22,7 @@ from ..planner.eligibility import ROW_COUNT
 SPECIAL = ("IDEMPOTENCY_REPLAY", "BATCH_SIZE_VIOLATION")  # add whole cases or batches, so the engine does not see them
 DEFAULT_MAX_BATCH = 20
 PIPELINE_ONLY = BATCH_DEFECTS | {"LATE_OR_OUT_OF_ORDER_EVENT"}
+ENVELOPE = {"MALFORMED_JSON", "WRONG_CONTENT_TYPE", "MISSING_REQUIRED_HEADER"}  # around the body: one per HTTP request
 
 
 @dataclass
@@ -34,9 +35,11 @@ class ApiResult:
 
 
 def _groups(config) -> dict:
-    """Which defect rules belong to singles, batch items and response cases."""
+    """Which defect rules belong to singles, batch items and response cases. A response-contract break is always a
+    response case (as the UI counts it), even when `invalid_from` does not name it."""
     batch = set(config.raw["api"].get("batch", {}).get("invalid_items_from", []))
     response = set(config.raw["api"].get("response_contract_cases", {}).get("invalid_from", []))
+    response |= {d.id for d in config.defects if d.defect_id == "RESPONSE_CONTRACT_BREAK" and d.id not in batch}
     usual = [d for d in config.defects if d.defect_id not in SPECIAL]
     return {"single": [d for d in usual if d.id not in batch | response],
             "batch": [d for d in usual if d.id in batch],
@@ -98,6 +101,8 @@ def refused(config, catalog: dict | None = None) -> tuple:
     With no catalog, unknown defect ids are kept (the engine reports them)."""
     api = config.raw["api"]
     named = {d.id for d in config.defects}
+    batch_items = set((api.get("batch") or {}).get("invalid_items_from", []))
+    responses = set((api.get("response_contract_cases") or {}).get("invalid_from", []))
     out, kept = [], []
     for rule in config.defects:
         if catalog is not None and rule.defect_id not in catalog:
@@ -106,6 +111,10 @@ def refused(config, catalog: dict | None = None) -> tuple:
             reason = f"{rule.defect_id} needs pipeline mode (batches of events)"
         elif rule.defect_id in ROW_COUNT:
             reason = f"{rule.defect_id} is not available in API mode: each request is one body "                      "(use IDEMPOTENCY_REPLAY to send one twice)"
+        elif rule.defect_id in ENVELOPE and rule.id in batch_items:
+            reason = f"{rule.defect_id} changes the whole HTTP request, not one item of a batch; "                      "use it on a single request (a whole-batch call needs the runner and validator)"
+        elif rule.defect_id in ENVELOPE and rule.id in responses:
+            reason = f"{rule.defect_id} is about the request; response cases check the body only"
         else:
             kept.append(rule)
             continue
