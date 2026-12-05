@@ -23,34 +23,36 @@ export function Stepper({ current, status, blockedReason, onNavigate }: StepperP
           <div className="h-full bg-brand" style={{ width: `${(cur.n / STEPS.length) * 100}%` }} />
         </div>
       </div>
-      <ol className="hidden items-stretch lg:flex">
+      <ol className="hidden items-start px-4 py-3 lg:flex">
         {STEPS.map((s, i) => {
           const st = status[s.id];
           const blocked = st === 'blocked';
           const reason = blockedReason?.[s.id];
+          const last = i === STEPS.length - 1;
           return (
-            <li key={s.id} className="relative min-w-0 flex-1">
+            <li key={s.id} className={cx('relative min-w-0', last ? 'flex-none' : 'flex-1')}>
               <button
                 type="button"
                 onClick={() => !blocked && onNavigate(s.id)}
                 aria-current={s.id === current ? 'step' : undefined}
                 aria-disabled={blocked || undefined}
                 title={blocked ? reason ?? 'Complete the earlier steps first' : s.summary}
-                className={cx('flex w-full items-center gap-2 px-3 py-2.5 text-left', blocked ? 'cursor-not-allowed text-muted' : 'hover:bg-surface-2', s.id === current && 'border-b-2 border-brand')}
+                className={cx('group block w-full rounded-md text-left outline-offset-4', blocked ? 'cursor-not-allowed' : 'cursor-pointer')}
               >
-                <span className={cx('grid size-6 flex-none place-items-center rounded-full border text-xs font-semibold',
-                  st === 'complete' && 'border-ok bg-ok text-white',
-                  st === 'current' && 'border-primary bg-primary text-primary-ink',
-                  st === 'error' && 'border-bad bg-bad-bg text-bad',
-                  (st === 'available' || st === 'blocked') && 'border-line text-muted')}>
-                  {st === 'complete' ? <IconCheck size={13} /> : blocked ? <IconLock size={12} /> : s.n}
+                <span className="flex items-center">
+                  <span className={cx('grid size-7 flex-none place-items-center rounded-full border text-xs font-semibold transition-colors',
+                    st === 'complete' && 'border-ok bg-ok text-white',
+                    st === 'current' && 'border-primary bg-primary text-primary-ink ring-4 ring-brand/25',
+                    st === 'error' && 'border-bad bg-bad-bg text-bad',
+                    st === 'available' && 'border-ink-muted bg-surface text-ink group-hover:bg-surface-2',
+                    blocked && 'border-line bg-surface text-muted')}>
+                    {st === 'complete' ? <IconCheck size={14} /> : st === 'error' ? '!' : blocked ? <IconLock size={12} /> : s.n}
+                  </span>
+                  {!last && <span aria-hidden className="mx-2 h-0.5 flex-1 overflow-hidden rounded bg-line"><span className={cx('block h-full origin-left bg-ok transition-transform duration-300', st === 'complete' ? 'scale-x-100' : 'scale-x-0')} /></span>}
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-medium">{s.label}</span>
-                  <span className="sr-only">{st === 'complete' ? ', completed' : blocked ? `, locked${reason ? `: ${reason}` : ''}` : st === 'error' ? ', needs attention' : ''}</span>
-                </span>
+                <span className={cx('mt-1.5 block truncate pr-2 text-[13px] font-medium', blocked && 'text-muted', s.id === current && 'text-ink')}>{s.label}</span>
+                <span className="sr-only">{st === 'complete' ? ', completed' : blocked ? `, locked${reason ? `: ${reason}` : ''}` : st === 'error' ? ', needs attention' : ''}</span>
               </button>
-              {i < STEPS.length - 1 && <span aria-hidden className="pointer-events-none absolute right-0 top-1/2 h-5 -translate-y-1/2 border-r border-line" />}
             </li>
           );
         })}
