@@ -1,6 +1,6 @@
 # API integration guide (for the backend)
 
-The UI is written against `SynthForgeApi` in `src/lib/api/contract.ts`. `src/lib/api/liveApi.ts` implements it over HTTP with the endpoints below. **These endpoints are proposed, not agreed**: change `liveApi.ts` (one file) if the real ones differ. Select it with `VITE_API_MODE=live`. In dev, Vite proxies `/api` to `http://localhost:8080`; in production FastAPI serves the built `dist/` and `/api` on the same origin.
+The UI is written against `SynthForgeApi` in `src/lib/api/contract.ts`. `src/lib/api/liveApi.ts` implements it over HTTP with the endpoints below. **These endpoints are proposed, not agreed**: change `liveApi.ts` (one file) if the real ones differ. Select it with `VITE_API_MODE=live` (base URL `VITE_API_BASE_URL`, timeout `VITE_API_TIMEOUT_MS`; see HANDOVER.md). In dev, Vite proxies `/api` to `http://localhost:8080`; in production FastAPI serves the built `dist/` and `/api` on the same origin.
 
 Conventions: JSON; errors use HTTP status plus `{ "error": { "code": string, "message": string, "details"?: any } }`; the ledger sentinels `<null>` and `<absent>` pass through unchanged.
 

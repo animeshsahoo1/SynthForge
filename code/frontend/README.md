@@ -1,5 +1,7 @@
 # SynthForge UI (Module 5)
 
+Team handover: see [HANDOVER.md](HANDOVER.md). Backend contract: [API_INTEGRATION.md](API_INTEGRATION.md).
+
 React 18 + TypeScript + Vite + Tailwind. Guides the eight-step journey:
 **1 Start → 2 Schema → 3 Clean Preview → 4 Scenario → 5 Defect Preview → 6 Generate → 7 Results → 8 Validate**,
 with feedback edges Clean Preview → Schema, Defect Preview → Scenario and Validate → Scenario.
@@ -20,6 +22,7 @@ npm run dev        # http://localhost:5173
 | `npm run build` | Type-check, then production build into `dist/`. |
 | `npm test` | Vitest (offline): unit, component and end-to-end journey tests for all four modes. |
 | `npm run e2e` | Real-browser end-to-end test (system Chrome via playwright-core) of all four modes through the production build. Run `npm run build` first. Screenshots go to `e2e/screens/` (git-ignored); set `E2E_SHOTS` to change it. |
+| `npm run e2e:focused` | Real-browser checks of the ER diagram, profile selection and stepper. |
 | `npm run typecheck` | `tsc --noEmit` only. |
 | `npm run preview` | Serve the production build locally. |
 

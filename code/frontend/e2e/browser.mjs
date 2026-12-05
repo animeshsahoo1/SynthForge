@@ -1,7 +1,6 @@
 // Real-browser end-to-end test (system Chrome via playwright-core) against the production build served by `vite preview`.
 // Run: npm run build && npm run e2e
 import { chromium } from 'playwright-core';
-import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -12,11 +11,9 @@ const results = [];
 const consoleProblems = [];
 let current = 'setup';
 
-const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { shell: true, stdio: 'ignore' });
-const stop = () => { try { spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} };
-process.on('exit', stop);
-for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
-
+import { preview } from 'vite';
+const server = await preview({ preview: { host: '127.0.0.1', port: PORT, strictPort: true, open: false } });
+const stop = () => server.close();
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const MODES = [
   { id: 'etl', label: /Relational ETL/, schema: 'order_items' },
@@ -230,7 +227,7 @@ current = 'errors';
   await ctx.close();
 }
 
-await browser.close(); stop();
+await browser.close(); await stop();
 const failed = results.filter((r) => !r.ok);
 const byScope = {};
 for (const r of results) (byScope[r.scope] ??= []).push(r);

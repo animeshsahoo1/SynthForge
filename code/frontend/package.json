@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "e2e": "node e2e/browser.mjs"
+    "e2e": "node e2e/browser.mjs",
+    "e2e:focused": "node e2e/focused.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.5",
