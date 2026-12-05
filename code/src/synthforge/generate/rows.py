@@ -11,6 +11,7 @@ from typing import Any, Iterator, Optional
 from synthforge.model import Config, Distribution, Entity, Field, FieldSpec, Relationship, Schema
 from synthforge.rng import stream
 
+from ._derive import apply_rules
 from .distributions import generate_value
 from .relations import Layout, build_layout
 
@@ -112,6 +113,7 @@ class GenerationContext:
                 row[f.name] = None
             else:
                 row[f.name] = self._value(entity, f, rng, index, used)
+        apply_rules(self, self.schema, entity, row, rng, index)
         row["_row_id"] = f"{entity.name}:{index + 1}"
         row["_position"] = index + 1
         return row
