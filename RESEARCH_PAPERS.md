@@ -211,7 +211,7 @@ A primary reference, alongside BART. It matches our situation best: no real data
 
 ## 5. table-faker (open-source tool, not a paper): README and source read
 
-Repo: https://github.com/necatiarslan/table-faker. Apache-2.0, PyPI package `tablefaker`, version 1.11.1, about 19 stars, 124 commits, active in 2026. A shallow copy without `.git` sits in `table-faker/` in the repo root. It is for reading only: nothing imports it, nothing was installed or run, and deleting that one folder removes it. Links here point to GitHub so they survive the deletion. Paths below are relative to the repo (for example `tablefaker/tablefaker.py`).
+Repo: https://github.com/necatiarslan/table-faker. Apache-2.0, PyPI package `tablefaker`, version 1.11.1, about 19 stars, 124 commits, active in 2026. The copy that was kept in the repo for reading has been removed; nothing imported it. Links here point to GitHub so they survive the deletion. Paths below are relative to the repo (for example `tablefaker/tablefaker.py`).
 
 What was read: the whole README, `tablefaker.py` (674 lines), `config.py` (468), `util.py`, `plugin_loader.py`, the head of the LLM and semantic-view modules, `skills/tablefaker/SKILL.md`, `requirements.txt`, the test list, the determinism test and the webstore sample. Not read in detail: the LLM modules' bodies, the website folder, most tests.
 

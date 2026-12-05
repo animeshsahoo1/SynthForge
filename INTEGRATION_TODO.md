@@ -42,7 +42,7 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 - [ ] Dockerfile (python:3.12-slim, non-root, `EXPOSE 8080`, `/health`, tests run in the image, no internet); `.env.example`; CI
 - [ ] `pytest.ini` with `pythonpath = src`
 - [ ] README sections, `docs/EVALUATION.md`, architecture diagram, `docs/AI_USAGE_LOG.md`
-- [ ] Remove the third-party `table-faker/` folder from the repo (reference copy only)
+- [x] Removed the third-party `table-faker/` folder (reference copy only; links in RESEARCH_PAPERS.md point to GitHub)
 - [ ] Merge to `main` before the deadline (only `main` counts)
 
 ## D. Found while building the API (6 Dec)
