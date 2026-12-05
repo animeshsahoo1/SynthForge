@@ -21,15 +21,21 @@ describe('defect compatibility (derived from the catalog)', () => {
     expect(ids('etl', 'orders')).not.toContain('MISSING_BATCH');
     expect(modesOf(spec('IDEMPOTENCY_REPLAY'))).toEqual(['api']);
     expect(modesOf(spec('MISSING_BATCH'))).toEqual(['pipeline']);
-    expect(modesOf(spec('BOUNDARY_VALUE'))).toEqual(['form']);
+    expect(modesOf(spec('ARRAY_DUPLICATE_ITEMS'))).toEqual(['api']);
+    expect(modesOf(spec('DUPLICATE_RECORD'))).not.toContain('api');
+    expect(modesOf(spec('BOUNDARY_VALUE'))).toHaveLength(4);
     expect(modesOf(spec('NULL_VALUE'))).toHaveLength(4);
+    expect(ids('api', 'orders')).not.toContain('DUPLICATE_RECORD');
   });
   it('offers field defects only for fields of a fitting type', () => {
     const items = etl.entities.find((e) => e.name === 'order_items')!;
-    const qty = items.fields.find((f) => f.type === 'integer')!;
-    expect(fieldsFor(spec('VALUE_OUTLIER'), items, etl).map((f) => f.name)).toContain(qty.name);
+    const outliers = fieldsFor(spec('VALUE_OUTLIER'), items, etl).map((f) => f.name);
+    expect(outliers).toContain('quantity');
+    for (const k of items.primary_key ?? []) expect(outliers).not.toContain(k); // backend protects key fields
     expect(fieldsFor(spec('MALFORMED_DATE'), items, etl).every((f) => ['date', 'timestamp'].includes(f.type))).toBe(true);
-    expect(fieldsFor(spec('NULL_VALUE'), items, etl)).toHaveLength(items.fields.length);
+    const nulls = fieldsFor(spec('NULL_VALUE'), items, etl);
+    expect(nulls.length).toBeGreaterThan(0);
+    expect(nulls.every((f) => f.required)).toBe(true); // optional fields cannot fail a required check
   });
   it('treats entity-level defects as not needing a field', () => {
     expect(targetsField(spec('DUPLICATE_RECORD'))).toBe(false);

@@ -53,6 +53,17 @@ describe('live API adapter', () => {
     expect(JSON.parse(f.mock.calls[0]![1]!.body as string).mode).toBe('etl');
   });
 
+  it('sends exact backend defect ids for run and preview, boundary rules included (the server splits boundary_cases)', async () => {
+    const ids = ['NULL_VALUE', 'BOUNDARY_VALUE', 'ARRAY_DUPLICATE_ITEMS', 'UNKNOWN_FIELD', 'MALFORMED_JSON', 'WRONG_CONTENT_TYPE', 'MISSING_REQUIRED_HEADER', 'IDEMPOTENCY_REPLAY', 'BATCH_SIZE_VIOLATION', 'RESPONSE_CONTRACT_BREAK'];
+    const scenario = { defects: ids.map((defectId, i) => ({ id: `R${i}`, defectId, entity: 'e' })) } as never;
+    for (const call of [() => liveApi.startRun({ mode: 'api', schema: {} as never, scenario }), () => liveApi.getDefectPreview({ mode: 'api', schema: {} as never, scenario })]) {
+      const f = vi.fn(async (_u: string, _i?: RequestInit) => ok({ runId: 'r', tables: [], findings: [], counts: {} }));
+      vi.stubGlobal('fetch', f);
+      await call().catch(() => undefined);
+      expect(JSON.parse(f.mock.calls[0]![1]!.body as string).scenario.defects.map((d: { defectId: string }) => d.defectId)).toEqual(ids);
+    }
+  });
+
   it('reads downloads as JSON envelope or raw text with Content-Disposition', async () => {
     stub(async () => ok({ filename: 'a.csv', mime: 'text/csv', content: 'x,y' }));
     expect(await liveApi.getFile({ runId: 'r', startedAt: 0 }, 'etl', 'f')).toEqual({ filename: 'a.csv', mime: 'text/csv', content: 'x,y' });

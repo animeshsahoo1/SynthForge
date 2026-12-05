@@ -11,13 +11,17 @@ export type ModeKey = 'etl' | 'pipeline' | 'api' | 'form';
 const text = (d: DefectSpec) => String(d.compatible_types ?? '').toLowerCase();
 const target = (d: DefectSpec) => String(d.targeting ?? '').toLowerCase();
 
+/* Mirrors the backend's eligibility rules (code/src/synthforge/defects/planner/eligibility.py, providers/api.py).
+   The catalog JSON has no mode field, so these few id sets are the only hard-coded part. */
+const API_ONLY = new Set(['ARRAY_DUPLICATE_ITEMS', 'UNKNOWN_FIELD', 'MALFORMED_JSON', 'WRONG_CONTENT_TYPE', 'MISSING_REQUIRED_HEADER', 'RESPONSE_CONTRACT_BREAK', 'IDEMPOTENCY_REPLAY', 'BATCH_SIZE_VIOLATION']);
+const ROW_COUNT = new Set(['DUPLICATE_RECORD', 'DUPLICATE_KEY', 'ORPHAN_RECORD']); // not available in API mode: each request is one body
+
 /** Defect ids go through unchanged; this is only about what to offer. */
 export function modesOf(d: DefectSpec): ModeKey[] {
   const t = text(d);
-  if (/api mode|request body|response body/.test(t)) return ['api'];
+  if (API_ONLY.has(d.defect_id) || /api mode|request body|response body/.test(t)) return ['api'];
   if (/event stream/.test(t) || /batch/.test(target(d))) return ['pipeline'];
-  if (d.class === 'boundary_valid') return ['form'];
-  return ['etl', 'pipeline', 'api', 'form'];
+  return ROW_COUNT.has(d.defect_id) ? ['etl', 'pipeline', 'form'] : ['etl', 'pipeline', 'api', 'form'];
 }
 
 /** True when the rule needs a field; false when it acts on a whole record, relationship, rule or batch. */
@@ -51,17 +55,62 @@ function clauseFits(clause: string, f: Field, e: Entity, s: CanonicalSchema): bo
   return true;
 }
 
+/** Backend value-type tables where it has them (they are slightly wider than the catalog text). */
+const TYPES: Record<string, string[]> = {
+  BLANK_VALUE: ['string', 'text', 'category', 'email', 'url'],
+  INVALID_TYPE: ['integer', 'decimal', 'boolean', 'date', 'timestamp', 'uuid', 'email', 'url'],
+  MALFORMED_DATE: ['date', 'timestamp'],
+  OUT_OF_RANGE: ['integer', 'decimal', 'date', 'timestamp', 'array'],
+  EXCESSIVE_LENGTH: ['string', 'text', 'email', 'url'],
+  ILLEGAL_CHARACTERS: ['string', 'text'],
+  INVALID_ENUM: ['category', 'array', 'string'],
+  VALUE_OUTLIER: ['integer', 'decimal'],
+  ARRAY_DUPLICATE_ITEMS: ['array'],
+};
+const REQUIRED_ONLY = new Set(['NULL_VALUE', 'BLANK_VALUE', 'MISSING_FIELD']);
+
+const summedChildKeys = (s: CanonicalSchema, entity: string): Set<string> => {
+  const out = new Set<string>();
+  for (const r of s.rules) {
+    if (r.type !== 'derived_sum') continue;
+    const rel = s.relationships.find((x) => x.relationship_id === r['relationship']);
+    if (rel?.child === entity) (rel.child_key ?? []).forEach((k) => out.add(k));
+  }
+  return out;
+};
+const protectedFields = (s: CanonicalSchema, entity: string): Set<string> => {
+  const out = summedChildKeys(s, entity);
+  for (const r of s.relationships) if (r.parent === entity) (r.parent_key ?? []).forEach((k) => out.add(k));
+  return out;
+};
+const derivedTargets = (s: CanonicalSchema, entity: string) =>
+  new Set(s.rules.filter((r) => r.entity === entity && (r.type === 'derived_product' || r.type === 'derived_sum')).map((r) => String(r['target'])));
+
 export function fieldFits(d: DefectSpec, f: Field, e: Entity, s: CanonicalSchema): boolean {
-  const t = text(d).replace(/\(.*?\)/g, ' ');
   if (!targetsField(d)) return false;
-  return t.split(',').some((clause) => clauseFits(clause, f, e, s));
+  const id = d.defect_id;
+  const t = text(d).replace(/\(.*?\)/g, ' ');
+  if (TYPES[id] ? !TYPES[id]!.includes(f.type) : !t.split(',').some((clause) => clauseFits(clause, f, e, s))) return false;
+  if (REQUIRED_ONLY.has(id) && !f.required) return false;
+  if (id !== 'BROKEN_FOREIGN_KEY' && protectedFields(s, e.name).has(f.name)) return false;
+  if ((id === 'VALUE_OUTLIER' || id === 'BOUNDARY_VALUE') && (e.primary_key?.includes(f.name) || derivedTargets(s, e.name).has(f.name))) return false;
+  if (id === 'BROKEN_FOREIGN_KEY' && summedChildKeys(s, e.name).has(f.name)) return false;
+  if (id === 'ILLEGAL_CHARACTERS' && !f.pattern) return false;
+  if (id === 'EXCESSIVE_LENGTH' && f.max_length === undefined) return false;
+  if (id === 'ARRAY_DUPLICATE_ITEMS' && !f['unique_items']) return false;
+  if (id === 'INVALID_ENUM' && !(f.enum?.length || (f.items as { enum?: unknown[] } | undefined)?.enum?.length)) return false;
+  if (id === 'OUT_OF_RANGE') {
+    const bounded = f.type === 'array' ? f.min_items !== undefined || f.max_items !== undefined : f.min !== undefined || f.max !== undefined;
+    if (!bounded) return false;
+  }
+  return true;
 }
 
 export function entityFits(d: DefectSpec, e: Entity, s: CanonicalSchema): boolean {
-  const t = text(d);
-  if (/primary key/.test(t) && !targetsField(d)) return !!e.primary_key?.length;
-  if (/^relationship/.test(t)) return s.relationships.some((r) => r.parent === e.name || r.child === e.name);
-  if (/cross-field or derived rule/.test(t)) return s.rules.some((r) => r.entity === e.name);
+  const id = d.defect_id;
+  if (id === 'DUPLICATE_KEY') return !!e.primary_key?.length;
+  if (id === 'ORPHAN_RECORD') return s.relationships.length > 0;
+  if (id === 'INCONSISTENT_FIELD_COMBINATION') return s.rules.some((r) => r.entity === e.name);
   if (targetsField(d)) return e.fields.some((f) => fieldFits(d, f, e, s));
   return true;
 }

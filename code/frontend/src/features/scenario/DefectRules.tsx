@@ -72,6 +72,7 @@ export function DefectRules({ catalog, pending, error, onRetry, scenario, schema
                     <span className="font-mono">{spec.defect_id}</span> · {spec.description}
                     {spec.expected_check && <> Expected check: <span className="font-mono">{spec.expected_check}</span>.</>}
                     {misfit && <span className="ml-1 font-medium text-warn">This defect does not normally fit this mode or entity.</span>}
+                    {d.defectId === 'MISSING_FIELD' && scenario.formats.some((f) => f === 'csv' || f === 'xlsx') && <span className="ml-1 font-medium text-warn">A key cannot be absent in CSV or XLSX, so this will not apply while those formats are selected.</span>}
                   </p>
                 )}
               </li>
