@@ -32,6 +32,9 @@ def build_manifest(*, layout, schema: Mapping[str, Any], config: Mapping[str, An
         outputs.append({"file_id": f"F{i:03d}", "path": layout.relative(f["path"]), "format": f["format"],
                         "entity": f.get("entity"), "records": f["records"], "bytes": f["bytes"],
                         "sha256": f["sha256"]})
+        for extra in ("load", "foreign_key_violations"):     # database outputs only
+            if f.get(extra) is not None:
+                outputs[-1][extra] = f[extra]
     manifest: dict[str, Any] = {
         "manifest_version": "1.0",
         "pack_id": config.get("pack_id") or config.get("config_id"),

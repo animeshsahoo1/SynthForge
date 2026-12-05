@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
-from synthforge.writers import ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity, write_sql
+from synthforge.writers import ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity
 
 from . import standins
 
@@ -86,13 +86,16 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
         rows, ledger_out = stages.inject(schema, config, plan, name,
                                          stages.generate(schema, config, name))
         kept: list[dict] | None = [] if first and cache_limit > 0 else None
+        n = 0
         for row in rows:
+            n += 1
             if kept is not None:
                 kept.append(row)
                 if len(kept) > cache_limit:    # too big to hold: later formats regenerate (streaming)
                     kept = None
             yield row
         if first:
+            counts.setdefault(name, n)         # rows generated, whichever format came first
             ledger.extend(ledger_out)
             if kept is not None:
                 cache[name] = kept
@@ -100,7 +103,8 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
     for fmt in supported:
         note(f"writing {fmt}")
         if fmt in SCHEMA_WRITERS:
-            files.append(write_sql(layout.sql_path(schema.get("schema_id", "data")), schema, rows_for))
+            writer = SCHEMA_WRITERS[fmt]
+            files.append(writer(layout.schema_file(fmt, schema.get("schema_id", "data")), schema, rows_for))
             continue
         for name in order:
             info = write_entity(fmt, layout.data_path(fmt, name), entities[name], rows_for(name))

@@ -15,6 +15,9 @@ class FileInfo(TypedDict, total=False):
     bytes: int
     sha256: str
     unknown_keys: list[str]   # row keys a flat format had no column for (sorted)
+    load: dict                # database outputs: {entity: {"inserted": n, "rejected": n}}
+    foreign_key_violations: dict   # database outputs: {constraint: orphan rows}
+    notes: list[str]          # schema parts that could not become a constraint, and similar
 
 
 class HashingSink:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -33,7 +34,12 @@ class PackLayout:
         return self.data_dir / fmt / f"{entity}.{EXTENSIONS.get(fmt, fmt)}"
 
     def sql_path(self, schema_id: str) -> Path:
-        return self.data_dir / "sql" / f"{schema_id}.sql"
+        return self.schema_file("sql", schema_id)
+
+    def schema_file(self, fmt: str, schema_id: str) -> Path:
+        """One file for all entities: output/data/<fmt>/<schema_id>.<ext> (sql, sqlite, postgres)."""
+        safe = re.sub(r"[^A-Za-z0-9._-]", "_", str(schema_id)).lstrip(".") or "data"
+        return self.data_dir / fmt / f"{safe}.{EXTENSIONS.get(fmt, fmt)}"
 
     def relative(self, path: Path | str) -> str:
         """Pack-relative path with forward slashes, as written in the manifest."""

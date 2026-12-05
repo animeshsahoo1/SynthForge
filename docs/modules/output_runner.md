@@ -12,6 +12,11 @@
   Conventions follow the organisers' samples: dotted columns for nested objects, `|`-joined arrays, empty cell for
   null, absent key for a missing field (JSON), fixed decimal scale in text, UTC timestamps with `Z`, UTF-8, `\n`.
   Values are never repaired, so planted defects reach the files exactly as injected.
+- **Real tables** (`writers/tables.py`, formats `sqlite` and `postgres`): a loaded SQLite database and a PostgreSQL
+  script, with columns, primary keys, NOT NULL, UNIQUE and a foreign key per relationship, built from the schema.
+  Keys and nulls are enforced on insert: SQLite keeps each refused row in `_synthforge_rejected_rows` with the
+  reason; in PostgreSQL each INSERT fails alone. Foreign keys are checked after loading (`NOT VALID` in
+  PostgreSQL), so orphan rows stay and are counted. The manifest lists rows inserted, refused, and orphans.
 - **Pack**: the sample-pack layout (`input/`, `output/data/<format>/<entity>.<ext>`, ledger, manifest), copies of the
   schema and config used, a synthetic-data notice, a manifest with the SHA-256 of every file and a pack fingerprint,
   and a ZIP with sorted entries and fixed dates.
@@ -22,6 +27,9 @@
 - Rewriting the organisers' sample files with our writers reproduces them byte for byte: P02 (CSV, JSON),
   P03 (12 pipeline files), P04 (6 API files).
 - Same config and seed give the same fingerprint; a different seed changes it.
+- The PostgreSQL script is loaded into a real PostgreSQL server in the tests (skipped if not installed): every
+  organiser and team schema loads cleanly, and planted duplicate keys, bad types, over-long values and orphans
+  behave as described.
 - 100,000 rows in all four formats in about 10 s on one process (`docs/PERFORMANCE.md`).
 
 ## Limits
@@ -29,4 +37,6 @@
 - XLSX, XML and Parquet writers are not built yet; requested formats that are not supported are listed in the
   manifest as `skipped_formats`.
 - Flat formats (CSV, SQL) have no column for fields outside the schema; such keys are reported in `unknown_keys`.
+- SQLite does not check column types, so a bad value is kept; PostgreSQL refuses it. SQLite stores decimals as
+  exact text (its numbers would lose the scale); an integer beyond 64 bits becomes approximate in SQLite.
 - SQL INSERT writes bad values as given, so loading them into strictly typed tables fails on purpose.

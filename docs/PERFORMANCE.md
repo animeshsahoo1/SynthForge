@@ -24,6 +24,7 @@ stand-ins for generation and injection (the real generator will replace them, so
 | 100,000 | JSON Lines | 7.3 | 28.9 MB |
 | 100,000 | SQL INSERT | 6.8 | 32.0 MB |
 | 100,000 | CSV + JSON + JSONL + SQL | 10.2 | 109.3 MB |
+| 100,000 | SQLite database + PostgreSQL script | 7.5 | 46.1 MB |
 
 Where the time goes (100,000 rows): writing CSV takes 0.8 s, JSON 1.4 s, JSON Lines 1.3 s. The rest is generation,
 so faster generation gives the largest gain.
