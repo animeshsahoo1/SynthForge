@@ -1,8 +1,30 @@
-import { createHashRouter } from 'react-router-dom';
+import { createHashRouter, createMemoryRouter, type RouteObject } from 'react-router-dom';
+import { IndexRedirect, NotFound, Shell, StepGuard } from './Shell';
+import { StartPage } from '@/features/StartPage';
+import { StepPlaceholder } from '@/features/StepPlaceholder';
 import { Foundation } from '@/features/Foundation';
 
+const g = (id: Parameters<typeof StepGuard>[0]['id'], el: React.ReactNode) => <StepGuard id={id}>{el}</StepGuard>;
+
+export const appRoutes: RouteObject[] = [
+  {
+    element: <Shell />,
+    children: [
+      { path: '/', element: <IndexRedirect /> },
+      { path: '/start', element: g('start', <StartPage />) },
+      { path: '/schema', element: g('schema', <StepPlaceholder id="schema" checkpoint="checkpoint 3" />) },
+      { path: '/clean-preview', element: g('clean-preview', <StepPlaceholder id="clean-preview" checkpoint="checkpoint 4" />) },
+      { path: '/scenario', element: g('scenario', <StepPlaceholder id="scenario" checkpoint="checkpoint 5" />) },
+      { path: '/defect-preview', element: g('defect-preview', <StepPlaceholder id="defect-preview" checkpoint="checkpoint 6" />) },
+      { path: '/generate', element: g('generate', <StepPlaceholder id="generate" checkpoint="checkpoint 7" />) },
+      { path: '/results', element: g('results', <StepPlaceholder id="results" checkpoint="checkpoint 7" />) },
+      { path: '/validate', element: g('validate', <StepPlaceholder id="validate" checkpoint="checkpoint 8" />) },
+      { path: '/foundation', element: <Foundation /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+];
+
 // Hash router: deep links work when FastAPI serves a static index.html (decision D4).
-export const router = createHashRouter([
-  { path: '/', element: <Foundation /> },
-  { path: '/foundation', element: <Foundation /> },
-]);
+export const router = createHashRouter(appRoutes);
+export const createTestRouter = (path: string) => createMemoryRouter(appRoutes, { initialEntries: [path] });
