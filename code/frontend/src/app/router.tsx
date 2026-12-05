@@ -9,6 +9,7 @@ import { GeneratePage } from '@/features/generate/GeneratePage';
 import { ResultsPage } from '@/features/results/ResultsPage';
 import { ValidatePage } from '@/features/validate/ValidatePage';
 import { Foundation } from '@/features/Foundation';
+import { AboutPage } from '@/features/AboutPage';
 
 const g = (id: Parameters<typeof StepGuard>[0]['id'], el: React.ReactNode) => <StepGuard id={id}>{el}</StepGuard>;
 
@@ -25,6 +26,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/generate', element: g('generate', <GeneratePage />) },
       { path: '/results', element: g('results', <ResultsPage />) },
       { path: '/validate', element: g('validate', <ValidatePage />) },
+      { path: '/about', element: <AboutPage /> },
       { path: '/foundation', element: <Foundation /> },
       { path: '*', element: <NotFound /> },
     ],

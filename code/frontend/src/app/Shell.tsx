@@ -40,6 +40,7 @@ export function Shell() {
           </Link>
           <span className="hidden text-xs text-muted sm:inline">Test data with an answer key</span>
           <span className="flex-1" />
+          <Link to="/about" className="text-sm underline-offset-2 hover:underline">How it works</Link>
           {mode && <Badge tone="info" className="hidden sm:inline-flex">Mode: {mode.toUpperCase()}</Badge>}
           <Badge tone="ok" className="hidden md:inline-flex"><IconShield size={12} /> Fictional data only</Badge>
           {draft.mode && <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>Start over</Button>}
