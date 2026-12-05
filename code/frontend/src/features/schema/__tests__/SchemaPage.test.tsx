@@ -88,4 +88,66 @@ describe('Schema step', () => {
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Journey progress' })).getByRole('button', { name: /Schema/ }));
     expect(await screen.findByRole('tab', { name: 'orders' })).toBeInTheDocument();
   });
+
+  it('adds a relationship between two designed entities, and a rule on one of them', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Design from scratch' }));
+    await screen.findByRole('tab', { name: 'records' });
+    expect(screen.getByRole('button', { name: 'Add relationship' })).toBeDisabled();       // needs two entities
+    await userEvent.click(screen.getByRole('button', { name: /Add entity/ }));              // entity: id
+    await userEvent.click(await screen.findByRole('button', { name: 'Add relationship' }));
+    const dlg = await screen.findByRole('dialog', { name: 'New relationship' });
+    const save = within(dlg).getByRole('button', { name: 'Save relationship' });
+    expect(save).toBeDisabled();                                                            // no foreign key chosen yet
+    expect(within(dlg).getByRole('alert')).toHaveTextContent(/key fields/);
+    await userEvent.click(within(dlg).getByRole('checkbox', { name: 'id', checked: false }));
+    await waitFor(() => expect(save).toBeEnabled());                                        // one key each side
+    await userEvent.click(save);
+    expect(await screen.findByRole('button', { name: 'Edit relationship REL01' })).toBeInTheDocument();
+    expect(screen.getByText(/1 relationships/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove relationship REL01' }));
+    expect(screen.getByText(/0 relationships/)).toBeInTheDocument();
+  });
+
+  it('adds a compare rule from the editor and lists it in plain words', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load bundled sample' }));
+    await screen.findByRole('tab', { name: 'orders' });
+    const before = Number(/(\d+) rules/.exec(document.body.textContent ?? '')![1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+    const dlg = await screen.findByRole('dialog', { name: 'New rule' });
+    await userEvent.selectOptions(within(dlg).getByLabelText('Entity the rule applies to'), 'orders');
+    const save = within(dlg).getByRole('button', { name: 'Save rule' });
+    expect(save).toBeDisabled();
+    expect(within(dlg).getByRole('alert')).toHaveTextContent(/choose the left field/);
+    await userEvent.selectOptions(within(dlg).getByLabelText('Left field'), 'shipped_date');
+    await userEvent.selectOptions(within(dlg).getByLabelText('Right field'), 'order_date');
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    expect(await screen.findByText('shipped_date is on or after / at least order_date.')).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${before + 1} rules`))).toBeInTheDocument();
+    expect(screen.getByText('Valid')).toBeInTheDocument();
+  });
+
+  it('every rule kind has a form that refuses an empty setup', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load bundled sample' }));
+    await screen.findByRole('tab', { name: 'orders' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+    const dlg = await screen.findByRole('dialog', { name: 'New rule' });
+    for (const kind of ['derived_product', 'derived_sum', 'conditional_required', 'min_age', 'max_duration_minutes']) {
+      await userEvent.selectOptions(within(dlg).getByLabelText('Kind of rule'), kind);
+      expect(within(dlg).getByRole('button', { name: 'Save rule' })).toBeDisabled();
+      expect(within(dlg).getByRole('alert')).toBeInTheDocument();
+    }
+  });
+
+  it('removing a rule drops it from the list', async () => {
+    renderSchema();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load bundled sample' }));
+    await screen.findByRole('tab', { name: 'orders' });
+    const before = Number(/(\d+) rules/.exec(document.body.textContent ?? '')![1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove rule R01' }));
+    expect(screen.getByText(new RegExp(`${before - 1} rules`))).toBeInTheDocument();
+  });
 });

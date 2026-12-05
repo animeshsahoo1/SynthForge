@@ -68,6 +68,7 @@ def build_layout(schema: Schema, config: Config) -> Layout:
             raise ConfigError([f"volume.{name}: no volume given for entity {name!r}{hint}"])
         if not isinstance(volume, ChildVolume):
             layout.counts[name] = volume
+            _spread_under_parent(schema, config, layout, name)
             continue
         rel = schema.relationship(volume.relationship)
         if rel.child != name:
@@ -83,6 +84,30 @@ def build_layout(schema: Schema, config: Config) -> Layout:
         layout.ends[name] = list(accumulate(per_parent))
         layout.counts[name] = layout.ends[name][-1] if per_parent else 0
     return layout
+
+
+def _spread_under_parent(schema: Schema, config: Config, layout: Layout, name: str) -> None:
+    """A child with a plain row count that a parent adds up (``derived_sum``) must still know its parent's lines.
+
+    The rows are shared out over the parents with one draw per row, so the count stays exactly as asked and the same
+    seed gives the same split.
+    """
+    for rule in schema.rules:
+        if getattr(rule, "type", None) != "derived_sum":
+            continue
+        rel = schema.relationship(rule.relationship)
+        if rel.child != name or name in layout.via:
+            continue
+        parents = layout.counts.get(rel.parent, 0)
+        if parents < 1:
+            raise ConfigError([f"volume.{rel.parent}: {rel.parent} needs at least one row to hold the {name} that {rule.rule_id} adds up"])
+        rng = stream(config.seed, rel.relationship_id, "spread")
+        per_parent = [0] * parents
+        for _ in range(layout.counts[name]):
+            per_parent[rng.randrange(parents)] += 1
+        layout.via[name] = rel
+        layout.ends[name] = list(accumulate(per_parent))
+        return
 
 
 def resolve_volumes(schema: Schema, config: Config) -> dict[str, int]:

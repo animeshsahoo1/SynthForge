@@ -24,7 +24,7 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 
 - [ ] Import format list: add JSON Schema, OpenAPI and CSV (data dictionary or template) next to canonical JSON and SQL (`ImportFormat` in `contract.ts`, `privacy.ts`, `ImportPanel.tsx`)
 - [ ] Show the import report: what was guessed and what was left out (`warnings` today; add a `skipped` list)
-- [ ] Schema designer: add and edit **relationships** (keys, cardinality, optional parent) and **rules** (compare, derived, conditional, min_age, max duration); today they are only displayed (req 1, 4, 10)
+- [x] Schema designer: relationship editor (parent, child, key fields, cardinality, optional parent) and rule editor (compare, product, sum of lines, conditional required, minimum age, maximum duration), with validation that mirrors the backend; renaming a field updates the keys and rules that use it (`RelationshipsPanel.tsx`, `RulesPanel.tsx`). Done by us, not Mrudani
 - [ ] Scenario: distributions per field (uniform, normal, weighted, sequential, skewed) (req 5)
 - [ ] Scenario: remove **Parquet** from the format list (skipped on purpose, see BUILD_PLAN decision 6 Dec)
 - [ ] Defect targeting by record position (req 9)
@@ -59,4 +59,4 @@ All four modes (ETL, pipeline, API, web form) were driven through the real UI ag
 
 Fixed while connecting: Validate page badge said "fixture" in live mode (`ValidatePage.tsx`); API mode counted valid and invalid cases as separate rows, so the UI blocked its own sample (volume is now the total of both); pipeline partitions all showed the same file name; report lacked `batch_findings`; requested volume ignored planted duplicate rows; the ETL sample ended in FAIL.
 
-Still open: the UI cannot yet add relationships or rules, offers Parquet, and the Import dropdown has only canonical JSON and SQL (see B).
+Still open: the UI offers Parquet, and the Import dropdown has only canonical JSON and SQL (see B).

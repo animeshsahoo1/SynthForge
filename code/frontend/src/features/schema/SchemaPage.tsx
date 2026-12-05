@@ -7,6 +7,8 @@ import { useDraft } from '@/state/draft';
 import { validateSchema } from '@/lib/validation';
 import { ImportPanel } from './ImportPanel';
 import { Designer } from './Designer';
+import { RelationshipsPanel } from './RelationshipsPanel';
+import { RulesPanel } from './RulesPanel';
 
 export function SchemaPage() {
   const { draft, dispatch } = useDraft();
@@ -46,12 +48,8 @@ export function SchemaPage() {
                 </div>
               )}
               <Designer schema={schema} issues={issues} onChange={(s) => dispatch({ type: 'patchSchema', schema: s })} />
-              {schema.relationships.length > 0 && (
-                <Card>
-                  <h2 className="mb-2 font-semibold">Relationships</h2>
-                  <ul className="space-y-1 text-sm">{schema.relationships.map((r) => <li key={r.relationship_id}><span className="font-mono">{r.relationship_id}</span> {r.parent} → {r.child} <Badge>{r.cardinality}</Badge>{r.optional_parent && <Badge tone="info" className="ml-1">optional parent</Badge>}</li>)}</ul>
-                </Card>
-              )}
+              <RelationshipsPanel schema={schema} onChange={(s) => dispatch({ type: 'patchSchema', schema: s })} />
+              <RulesPanel schema={schema} onChange={(s) => dispatch({ type: 'patchSchema', schema: s })} />
               <details className="rounded-lg border border-line bg-surface p-3">
                 <summary className="cursor-pointer font-medium">Canonical JSON (read-only mirror)</summary>
                 <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto rounded bg-surface-2 p-3 font-mono text-xs">{json}</pre>

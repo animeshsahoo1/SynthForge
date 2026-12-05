@@ -251,3 +251,51 @@ def test_api_mode_with_too_few_rows_is_refused(client):
     request["scenario"]["volume"]["booking_request"] = 3
     r = client.post("/api/preview/clean", json=request)
     assert r.status_code == 422 and "raise the number of rows" in r.json()["error"]["message"]
+
+
+DESIGNED = {
+    "canonical_version": "1.0", "schema_id": "designed", "schema_version": "1.0.0", "title": "Designed in the UI", "description": "",
+    "entities": [
+        {"name": "projects", "primary_key": ["project_id"], "fields": [
+            {"name": "project_id", "type": "string", "required": True, "pattern": "^PRJ-[0-9]{4}$"},
+            {"name": "starts", "type": "date", "required": True, "min": "2026-01-01", "max": "2026-06-30"},
+            {"name": "ends", "type": "date", "required": True, "min": "2026-01-01", "max": "2026-12-31"},
+            {"name": "status", "type": "category", "required": True, "enum": ["OPEN", "CLOSED"]},
+            {"name": "closed_note", "type": "string", "required": False, "max_length": 40},
+            {"name": "total", "type": "decimal", "required": True, "min": 0, "max": 100000, "scale": 2}]},
+        {"name": "tasks", "primary_key": ["task_id"], "fields": [
+            {"name": "task_id", "type": "string", "required": True, "pattern": "^TSK-[0-9]{5}$"},
+            {"name": "project_id", "type": "string", "required": True},
+            {"name": "hours", "type": "integer", "required": True, "min": 1, "max": 40},
+            {"name": "rate", "type": "decimal", "required": True, "min": 10, "max": 90, "scale": 2},
+            {"name": "cost", "type": "decimal", "required": True, "min": 0, "max": 100000, "scale": 2}]}],
+    "relationships": [{"relationship_id": "REL01", "parent": "projects", "child": "tasks", "parent_key": ["project_id"],
+                       "child_key": ["project_id"], "cardinality": "one_to_many", "optional_parent": False, "description": "tasks belong to a project."}],
+    "rules": [
+        {"rule_id": "R01", "entity": "projects", "type": "compare", "left": "ends", "operator": ">=", "right": "starts", "description": "ends is on or after starts."},
+        {"rule_id": "R02", "entity": "tasks", "type": "derived_product", "target": "cost", "operands": ["hours", "rate"], "description": "cost equals hours x rate."},
+        {"rule_id": "R03", "entity": "projects", "type": "derived_sum", "target": "total", "relationship": "REL01", "child_field": "cost", "description": "total is the sum of task costs."},
+        {"rule_id": "R04", "entity": "projects", "type": "conditional_required", "field": "closed_note", "when": {"field": "status", "in": ["CLOSED"]}, "otherwise": "must_be_empty", "description": "a closed project has a note."}],
+}
+SCENARIO = {"profileId": "valid", "seed": "7", "volume": {"projects": 8, "tasks": 24}, "badPct": 0, "anomalyPct": 0, "boundaryPct": 0,
+            "entityMix": {}, "defects": [], "formats": ["csv", "json"], "dateFrom": "2026-01-01", "dateTo": "2026-12-31"}
+
+
+def test_a_schema_designed_with_a_relationship_and_rules_generates_and_validates(client):
+    """What the schema designer produces (a foreign key, a compare, a product, a sum and a conditional rule) runs end to end."""
+    request = {"mode": "etl", "schema": DESIGNED, "scenario": SCENARIO}
+    assert client.post("/api/preview/clean", json=request).status_code == 200
+    run = client.post("/api/runs", json=request).json()["runId"]
+    assert wait(client, run)["state"] == "succeeded"
+    summary = client.get(f"/api/runs/{run}").json()["summary"]
+    assert summary["status"] == "PASS" and summary["total_records"] == 8 + 24
+    report = client.get(f"/api/runs/{run}/report").json()
+    assert {r["rule_id"] for r in report["rule_conformance"]} == {"R01", "R02", "R03", "R04"}
+    assert [r["relationship_id"] for r in report["referential_integrity"]] == ["REL01"]
+
+
+def test_a_designed_schema_with_a_broken_relationship_is_a_clear_422(client):
+    bad = json.loads(json.dumps(DESIGNED))
+    bad["relationships"][0]["child_key"] = ["nope"]
+    r = client.post("/api/preview/clean", json={"mode": "etl", "schema": bad, "scenario": SCENARIO})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid-schema"

@@ -1,4 +1,4 @@
-import type { CanonicalSchema, Entity, Field, FieldType } from '@/lib/types';
+import type { CanonicalSchema, Entity, Field, FieldType, Relationship, Rule } from '@/lib/types';
 
 const clone = <T,>(v: T): T => structuredClone(v);
 
@@ -57,7 +57,7 @@ export function setField(s: CanonicalSchema, entity: string, index: number | nul
   const old = e.fields[index];
   e.fields[index] = field;
   if (old && old.name !== field.name && e.primary_key) e.primary_key = e.primary_key.map((k) => (k === old.name ? field.name : k));
-  return n;
+  return old && old.name !== field.name ? renameFieldRefs(n, entity, old.name, field.name) : n;
 }
 
 export function removeField(s: CanonicalSchema, entity: string, index: number): CanonicalSchema {
@@ -91,4 +91,88 @@ export function describeConstraints(f: Field): string {
   if (f.unique) p.push('unique');
   if (f.default !== undefined) p.push(`default ${String(f.default)}`);
   return p.join(' · ');
+}
+
+// ---- relationships and rules -------------------------------------------------------------------------
+
+export function nextId(prefix: string, taken: string[]): string {
+  let i = taken.length + 1;
+  while (taken.includes(`${prefix}${String(i).padStart(2, '0')}`)) i++;
+  return `${prefix}${String(i).padStart(2, '0')}`;
+}
+
+/** Add a relationship, or replace the one called ``replace``. */
+export function saveRelationship(s: CanonicalSchema, rel: Relationship, replace?: string): CanonicalSchema {
+  const n = clone(s);
+  const at = replace ? n.relationships.findIndex((r) => r.relationship_id === replace) : -1;
+  if (at >= 0) {
+    n.relationships[at] = rel;
+    if (replace !== rel.relationship_id) for (const r of n.rules) if (r.relationship === replace) r.relationship = rel.relationship_id;
+  } else n.relationships.push(rel);
+  return n;
+}
+
+/** Remove a relationship, and the rules that add up its lines (they cannot work without it). */
+export function removeRelationship(s: CanonicalSchema, id: string): CanonicalSchema {
+  const n = clone(s);
+  n.relationships = n.relationships.filter((r) => r.relationship_id !== id);
+  n.rules = n.rules.filter((r) => r.relationship !== id);
+  return n;
+}
+
+export function saveRule(s: CanonicalSchema, rule: Rule, replace?: string): CanonicalSchema {
+  const n = clone(s);
+  const at = replace ? n.rules.findIndex((r) => r.rule_id === replace) : -1;
+  if (at >= 0) n.rules[at] = rule; else n.rules.push(rule);
+  return n;
+}
+
+export function removeRule(s: CanonicalSchema, id: string): CanonicalSchema {
+  const n = clone(s);
+  n.rules = n.rules.filter((r) => r.rule_id !== id);
+  return n;
+}
+
+const names = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v ?? '?'));
+
+/** One plain sentence for a rule, used as its description when the user leaves it blank. */
+export function describeRule(r: Rule): string {
+  const op: Record<string, string> = { '>=': 'is on or after / at least', '>': 'is after / greater than', '<=': 'is on or before / at most', '<': 'is before / less than', '==': 'equals', '!=': 'differs from' };
+  switch (r.type) {
+    case 'compare': return `${r.left} ${op[String(r.operator)] ?? r.operator} ${r.right}.`;
+    case 'derived_product': return `${r.target} equals ${(Array.isArray(r.operands) ? r.operands : []).join(' x ')}.`;
+    case 'derived_sum': return `${r.target} equals the sum of ${r.child_field} over its ${r.relationship} lines.`;
+    case 'conditional_required': {
+      const when = (r.when ?? {}) as { field?: string; in?: unknown };
+      return `${r.field} is required when ${when.field} is ${names(when.in)}${r.otherwise === 'must_be_empty' ? ', and empty otherwise' : ''}.`;
+    }
+    case 'min_age': return `${r.field} makes the person at least ${r.years} years old on ${r.reference}.`;
+    case 'max_duration_minutes': return `${r.end} is at most ${r.value} minutes after ${r.start}.`;
+    default: return '';
+  }
+}
+
+export const RULE_LABEL: Record<string, string> = {
+  compare: 'Compare two fields', derived_product: 'Product of fields (total = a x b)', derived_sum: 'Sum of child lines (parent total)',
+  conditional_required: 'Required or empty depending on another field', min_age: 'Minimum age on a date', max_duration_minutes: 'Maximum duration in minutes',
+};
+
+/** Keep relationships and rules pointing at a field after it is renamed. */
+export function renameFieldRefs(s: CanonicalSchema, entity: string, from: string, to: string): CanonicalSchema {
+  const n = clone(s);
+  for (const r of n.relationships) {
+    if (r.parent === entity && r.parent_key) r.parent_key = r.parent_key.map((k) => (k === from ? to : k));
+    if (r.child === entity && r.child_key) r.child_key = r.child_key.map((k) => (k === from ? to : k));
+  }
+  for (const r of n.rules) {
+    if (r.entity === entity) {
+      for (const key of ['left', 'right', 'target', 'field', 'start', 'end', 'reference']) if (r[key] === from) r[key] = to;
+      if (Array.isArray(r.operands)) r.operands = r.operands.map((o) => (o === from ? to : o));
+      const when = r.when as { field?: string } | undefined;
+      if (when && when.field === from) when.field = to;
+    }
+    const rel = n.relationships.find((x) => x.relationship_id === r.relationship);
+    if (rel && rel.child === entity && r.child_field === from) r.child_field = to;
+  }
+  return n;
 }

@@ -140,6 +140,8 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
 
     # volume: only entities the user changed are replaced; the others keep their relationship-based sizes
     wanted = scenario.get("volume") or {}
+    if mode == "dataset" and not cfg.get("volume"):   # a schema that is not one of our samples: sizes come from the scenario
+        cfg["volume"] = {e["name"]: int(wanted.get(e["name"], 100)) for e in schema["entities"]}
     have = volumes(schema, cfg)
     changed = {e: int(n) for e, n in wanted.items() if e in have and int(n) != have[e]}
     if mode == "pipeline" and changed:
