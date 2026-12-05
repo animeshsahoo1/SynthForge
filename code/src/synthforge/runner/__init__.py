@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
-from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
+from synthforge.pack import PackLayout, build_manifest, expected_quality, write_ledger, write_manifest, write_zip
 from synthforge.writers import (CHECK_PACK_FORMATS, ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order,
                                normalize_format, schema_file_stem, write_entity, write_sql_checks)
 
@@ -147,7 +147,8 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
     manifest = build_manifest(layout=layout, schema=schema, config=config, files=files,
                               record_counts={n: counts.get(n, 0) for n in order},
                               applied_rules=getattr(plan, "applied_rules", None)
-                              or (plan.get("applied_rules") if isinstance(plan, Mapping) else None))
+                              or (plan.get("applied_rules") if isinstance(plan, Mapping) else None),
+                              expected_quality=expected_quality(ledger, {n: counts.get(n, 0) for n in order}))
     if skipped:
         manifest["skipped_formats"] = skipped
     write_manifest(layout.manifest_path, manifest)

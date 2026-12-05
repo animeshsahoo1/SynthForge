@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 from synthforge.generate import ConfigError, generate
-from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
+from synthforge.pack import PackLayout, build_manifest, expected_quality, write_ledger, write_manifest, write_zip
 from synthforge.writers.modes import _jsonl, write_api_batch, write_api_cases, write_contract_cases
 
 HEADERS = {"Content-Type": "application/json"}
@@ -31,7 +31,7 @@ def _finish(layout, schema, config, files, counts, ledger, applied, skipped, val
 
     files.append(write_ledger(layout.ledger_path, ledger, pack_id=str(config.get("config_id", ""))))
     manifest = build_manifest(layout=layout, schema=schema, config=config, files=files, record_counts=counts,
-                              applied_rules=applied)
+                              applied_rules=applied, expected_quality=expected_quality(ledger, counts))
     write_manifest(layout.manifest_path, manifest)
     if validate is not None:
         note("validating")

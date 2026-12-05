@@ -11,8 +11,8 @@
 
 from .layout import PackLayout
 from .ledger import LEDGER_COLUMNS, write_ledger
-from .manifest import build_manifest, fingerprint, write_manifest
+from .manifest import build_manifest, expected_quality, fingerprint, write_manifest
 from .zipper import write_zip
 
-__all__ = ["PackLayout", "LEDGER_COLUMNS", "write_ledger", "build_manifest", "fingerprint",
+__all__ = ["PackLayout", "LEDGER_COLUMNS", "write_ledger", "build_manifest", "expected_quality", "fingerprint",
            "write_manifest", "write_zip"]
