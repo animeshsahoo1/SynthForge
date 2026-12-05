@@ -90,5 +90,11 @@ def generate(schema: Union[Schema, Mapping[str, Any]], config: Union[Config, Map
     return context.rows(entity)
 
 
-__all__ = ["ConfigError", "GenerationContext", "check_config", "clear_cache", "generate", "get_context",
+def extra_event(schema: Union[Schema, Mapping[str, Any]], config: Union[Config, Mapping[str, Any]], entity: str,
+                batch: int, i: int) -> dict[str, Any]:
+    """Another clean event for a batch of a stream (a volume spike needs more than the normal count)."""
+    return get_context(schema, config).extra_event(entity, batch, i)
+
+
+__all__ = ["extra_event", "ConfigError", "GenerationContext", "check_config", "clear_cache", "generate", "get_context",
            "resolve_volumes"]

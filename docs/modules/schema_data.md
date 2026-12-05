@@ -68,5 +68,7 @@ injecting defects never changes later calls. `Stages(generate=generate)` plugs s
 - Names, companies and sentences come from Faker, driven by our seeded stream, and are fictional. A new Faker version can
   change the words for the same seed, so `requirements.txt` must pin it (`faker==40.69.0`) along with `pydantic>=2.9`,
   `sqlglot` and `pytest`.
-- Pipeline and API configs keep their volume outside `volume`; the volume checks apply to dataset (ETL) configs only.
+- Pipeline configs get their size from the `pipeline` section (batches x events per batch) and events are placed on the timeline
+  (`generate/stream.py`); API configs get their body counts from the planner's `make_api_plan`. The volume checks apply to dataset
+  (ETL) configs only.
 - Rules other than the six above (including cross-table rules beyond a sum) are not applied while generating.

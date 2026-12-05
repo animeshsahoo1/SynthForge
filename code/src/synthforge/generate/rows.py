@@ -12,6 +12,7 @@ from synthforge.model import Config, Distribution, Entity, Field, FieldSpec, Rel
 from synthforge.rng import stream
 
 from ._derive import apply_rules
+from . import stream as stream_mode
 from .distributions import generate_value
 from .relations import Layout, build_layout
 
@@ -81,6 +82,7 @@ class GenerationContext:
         *,
         parent_index: Optional[int] = None,
         parent_key: Optional[tuple] = None,
+        batch: Optional[int] = None,
     ) -> dict[str, Any]:
         """Row ``index`` (0-based) of ``entity``. ``used`` tracks unique values already taken."""
         used = {} if used is None else used
@@ -114,9 +116,17 @@ class GenerationContext:
             else:
                 row[f.name] = self._value(entity, f, rng, index, used)
         apply_rules(self, self.schema, entity, row, rng, index)
+        if entity.stream and self.config.mode == "pipeline":  # an event: place it on the timeline
+            stream_mode.apply_timing(self.schema, self.config, entity, row, stream(self.config.seed, entity.name, index, "timing"),
+                                     stream_mode.batch_of(self.config, index) if batch is None else batch)
         row["_row_id"] = f"{entity.name}:{index + 1}"
         row["_position"] = index + 1
         return row
+
+    def extra_event(self, entity_name: str, batch: int, i: int) -> dict[str, Any]:
+        """A further clean event for ``batch`` (used for a volume spike). Distinct from every normal event."""
+        entity = self.schema.entity(entity_name)
+        return self.build_row(entity, self.layout.counts[entity_name] + batch * 100_000 + i, batch=batch)
 
     def child_rows(self, rel: Relationship, parent_index: int, parent_key: tuple) -> Iterator[dict[str, Any]]:
         """The child rows of one parent, rebuilt on their own (the parent row may not exist yet).

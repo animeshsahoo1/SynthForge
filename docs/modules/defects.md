@@ -33,7 +33,8 @@ Subclass `Defect` (or `ValueDefect`) and register it. Batch defects are function
 - **Code:** the engine is `synthforge.defects` (his package, moved as it was). `synthforge.planner` gives the runner its two
   stages: `make_plan(schema, config)` generates every table with module 1, applies the defects and keeps the result;
   `inject(schema, config, plan, entity, rows)` returns one entity's rows and its ledger rows, in the organisers' ledger columns.
-  Both take plain dicts or typed models. Dataset (ETL) mode.
+  Both take plain dicts or typed models. Dataset (ETL) mode. `make_api_plan` and `make_pipeline_plan` do the same for API
+  and pipeline configs: module 1 generates the clean bodies or the clean timed events, the engine's providers add the defects.
 - **Data it needs:** the organisers' defect catalog and the nine profiles are bundled in `defects/data/`.
 - **See it:** `cd code && python -m synthforge.planner ../samples/etl/config_defects.json` prints requested against generated,
   anything not delivered, and every ledger row (what changed, where, which check should catch it).
@@ -43,23 +44,29 @@ Subclass `Defect` (or `ValueDefect`) and register it. Batch defects are function
 
 ## Fixed while merging
 
-- The engine read dates and timestamps only as ISO text; the generator's rows carry real `date` and `datetime` objects.
-  Every date looked invalid, so the date rules (R03, R04) could not be broken (orders: 8 bad rows instead of 10). It now reads both.
-- `OUT_OF_RANGE` with `mode: just_outside` gave every chosen row of a unique or key field the same value, so those rows also
-  failed uniqueness (two causes for one ledger row). Such rows are now spread apart; other fields are unchanged.
-- The ledger prints a real timestamp as `2026-07-18T10:00:00Z`, like the samples.
+- **Date shape.** The engine read dates and timestamps only as ISO text; the generator's rows carry real `date` and `datetime`
+  objects, so every date looked invalid, the date rules (R03, R04) could not be broken (orders: 8 bad rows instead of 10) and the
+  stream code crashed when sorting arrivals. It reads both, writes a time in the cell's own type, and the ledger prints a real
+  timestamp as `2026-07-18T10:00:00Z`. Every engine test now runs twice, on text rows and on generator-shaped rows.
+- **Unique fields** no longer get the same bad value in two rows (`OUT_OF_RANGE` just_outside gave max + 1 to all; `INVALID_TYPE`
+  gave `'twelve'` to several): such rows are spread apart by row index.
+- **Event time** is part of the delivery: a boundary or value defect on it made events look late with nothing in the ledger.
+- **Custom profile:** the template's `<placeholders>` are ignored (`planner/profile.py`), so a profile that still holds `<0-100>`
+  no longer crashes a pipeline run.
+- **Row tags** after injection: `_position` is the row's real place, no two rows share a `_row_id`; API bodies drop the generator's
+  tags and carry `_case_id`; pipeline events carry `_batch`, `_position` and a unique `_row_id` (the ledger's `file:line`).
+- **Pipeline and API data from module 1:** `generate/stream.py` places events on the pipeline timeline (batch windows, arrival
+  delay, checkpoint, schema version), and the API layout's body counts are generated. Both reconcile with the engine's checkers
+  on five seeds; P03 gives the organisers' 105 ledger rows and P04 their 17.
 
 ## Open items
 
 - **Random stream:** `adapters/rng.py` is still the engine's own SHA-256 stream. Switching to `synthforge.rng.stream` (as the merge
-  notes planned) makes three pipeline-mode tests fail (`test_profile_only_stream`, seed 7, profiles anomaly_rich, mixed_quality,
-  negative: the ledger and the stream checker disagree on `timestamp_continuity` and `late_arrival`). The draws expose a
-  reconciliation gap in the pipeline provider that needs looking at before the swap. Not an ETL path.
-- **Pipeline and API modes** still read their clean events and payloads from the engine's stand-ins (`adapters/events.py`,
-  `adapters/api_rows.py`); module 1 does not generate events or request bodies yet.
+  notes planned) made three pipeline-mode tests fail before the fixes above (`test_profile_only_stream`, seed 7); re-try the swap,
+  it may now pass. Either way rows picked will change.
 - **Ledger ids** (L0001...) come from the engine's order; the runner writes entity by entity, so ids in the file are not in order
   (still unique).
 - **Memory:** whole tables are held in memory (fine to a few hundred thousand rows).
-- **Validator contract test** ("every ledger row's expected check is reported by module 4's validator, and nothing else") waits for
-  module 4's validator.
-
+- **Validator contract test** waits for module 4's validator (see section 14 of `MODULE1_PLAN.md` for the counting convention).
+- Stand-in readers (`adapters/rows.py`, `api_rows.py`, `events.py`) are now only for tests: `adapters/native.py` switches them to the
+  generator's row shape.

@@ -15,7 +15,8 @@ from itertools import accumulate
 from synthforge.model import ChildVolume, Config, Relationship, Schema
 from synthforge.rng import stream
 
-from .check import check_config
+from . import stream as stream_mode
+from .check import ConfigError, check_config
 
 
 def dependency_order(schema: Schema) -> list[str]:
@@ -56,9 +57,15 @@ def build_layout(schema: Schema, config: Config) -> Layout:
     check_config(schema, config)  # refuse a config that does not fit the schema, listing every problem
     layout = Layout()
     for name in dependency_order(schema):
+        if config.mode == "pipeline" and schema.entity(name).stream:  # a stream's size comes from its pipeline section
+            layout.counts[name] = stream_mode.event_count(config)
+            continue
         volume = config.volume.get(name)
         if volume is None:
-            raise ValueError(f"config has no volume for entity {name!r}")
+            hint = "" if config.mode == "dataset" else (
+                f" ({config.mode} configs give their size in the '{config.mode}' section; the planner's "
+                f"make_{config.mode}_plan sets it up)")
+            raise ConfigError([f"volume.{name}: no volume given for entity {name!r}{hint}"])
         if not isinstance(volume, ChildVolume):
             layout.counts[name] = volume
             continue
