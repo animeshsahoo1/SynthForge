@@ -86,3 +86,23 @@ Eight defects beyond the organisers' 22, for API mode only (a dataset config tha
 | `RESPONSE_CONTRACT_BREAK` | a response-contract case with a required field missing or a wrong type (`params.variant`: `missing_required`, `wrong_type`) | `required` / `type` | violates |
 
 Limits: the header, malformed-body and unknown-field defects apply to single requests, not batch items. Every request carries the headers in `api.required_headers` (or `Idempotency-Key` when a replay or missing-header rule is used). Code: `defects/defects/api/` (engine), `providers/api.py` (replays and oversize batches), `runner/modes.py` (headers, raw bodies, statuses), `validate/api.py` (the checks).
+
+## API mode: how cases are counted (phases 17 to 21)
+
+| Config asks for | What the requests get |
+|---|---|
+| A rule with `count` (or `record_positions`) | that many invalid requests, added to `api.valid_cases` (as in sample P04) |
+| A rule with `weight` or `percentage` | valid requests turned invalid, within `bad_pct` (rule > field > entity > dataset > profile) |
+| No `defects` and no `boundary_cases` | the profile's suggested defects, within its percentages |
+| `boundary_cases` on the request entity | one extra request each, with a value exactly on a limit: expected `201`, ledger class `boundary_valid` |
+| `VALUE_OUTLIER` | a valid request (`201`) flagged in the ledger as an anomaly |
+
+- **Batch items and response cases** are listed by rule id (`invalid_items_from`, `invalid_from`); a rule there with no
+  count stands for one row. `RESPONSE_CONTRACT_BREAK` is always a response case.
+- **Refused with a reason** (a shortfall, never a crash): unknown defect ids, pipeline-only defects, defects that add or
+  remove records (duplicates, orphans), request-level faults (malformed JSON, content type, missing header) on a batch
+  item or response case, and rule ids in `invalid_from` that do not exist.
+- **Rule edges:** strict comparisons put the value one step past the other field; `max_duration_minutes` gets exactly
+  the longest duration allowed. Boundary values work on nested fields (`vehicle.model_year`).
+- **See it:** `python scripts/run_api_pack.py` (P04), `--profile negative`, `--profile boundary --valid 20`, or a config
+  path such as `samples/api/config.json`. Prints every case with its expected status and errors, and what was not done.
