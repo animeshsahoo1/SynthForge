@@ -32,7 +32,7 @@ Planted row defects 26, caught 26, false alarms 0, wrong check name 0, batch-lev
 
 ## `etl_library_loans.json` (ETL-library-loans-defects)
 
-Seed 20261206, fingerprint `5dbe08a6e485b3b3…`.
+Seed 20261206, fingerprint `9a90eb7f3faf3d69…`.
 
 | Entity | Expected validity | Measured |
 |---|---:|---:|
@@ -57,7 +57,7 @@ Constraint coverage 14/129 (10.9%): duplicate_record 0/6, enum 1/5, length 1/10,
 
 ## `form_workshop_signup.json` (FORM-workshop-signup)
 
-Seed 20261209, fingerprint `c6d665148fa262d3…`.
+Seed 20261209, fingerprint `03c39e08d17c3d7a…`.
 
 | Entity | Expected validity | Measured |
 |---|---:|---:|

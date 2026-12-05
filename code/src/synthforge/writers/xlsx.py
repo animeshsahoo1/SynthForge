@@ -16,8 +16,8 @@ Cell values, as in the samples (never repaired):
     with Excel's own `_xHHHH_` escape; text over Excel's 32,767-character cell limit is kept whole and noted
   * null and missing -> empty cell; arrays -> joined with the field's delimiter; objects in a cell -> JSON text
 
-Deterministic: fixed zip entry dates and order, and entries stored uncompressed (compressed bytes differ between zlib
-versions), so the same rows give the same bytes on any machine.
+Deterministic: fixed zip entry dates, order and creator system (Windows and Linux would otherwise write different
+bytes), so the same rows give the same bytes on any machine.
 """
 
 from __future__ import annotations
@@ -163,7 +163,8 @@ def _cell(ref: str, value: Any, field_type: str, delimiter: str, long_cells: lis
 
 def _entry(name: str) -> zipfile.ZipInfo:
     info = zipfile.ZipInfo(name, date_time=_FIXED_DATE)
-    info.compress_type = zipfile.ZIP_STORED
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3                      # "Unix" everywhere: the default records the OS the code runs on
     info.external_attr = 0o644 << 16
     return info
 
