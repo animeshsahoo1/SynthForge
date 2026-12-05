@@ -1,0 +1,41 @@
+{
+  "profile_id": "anomaly_rich",
+  "title": "Anomaly rich",
+  "purpose": "Valid-looking data with many statistical anomalies and delivery problems.",
+  "quality_mix": {
+    "bad_pct": 3,
+    "anomaly_pct": 15,
+    "boundary_valid_pct": 0
+  },
+  "suggested_defects": [
+    {
+      "defect_id": "VOLUME_SPIKE",
+      "weight": 1
+    },
+    {
+      "defect_id": "DISTRIBUTION_SHIFT",
+      "weight": 1
+    },
+    {
+      "defect_id": "TIMESTAMP_GAP",
+      "weight": 1
+    },
+    {
+      "defect_id": "VALUE_OUTLIER",
+      "weight": 1
+    },
+    {
+      "defect_id": "LATE_OR_OUT_OF_ORDER_EVENT",
+      "weight": 1
+    },
+    {
+      "defect_id": "DUPLICATE_RECORD",
+      "weight": 1
+    },
+    {
+      "defect_id": "MISSING_BATCH",
+      "weight": 1
+    }
+  ],
+  "notes": "Sample pack P03 uses this profile together with schema drift."
+}

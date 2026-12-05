@@ -1,0 +1,26 @@
+{
+  "profile_id": "schema_drift",
+  "title": "Schema drift",
+  "purpose": "Records change shape part-way through a dataset or stream.",
+  "quality_mix": {
+    "bad_pct": 0,
+    "anomaly_pct": 0,
+    "boundary_valid_pct": 0
+  },
+  "drift": {
+    "from_batch": "configurable",
+    "change_types": [
+      "rename_field",
+      "add_optional_field",
+      "remove_field",
+      "change_type"
+    ]
+  },
+  "suggested_defects": [
+    {
+      "defect_id": "SCHEMA_DRIFT",
+      "weight": 1
+    }
+  ],
+  "notes": "Pack P03 shows weight_kg renamed to weight_grams and a new optional temperature_c from 10:00."
+}

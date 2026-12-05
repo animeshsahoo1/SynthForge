@@ -1,0 +1,13 @@
+{
+  "profile_id": "sparse",
+  "title": "Sparse",
+  "purpose": "Valid data where most optional fields are empty.",
+  "quality_mix": {
+    "bad_pct": 0,
+    "anomaly_pct": 0,
+    "boundary_valid_pct": 0
+  },
+  "optional_field_null_rate": 0.7,
+  "suggested_defects": [],
+  "notes": "Tests that consumers handle nulls in optional fields and optional parents."
+}
