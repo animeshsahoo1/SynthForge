@@ -85,7 +85,22 @@ def _finish(layout, schema, config, files, counts, ledger, applied, skipped, val
     return RunResult(layout.root, manifest, files, len(ledger), skipped, zip_path)
 
 
-def _applied_rules(config: Mapping, ledger: list) -> list:
+def with_reasons(applied, shortfalls) -> list:
+    """Applied rules with a ``reason`` on each rule that placed fewer rows than asked (the engine's own words)."""
+    why = {}
+    for s in shortfalls or []:
+        get = (lambda k: s[k]) if isinstance(s, Mapping) else (lambda k: getattr(s, k))
+        why[get("rule_id")] = (get("requested"), get("reason"))
+    out = []
+    for rule in applied or []:
+        rule = dict(rule)
+        if rule.get("id") in why:
+            rule["requested_rows"], rule["reason"] = why[rule["id"]]
+        out.append(rule)
+    return out
+
+
+def _applied_rules(config: Mapping, ledger: list, shortfalls=()) -> list:
     """One entry per defect rule of the config: what it was, and how many rows it altered."""
     made = Counter(entry["config_rule_id"] for entry in ledger)
     kind = {entry["config_rule_id"]: entry.get("case_class") or "bad" for entry in ledger}
@@ -101,7 +116,7 @@ def _applied_rules(config: Mapping, ledger: list) -> list:
                     "class": kind.get(d.get("id"), "bad"),
                     "requested_rows": d["count"] if isinstance(d.get("count"), int) else actual,
                     "actual_rows": actual, "how": how})
-    return out
+    return with_reasons(out, shortfalls)
 
 
 # ---------------------------------------------------------------- API mode
@@ -216,7 +231,7 @@ def run_api(schema, config, out_dir, stages, make_zip, note: Callable[[str], Non
 
     ledger = [entry.as_record() for entry in result.ledger]
     counts = {request_entity: len(singles) + len(batch), response_entity: len(contract)}
-    return _finish(layout, schema, config, files, counts, ledger, _applied_rules(config, ledger), [],
+    return _finish(layout, schema, config, files, counts, ledger, _applied_rules(config, ledger, result.shortfalls), [],
                    stages.validate, make_zip, note)
 
 
@@ -245,9 +260,17 @@ def run_pipeline(schema, config, out_dir, stages, make_zip, note: Callable[[str]
     from synthforge.planner import make_pipeline_plan
 
     layout = PackLayout(Path(out_dir))
-    layout.write_inputs(schema, config)
     note("planning")
-    result = make_pipeline_plan(schema, config, drift_schema if drift_schema is not None else _drift_schema(config))
+    next_schema = drift_schema if drift_schema is not None else _drift_schema(config)
+    result = make_pipeline_plan(schema, config, next_schema)
+    if any(c.get("check") != "outlier" for c in result.suggested_checks):
+        # An anomaly (a spike, a gap, a shift, an outlier) is only planted where a check will report it. Rules that were
+        # held back for want of a check get the check the engine suggests, then the stream is planned again. The pack's
+        # config and the validator both see the added checks.
+        checks = config.setdefault("anomaly_checks", [])
+        checks.extend(c for c in result.suggested_checks if c not in checks and c.get("check") != "outlier")   # outliers: only if the config asks
+        result = make_pipeline_plan(schema, config, next_schema)
+    layout.write_inputs(schema, config)
 
     note("writing partitions")
     files, total = [], 0
@@ -261,5 +284,5 @@ def run_pipeline(schema, config, out_dir, stages, make_zip, note: Callable[[str]
 
     ledger = [entry.as_record() for entry in result.ledger]
     entity = next((e["name"] for e in schema["entities"] if e.get("stream")), stream)
-    return _finish(layout, schema, config, files, {entity: total}, ledger, _applied_rules(config, ledger), [],
+    return _finish(layout, schema, config, files, {entity: total}, ledger, _applied_rules(config, ledger, result.shortfalls), [],
                    stages.validate, make_zip, note)

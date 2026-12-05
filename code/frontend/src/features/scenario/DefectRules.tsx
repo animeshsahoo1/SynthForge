@@ -9,6 +9,7 @@ import { CLASS_LABEL, applicableFields, defectsFor, fieldsFor, modesOf, targetsF
 
 const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
 const show = (n: number) => (Number.isNaN(n) ? '' : String(n));
+const BATCH_LEVEL = ['VOLUME_SPIKE', 'TIMESTAMP_GAP', 'DISTRIBUTION_SHIFT', 'MISSING_BATCH'];
 const CLASS_ORDER = ['bad', 'anomaly', 'boundary_valid'] as const;
 
 interface Props {
@@ -66,6 +67,7 @@ export function DefectRules({ catalog, pending, error, onRetry, scenario, schema
                 </Select>
                 <Input className="sm:col-span-2" label="Count" type="number" min={0} value={show(d.count ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { count: Number.isNaN(v) ? undefined : v }); }} />
                 <Input className="sm:col-span-2" label="% rows" type="number" min={0} max={100} value={show(d.pct ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { pct: Number.isNaN(v) ? undefined : v }); }} />
+                {mode === 'pipeline' && BATCH_LEVEL.includes(d.defectId) && <Input className="sm:col-span-3" label="Batch (0 = first)" type="number" min={0} placeholder="engine picks" value={show(d.batch ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { batch: Number.isNaN(v) ? undefined : v }); }} />}
                 <Button className="col-span-2 sm:col-span-1 sm:col-start-12 sm:row-start-1 sm:justify-self-end" size="sm" variant="ghost" aria-label={`Remove rule ${d.id}`} onClick={() => set({ defects: scenario.defects.filter((x) => x.id !== d.id) })}><IconTrash /></Button>
                 {spec && (
                   <p className="col-span-2 text-xs text-muted sm:col-span-12">

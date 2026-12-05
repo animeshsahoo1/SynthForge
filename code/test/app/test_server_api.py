@@ -507,6 +507,7 @@ def test_run_with_an_outlier_rule_that_placed_nothing_still_passes_and_shows_req
     assert report["summary"]["status"] == "PASS", report["unexplained_findings"]   # natural tail values are not flagged
     row = next(d for d in report["defects_by_type"] if d["defect_id"] == "VALUE_OUTLIER")
     assert row["requested_rows"] > 0 and row["injected_rows"] == 0
+    assert "eligible" in row["reason"]                        # the engine's reason reaches the report
 
 
 def test_a_boundary_rule_from_the_ui_plants_a_row_on_a_limit(client):
@@ -523,3 +524,37 @@ def test_a_boundary_rule_from_the_ui_plants_a_row_on_a_limit(client):
     assert any("member_no" in str(row) and "boundary" in str(row).lower() for row in ledger), ledger[:2]
     row = next(d for d in report["defects_by_type"] if d["defect_id"] == "BOUNDARY_VALUE")
     assert row["requested_rows"] == row["injected_rows"] == row["detected_rows"] > 0   # shown as planted, nothing to catch
+
+
+def _uploaded_pipeline(client, defects):
+    """The pipeline sample's schema with one entity renamed, so the server treats it as an uploaded schema."""
+    body = payload(client, "pipeline")
+    text = json.dumps(body["schema"]).replace("shipment_events", "parcel_events")
+    body["schema"] = json.loads(text)
+    body["scenario"] = json.loads(json.dumps(body["scenario"]).replace("shipment_events", "parcel_events"))
+    body["scenario"]["defects"] = defects
+    body["scenario"].update(badPct=0, anomalyPct=0, boundaryPct=0)
+    return body
+
+
+def test_an_uploaded_pipeline_schema_gets_the_checks_a_spike_gap_and_shift_need(client):
+    rules = [{"id": "S1", "defectId": "VOLUME_SPIKE", "entity": "parcel_events"},
+             {"id": "S2", "defectId": "TIMESTAMP_GAP", "entity": "parcel_events"},
+             {"id": "S3", "defectId": "DISTRIBUTION_SHIFT", "entity": "parcel_events"}]
+    run = client.post("/api/runs", json=_uploaded_pipeline(client, rules)).json()["runId"]
+    assert wait(client, run)["state"] == "succeeded"
+    report = client.get(f"/api/runs/{run}/report").json()
+    assert report["summary"]["status"] == "PASS", (report["problems"], report["unexplained_findings"])
+    assert {d["defect_id"] for d in report["defects_by_type"] if d["injected_rows"]} == {"VOLUME_SPIKE", "TIMESTAMP_GAP", "DISTRIBUTION_SHIFT"}
+
+
+def test_a_batch_chosen_in_the_ui_is_where_the_pipeline_defect_lands(client):
+    body = payload(client, "pipeline")
+    entity = body["scenario"]["defects"][0]["entity"]
+    body["scenario"]["defects"] = [{"id": "S1", "defectId": "VOLUME_SPIKE", "entity": entity, "batch": 7}]
+    body["scenario"].update(badPct=0, anomalyPct=0, boundaryPct=0)
+    run = client.post("/api/runs", json=body).json()["runId"]
+    assert wait(client, run)["state"] == "succeeded"
+    ledger = client.get(f"/api/runs/{run}").json()["ledger"]
+    assert len(ledger) == 1 and ledger[0]["record_ref"] == "CP-000208", ledger   # the sample's checkpoints start at 201
+    assert client.get(f"/api/runs/{run}/report").json()["summary"]["status"] == "PASS"

@@ -146,8 +146,10 @@ def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
     files.append(write_ledger(layout.ledger_path, ledger, pack_id=str(config.get("config_id", ""))))
     manifest = build_manifest(layout=layout, schema=schema, config=config, files=files,
                               record_counts={n: counts.get(n, 0) for n in order},
-                              applied_rules=getattr(plan, "applied_rules", None)
-                              or (plan.get("applied_rules") if isinstance(plan, Mapping) else None),
+                              applied_rules=_modes().with_reasons(
+                                  getattr(plan, "applied_rules", None)
+                                  or (plan.get("applied_rules") if isinstance(plan, Mapping) else None),
+                                  (getattr(plan, "report", None) or {}).get("shortfalls")),
                               expected_quality=expected_quality(ledger, {n: counts.get(n, 0) for n in order}))
     if skipped:
         manifest["skipped_formats"] = skipped
@@ -202,3 +204,8 @@ def _write_all(supported, note, layout, schema, entities, order, rows_for, count
             info = write_entity(fmt, layout.data_path(fmt, name), entities[name], rows_for(name))
             counts.setdefault(name, info["records"])
             files.append(info)
+
+
+def _modes():
+    from . import modes
+    return modes

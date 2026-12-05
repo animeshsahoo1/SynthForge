@@ -29,6 +29,8 @@ export interface DefectRule {
   count?: number;
   /** explicit percentage of the entity's rows */
   pct?: number;
+  /** pipeline batch-level defects: which batch (0 = the first); absent lets the engine pick a free one */
+  batch?: number;
 }
 
 export type DistributionType = 'uniform' | 'normal' | 'weighted' | 'sequential' | 'skewed' | 'optional_parent';

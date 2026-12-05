@@ -127,6 +127,8 @@ def scenario_from_config(config: Mapping, schema: Mapping) -> dict:
         rule: dict[str, Any] = {"id": d["id"], "defectId": d["defect_id"], "entity": target.get("entity") or main}
         if target.get("field"):
             rule["field"] = target["field"]
+        if isinstance(target.get("batch"), int):
+            rule["batch"] = target["batch"]
         if d.get("count") is not None:
             rule["count"] = d["count"]
         if d.get("percentage") is not None:
@@ -153,6 +155,7 @@ def scenario_from_config(config: Mapping, schema: Mapping) -> dict:
 
 # ---- scenario -> config ---------------------------------------------------------------------------
 
+BATCH_DEFECTS = ("VOLUME_SPIKE", "TIMESTAMP_GAP", "DISTRIBUTION_SHIFT", "MISSING_BATCH")   # pipeline rules that name a batch
 WEB_FORM_SETTINGS = (("boundary_pairs", "boundaryPairs"), ("bad_inputs", "badInputs"))
 WEB_FORM_CHOICES = ("off", "within_budget", "all")
 
@@ -218,8 +221,11 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
             boundary.append(case)
             continue
         old = old_defects.get(rule["id"], {})
+        kept = {k: v for k, v in (old.get("target") or {}).items() if k != "batch"}   # the batch is the user's to set
+        if rule.get("batch") is not None and rule["defectId"] in BATCH_DEFECTS:
+            target["batch"] = int(rule["batch"])
         new = {**{k: v for k, v in old.items() if k not in ("count", "percentage", "weight", "record_positions")},
-               "id": rule["id"], "defect_id": rule["defectId"], "target": {**(old.get("target") or {}), **target}}
+               "id": rule["id"], "defect_id": rule["defectId"], "target": {**kept, **target}}
         if rule.get("count") is not None:
             new["count"] = int(rule["count"])
         elif rule.get("pct") is not None:

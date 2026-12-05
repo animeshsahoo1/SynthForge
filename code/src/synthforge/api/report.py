@@ -54,6 +54,12 @@ def ui_report(report: Mapping, config: Mapping, schema: Mapping, ledger: list[Ma
             valid = kinds.get(defect) == "boundary_valid"   # a boundary row must pass: nothing to catch
             out["defects_by_type"].append({"defect_id": defect, "requested_rows": rows, "injected_rows": n,
                                            "detected_rows": n if valid else 0})
+    why: dict[str, str] = {}   # the engine's reason when a rule placed fewer rows than asked
+    for r in manifest.get("applied_rules") or []:
+        if isinstance(r, Mapping) and r.get("reason"):
+            why.setdefault(r.get("defect_id"), f"{r.get('id')}: {r['reason']}")
+    out["defects_by_type"] = [{**d, "reason": why[d["defect_id"]]} if d["defect_id"] in why else d
+                              for d in out["defects_by_type"]]
     out["checks"] = [{"class": "anomaly_flag" if c["check"] in FLAGS else "failure", **c} for c in report.get("checks", [])]
 
     relations = {r["relationship_id"]: r for r in schema.get("relationships", [])}

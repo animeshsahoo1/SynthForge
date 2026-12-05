@@ -49,8 +49,7 @@ def _dataset(schema, config, defects: bool):
             tables.append(table)
         found += loose
     if defects:
-        notes += [f"Rule {s['rule_id']} ({s['defect_id']}): asked for {s['requested']}, can place {s['actual']}. "
-                  "Not enough rows can take it without breaking a rule, key or relationship." for s in plan.shortfalls]
+        notes += [f"Rule {s['rule_id']} ({s['defect_id']}): asked for {s['requested']}, can place {s['actual']} ({s['reason']})." for s in plan.shortfalls]
     return tables, found, plan.ledger, notes
 
 
