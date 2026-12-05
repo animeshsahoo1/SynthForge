@@ -1,5 +1,6 @@
 """API mode: single requests, one batch call and response-contract cases. Each body is treated as one row.
 
+Boundary cases (a value exactly on a limit) go on single requests, which stay valid (201).
 Single requests follow the quality mix and the profile as dataset rows do: a counted rule adds that many invalid requests
 to the valid ones; a weighted or percentage rule, or a profile with no defect rules, turns some valid requests invalid,
 within the bad percentage. In the batch and the response cases every named rule is counted (one row if no count).
@@ -61,10 +62,13 @@ def _as_counted(rules) -> list:
     return out
 
 
-def _sizes(config) -> dict:
+def _sizes(schema, config) -> dict:
     api = config.raw["api"]
     groups = _groups(config)
-    invalid = {"single": sum(counted(d) or 0 for d in groups["single"]),
+    request = entities(schema, config)[0]
+    # Each boundary case is one more request, listed like a counted defect (it stays valid, expected 201).
+    edges = sum(b.target.get("entity", request) == request for b in config.boundary_cases)
+    invalid = {"single": sum(counted(d) or 0 for d in groups["single"]) + edges,
                "batch": sum(counted(d) for d in _as_counted(groups["batch"])),
                "response": sum(counted(d) for d in _as_counted(groups["response"]))}
     return {"single": api.get("valid_cases", 0) + invalid["single"],
@@ -81,7 +85,7 @@ def entities(schema, config) -> tuple:
 
 
 def layout(schema, config) -> dict:
-    sizes = _sizes(config)
+    sizes = _sizes(schema, config)
     request, response = entities(schema, config)
     return {request: sizes["single"] + sizes["batch"], response: sizes["response"]}
 
@@ -93,7 +97,7 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
     for name, needed in layout(schema, config).items():
         if len(rows.get(name, [])) < needed:
             raise ValueError(f"API mode needs {needed} clean {name} bodies, got {len(rows.get(name, []))}")
-    sizes, groups = _sizes(config), _groups(config)
+    sizes, groups = _sizes(schema, config), _groups(config)
     endpoint = config.raw["api"].get("endpoint", "")
     batch_endpoint = config.raw["api"].get("batch", {}).get("endpoint", endpoint)
     parts = (
@@ -104,6 +108,10 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
          f"{''.join(w.title() for w in response.split('_'))}", lambda i: f"RSP-{i + 1:03d}"),
     )
     cases, ledger, shortfalls, applied = [], [], [], []
+    for b in config.boundary_cases:
+        if b.target.get("entity", request) != request:
+            shortfalls.append(Shortfall(b.id, "BOUNDARY_VALUE", 1, 0,
+                                        f"boundary cases apply to the request entity ({request}) only"))
     for group, entity, bodies, where, case_id in parts:
         if not bodies:
             continue
@@ -115,9 +123,11 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
             # Like dataset rows: the quality mix and the profile apply. As in dataset mode, the profile picks the
             # defects only when the config names none at all (a config naming only a replay or a response rule
             # leaves the single requests clean).
-            part.defects, part.boundary_cases, part_profile = groups[group], [], profile
-            planned = bool(part.defects) or (not config.defects and not config.boundary_cases
-                                             and bool(profile.get("suggested_defects")))
+            part.defects, part_profile = groups[group], profile
+            # A boundary case is a valid request with a value exactly on a limit: expected 201, listed in the ledger.
+            part.boundary_cases = [b for b in config.boundary_cases if b.target.get("entity", request) == request]
+            planned = bool(part.defects or part.boundary_cases) or (
+                not config.defects and not config.boundary_cases and bool(profile.get("suggested_defects")))
         else:
             part.defects, part.boundary_cases, part_profile = _as_counted(groups[group]), [], {}
             part.quality_mix = {}

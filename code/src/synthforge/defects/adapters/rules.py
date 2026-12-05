@@ -4,7 +4,7 @@ import operator
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from ..fields import format_temporal, native_like, parse_temporal, problem, value_at
+from ..fields import format_temporal, native_like, parse_temporal, problem, step, value_at
 
 OPERATORS = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "==": operator.eq}
 
@@ -182,9 +182,23 @@ def edge(rule, row, entity, field_name):
         value = parse_temporal(value_at(row, other), g.type)
         if value is None:
             return None
+        strict = rule["operator"] in ("<", ">")
         if f.type == g.type:
+            if strict:  # one step past the other value, on the side the operator allows
+                after = (rule["operator"] == ">") == (field_name == rule["left"])
+                value = value + step(f.type) if after else value - step(f.type)
             return format_temporal(value, f.type)
+        if strict:
+            return None
         if f.type == "timestamp":  # last second of the day keeps both <= and >= satisfied by date
             return value.isoformat() + "T23:59:59Z"
         return value.date().isoformat()
+    if rule["type"] == "max_duration_minutes" and field_name in (rule["start"], rule["end"]):
+        other = rule["start"] if field_name == rule["end"] else rule["end"]
+        f = entity.field(field_name)
+        value = parse_temporal(value_at(row, other), entity.field(other).type)
+        if value is None or f.type != "timestamp":
+            return None
+        span = timedelta(minutes=rule["value"])  # exactly the longest duration allowed
+        return format_temporal(value + span if field_name == rule["end"] else value - span, f.type)
     return None
