@@ -191,3 +191,21 @@ def test_runner_writes_the_ledger_and_the_injected_rows(schema, config, tmp_path
     ledger_file = next((tmp_path / "pack").rglob("anomaly_ledger.csv"))
     assert len(ledger_file.read_text(encoding="utf-8").splitlines()) == len(plan.ledger) + 1
     assert result.manifest["record_counts"] == {k: len(v) for k, v in plan.rows.items()}
+
+
+# ---- valid injected values keep the row's own types ----------------------------------------------------------
+
+def test_rule_and_boundary_defects_keep_real_dates():
+    """A rule broken by moving a date (R04) and a boundary date stay real dates: the row never mixes types.
+    Only defects that are invalid by design (a malformed date) may hold text."""
+    from datetime import date, datetime
+    schema, config = load(DEMO / "library_loans.canonical.json"), load(DEMO / "config_small_defects.json")
+    config["boundary_cases"].append({"id": "BV02", "target": {"entity": "members", "field": "joined_on"}, "params": {"side": "min"}})
+    result = make_plan(schema, config)
+    by_rule = {r["config_rule_id"]: r for r in result.ledger}
+    r04 = result.rows["loans"][int(by_rule["D09"]["record_position"]) - 1]
+    assert isinstance(r04["due_on"], date) and not isinstance(r04["due_on"], datetime) and r04["due_on"] < r04["loaned_on"]
+    boundary = result.rows["members"][int(by_rule["BV02"]["record_position"]) - 1]["joined_on"]
+    assert isinstance(boundary, date) and boundary.isoformat() == "2023-01-01"
+    malformed = result.rows["loans"][int(by_rule["D08"]["record_position"]) - 1]["loaned_on"]
+    assert isinstance(malformed, str)  # invalid on purpose, so text is right

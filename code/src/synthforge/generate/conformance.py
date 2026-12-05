@@ -198,12 +198,12 @@ def _check_rules(schema: Schema, data: dict[str, list[dict]], problems: list[str
             try:
                 _check_row_rule(schema, rule, extra, row, where, problems)
             except (TypeError, ValueError, KeyError, ArithmeticError) as exc:
-                problems.append(f"{where}: cannot be evaluated on this data ({type(exc).__name__})")
+                problems.append(f"{where}: skipped, a field it needs holds a wrong-typed or missing value")
         if rule.type == "derived_sum":
             try:
                 _check_sum(schema, data, rule, extra, problems)
             except (TypeError, ValueError, KeyError, ArithmeticError) as exc:
-                problems.append(f"{rule.entity} {rule.rule_id}: cannot be evaluated on this data ({type(exc).__name__})")
+                problems.append(f"{rule.entity} {rule.rule_id}: skipped, a field it needs holds a wrong-typed or missing value")
 
 
 def _by_day(a, b):

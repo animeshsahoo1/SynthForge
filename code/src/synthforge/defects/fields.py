@@ -42,6 +42,21 @@ def parse_temporal(text, type_):
     return parse_date(text) if type_ == "date" else parse_timestamp(text)
 
 
+def native_like(current, value, type_):
+    """A valid date or timestamp given as ISO text, in the type the row already uses.
+
+    Rows from the generator carry real date and datetime objects. A defect that keeps the value valid (a rule broken
+    by moving a date, a boundary date) must not turn that cell into text, or the row mixes types."""
+    if not isinstance(value, str):
+        return value
+    if type_ == "date" and isinstance(current, date) and not isinstance(current, datetime):
+        return parse_date(value) or value
+    if type_ == "timestamp" and isinstance(current, datetime):
+        parsed = parse_timestamp(value)
+        return value if parsed is None else parsed.replace(tzinfo=current.tzinfo or timezone.utc)
+    return value
+
+
 def format_temporal(value, type_) -> str:
     return value.isoformat() if type_ == "date" else value.strftime(TS_FORMAT)
 

@@ -3,7 +3,7 @@ import statistics
 from decimal import Decimal
 
 from ...adapters import rules
-from ...fields import problem, quantize, value_at
+from ...fields import native_like, problem, quantize, value_at
 from ..registry import register
 from .base import SKIP, ValueDefect
 from .limits import FILLER, stretch
@@ -92,7 +92,9 @@ class BoundaryValue(ValueDefect):
         if f.unique and (any(r is not row and value_at(r, planned.field) == value for r in ctx.originals[entity.name])
                          or (entity.name, planned.field, value) in ctx.cache.get("claimed", ())):
             return SKIP
-        return value if still_valid(ctx, entity, row, planned.field, value) else SKIP
+        if not still_valid(ctx, entity, row, planned.field, value):
+            return SKIP
+        return native_like(self.current(row, planned), value, f.type)
 
     def claim(self, ctx, planned):
         """A unique field can sit on a given limit in one row only."""

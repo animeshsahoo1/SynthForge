@@ -4,7 +4,7 @@ import operator
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from ..fields import format_temporal, parse_temporal, problem, value_at
+from ..fields import format_temporal, native_like, parse_temporal, problem, value_at
 
 OPERATORS = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "==": operator.eq}
 
@@ -167,7 +167,7 @@ def violate(rule, row, entity, schema, rng, children=(), others=()):
         if check(rule, trial, entity, schema, children):
             continue
         if all(check(o, trial, entity, schema, children) for o in others if o["rule_id"] != rule["rule_id"]):
-            return name, value
+            return name, native_like(value_at(row, name), value, entity.field(name).type)
     return None
 
 
