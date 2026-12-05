@@ -45,6 +45,8 @@ export interface DistributionRule {
   [extra: string]: unknown;
 }
 
+export type WebFormSetting = 'auto' | 'off' | 'within_budget' | 'all';
+
 export interface MixOverride { badPct?: number; anomalyPct?: number; boundaryPct?: number }
 
 export interface Scenario {
@@ -60,6 +62,9 @@ export interface Scenario {
   defects: DefectRule[];
   /** per-field value distributions; absent in drafts saved before this existed */
   distributions?: DistributionRule[];
+  /** web form tests: absent or "auto" leaves it to the profile; see docs/modules/defects.md */
+  boundaryPairs?: WebFormSetting;
+  badInputs?: WebFormSetting;
   formats: string[];
   dateFrom: string;
   dateTo: string;

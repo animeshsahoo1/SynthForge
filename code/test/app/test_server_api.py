@@ -429,3 +429,35 @@ def test_rerun_with_another_seed_changes_the_data(client):
 
 def test_compare_needs_finished_runs(client):
     assert client.get("/api/runs/run-nope/compare/run-nope2").status_code == 404
+
+
+def test_web_form_settings_round_trip_between_scenario_and_config():
+    from synthforge.api.samples import base_config
+    from synthforge.api.scenario import build_config, scenario_from_config
+    from synthforge.api.samples import sample_schema
+
+    schema = sample_schema("form")
+    base = base_config("form")
+    scenario = scenario_from_config(base, schema)
+    assert "boundaryPairs" not in scenario and "badInputs" not in scenario      # the sample sets neither
+    cfg = build_config(base, schema, {**scenario, "boundaryPairs": "all", "badInputs": "within_budget"})
+    assert (cfg["boundary_pairs"], cfg["bad_inputs"]) == ("all", "within_budget")
+    assert scenario_from_config(cfg, schema)["boundaryPairs"] == "all"
+    back = build_config(cfg, schema, {**scenario, "boundaryPairs": "auto", "badInputs": "auto"})   # "auto" removes the setting
+    assert "boundary_pairs" not in back and "bad_inputs" not in back
+    assert "boundary_pairs" not in build_config(base, schema, {**scenario, "boundaryPairs": "nonsense"})
+
+
+def test_form_run_with_pairs_and_bad_inputs_passes_and_adds_rows(client):
+    def run_form(**extra):
+        body = payload(client, "form")
+        body["scenario"] = {**body["scenario"], **extra}
+        run = client.post("/api/runs", json=body).json()["runId"]
+        assert wait(client, run)["state"] == "succeeded"
+        return client.get(f"/api/runs/{run}/report").json()
+
+    plain = run_form()
+    more = run_form(boundaryPairs="all", badInputs="all")
+    assert more["summary"]["status"] == "PASS", more["problems"]
+    assert more["summary"]["missed_defects"] == 0
+    assert more["summary"]["ledger_entries"] > plain["summary"]["ledger_entries"]

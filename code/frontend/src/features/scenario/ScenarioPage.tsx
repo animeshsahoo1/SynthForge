@@ -9,6 +9,7 @@ import { api, type DefectRule, type Scenario } from '@/lib/api';
 import { classOfDefect, preflight, resolveBudget, MIX_KEY, type MixClass } from '@/lib/budget';
 import { validateScenario } from '@/lib/validation';
 import { DistributionsPanel } from './DistributionsPanel';
+import { WebFormPanel } from './WebFormPanel';
 import { SaveBar } from '@/features/configs/SaveBar';
 import { useDraft } from '@/state/draft';
 import { useEnsureScenario } from '@/state/useScenario';
@@ -134,6 +135,8 @@ export function ScenarioPage() {
                 })}
               </ul>
             </PanelCard>
+
+            {draft.mode === 'form' && <WebFormPanel scenario={scenario} onChange={set} />}
 
             <PanelCard title="Output formats">
               <div className="flex flex-wrap gap-x-5">

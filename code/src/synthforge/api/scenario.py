@@ -125,6 +125,9 @@ def scenario_from_config(config: Mapping, schema: Mapping) -> dict:
     scenario["defects"] = rules
     scenario["distributions"] = [{"key": key, **{k: v for k, v in dist.items() if v is not None}}
                                  for key, dist in (config.get("distributions") or {}).items()]
+    for key, camel in WEB_FORM_SETTINGS:
+        if config.get(key) in WEB_FORM_CHOICES:
+            scenario[camel] = config[key]
     scenario["formats"] = [f for f in ((config.get("outputs") or {}).get("formats") or ["csv", "json"]) if f not in NOT_BUILT]
     dr = config.get("date_range") or {}
     scenario["dateFrom"] = str(dr.get("start") or "2026-01-01")[:10]
@@ -133,6 +136,10 @@ def scenario_from_config(config: Mapping, schema: Mapping) -> dict:
 
 
 # ---- scenario -> config ---------------------------------------------------------------------------
+
+WEB_FORM_SETTINGS = (("boundary_pairs", "boundaryPairs"), ("bad_inputs", "badInputs"))
+WEB_FORM_CHOICES = ("off", "within_budget", "all")
+
 
 def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
     cfg = copy.deepcopy(dict(base))
@@ -205,6 +212,12 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
     if "distributions" in scenario:   # the user's list replaces the base config's (the UI shows all of them)
         cfg["distributions"] = {d["key"]: {k: v for k, v in d.items() if k != "key"}
                                 for d in scenario["distributions"] if d.get("key") and d.get("type")}
+
+    for key, camel in WEB_FORM_SETTINGS:   # web form tests: "auto" (or nothing) leaves the choice to the profile
+        if scenario.get(camel) in WEB_FORM_CHOICES:
+            cfg[key] = scenario[camel]
+        elif scenario.get(camel) == "auto":
+            cfg.pop(key, None)
 
     outputs = dict(cfg.get("outputs") or {})
     outputs["formats"] = [f for f in (scenario.get("formats") or outputs.get("formats") or ["csv", "json"]) if f not in NOT_BUILT] or ["csv", "json"]
