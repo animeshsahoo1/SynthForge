@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 from typing import BinaryIO, TypedDict
 
@@ -57,3 +58,30 @@ def sha256_file(path: Path, chunk: int = 1 << 20) -> str:
         while block := fh.read(chunk):
             h.update(block)
     return h.hexdigest()
+
+
+class Spool:
+    """A temporary text file next to the target, for parts whose size must be known before they are
+    written (row counts in a header). Streams to disk, so memory stays flat; removed when done."""
+
+    def __init__(self, target: Path, tag: str):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        self.path = target.with_name(f".{target.name}.{tag}.part")
+        self._fh = open(self.path, "w", encoding="utf-8", newline="")
+        self.count = 0
+
+    def write(self, text: str) -> None:
+        self._fh.write(text)
+
+    def copy_into(self, sink: "HashingSink", chunk: int = 1 << 20) -> None:
+        self._fh.close()
+        with open(self.path, encoding="utf-8", newline="") as fh:
+            while block := fh.read(chunk):
+                sink.write(block)
+        self.discard()
+
+    def discard(self) -> None:
+        if not self._fh.closed:
+            self._fh.close()
+        if self.path.exists():
+            os.remove(self.path)

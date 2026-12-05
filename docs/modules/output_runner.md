@@ -8,7 +8,9 @@
   Entities up to 200,000 rows are generated once for all formats; larger ones are regenerated from the seed per
   format, so memory stays flat and the output is identical. With `runner.workers` > 1, generation runs in a process
   pool in ordered chunks (same bytes as one process); see `docs/PERFORMANCE.md`.
-- **Writers**: CSV, JSON, JSON Lines, SQL INSERT (parents first), XLSX and XML (standard library only). API files (requests, responses, expected outcomes,
+- **Writers**: CSV, JSON, JSON Lines, XML (one file per entity), SQL INSERT (`sql_insert/<schema>_inserts.sql`,
+  parents first) and XLSX (one workbook, a sheet per entity), all in the organisers' sample layout; standard
+  library only. Format names as in the samples' configs (`sql_insert`; `sql` is accepted as an alias). API files (requests, responses, expected outcomes,
   batch, contract cases) and pipeline files (hourly partitions, checkpoint log).
   Conventions follow the organisers' samples: dotted columns for nested objects, `|`-joined arrays, empty cell for
   null, absent key for a missing field (JSON), fixed decimal scale in text, UTC timestamps with `Z`, UTF-8, `\n`.
@@ -29,8 +31,9 @@
 
 ## Evidence
 
-- Rewriting the organisers' sample files with our writers reproduces them byte for byte: P02 (CSV, JSON),
-  P03 (12 pipeline files), P04 (6 API files).
+- Rewriting the organisers' sample files with our writers reproduces them byte for byte: P01 (6 XML files and the
+  SQL INSERT file), P02 (CSV, JSON), P03 (12 pipeline files), P04 (6 API files). XLSX matches P01, P02 and P05
+  cell for cell (values, cell types, date formats, sheet names and order; `test_samples.py`).
 - Same config and seed give the same fingerprint; a different seed changes it.
 - The PostgreSQL script is loaded into a real PostgreSQL server in the tests (skipped if not installed): every
   organiser and team schema loads cleanly, and planted duplicate keys, bad types, over-long values and orphans
@@ -41,8 +44,9 @@
 
 - Parquet is not built (it needs the `pyarrow` package); requested formats that are not supported are listed in
   the manifest as `skipped_formats`.
-- XLSX: decimals are numbers shown at their own scale; integers of 15+ digits and longer decimals are text (Excel
-  numbers would round them); dates and timestamps are ISO text, as in CSV; text is never a formula. Control
+- XLSX: as in the samples, decimals are plain numbers and dates/timestamps are Excel dates; malformed dates, dates
+  before 1900-03-01, integers of 16+ digits and decimals over 15 digits stay text (Excel would change them);
+  text is never a formula. Control
   characters that XML cannot hold use Excel's `_xHHHH_` escape in XLSX and XML.
 - Flat formats (CSV, SQL) have no column for fields outside the schema; such keys are reported in `unknown_keys`.
 - SQLite does not check column types, so a bad value is kept; PostgreSQL refuses it. SQLite stores decimals as

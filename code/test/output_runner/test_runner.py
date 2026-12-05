@@ -32,8 +32,9 @@ def test_end_to_end_with_standins(tmp_path: Path):
     assert r.skipped_formats == ["parquet"] and m["skipped_formats"] == ["parquet"]
     for o in m["outputs"]:
         assert sha256_file(r.pack_root / o["path"]) == o["sha256"]
-    sql = (r.pack_root / "output/data/sql/shop.sql").read_text()
-    assert sql.index('INSERT INTO "customers"') < sql.index('INSERT INTO "orders"')
+    sql = (r.pack_root / "output/data/sql_insert/shop_inserts.sql").read_text()   # the samples' name
+    assert sql.index("INSERT INTO customers") < sql.index("INSERT INTO orders")
+    assert "sql_insert" in {o["format"] for o in m["outputs"]}             # config said "sql": an alias
     assert r.zip_path and r.zip_path.exists()
 
 

@@ -151,7 +151,7 @@ def test_sql_parents_first_and_loads(tmp_path: Path):
         "items": [{"item_id": 100, "order_id": 10, "price": Decimal("9.90")}],
     }
     info = write_sql(tmp_path / "shop.sql", SCHEMA, data)
-    assert info["records"] == 3 and info["entity"] is None
+    assert info["records"] == 3 and info["entity"] == "all" and info["format"] == "sql_insert"
     db = sqlite3.connect(":memory:")
     db.execute("PRAGMA foreign_keys = ON")
     db.execute('CREATE TABLE "customers" ("customer_id" INTEGER PRIMARY KEY, "referred_by" INTEGER, "vip" BOOLEAN)')
@@ -161,6 +161,30 @@ def test_sql_parents_first_and_loads(tmp_path: Path):
     assert db.execute("SELECT note FROM orders").fetchone()[0] == "it's \"fine\""
     assert "9.90" in (tmp_path / "shop.sql").read_text()   # scale kept in the file
     assert db.execute("SELECT count(*) FROM items").fetchone()[0] == 1
+
+
+def test_sql_layout_like_the_samples(tmp_path: Path):
+    schema = {"schema_id": "s", "schema_version": "2.0", "entities": [
+        {"name": "order", "fields": [{"name": "id", "type": "integer"}, {"name": "loc", "type": "object",
+                                                                         "fields": [{"name": "city"}]}]},
+        {"name": "empty", "fields": [{"name": "x"}]}], "relationships": []}
+    write_sql(tmp_path / "s.sql", schema, {"order": [{"id": 1, "loc": {"city": "X"}}]})
+    assert (tmp_path / "s.sql").read_text() == (
+        "-- INSERT statements for schema s 2.0\n"
+        "-- Parent tables first so the file loads with foreign keys enabled.\n"
+        "\n-- order: 1 rows\n"
+        'INSERT INTO "order" (id, "loc.city") VALUES (1, \'X\');\n'   # reserved word and dotted name quoted
+        "\n-- empty: 0 rows\n")
+    assert not list(tmp_path.glob(".*.part"))                         # spool files cleaned up
+
+
+def test_entity_order_keeps_a_valid_schema_order():
+    schema = {"entities": [{"name": n} for n in ("suppliers", "products", "customers", "orders")],
+              "relationships": [{"parent": "suppliers", "child": "products"},
+                                {"parent": "customers", "child": "orders"}]}
+    assert entity_order(schema) == ["suppliers", "products", "customers", "orders"]
+    swapped = dict(schema, entities=[{"name": n} for n in ("orders", "products", "suppliers", "customers")])
+    assert entity_order(swapped) == ["suppliers", "products", "customers", "orders"]
 
 
 def test_sql_cycle_falls_back_to_schema_order():

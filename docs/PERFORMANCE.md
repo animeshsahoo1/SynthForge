@@ -27,6 +27,7 @@ stand-ins for generation and injection (the real generator will replace them, so
 | 100,000 | CSV + JSON + JSONL + SQL | 10.2 | 109.3 MB |
 | 100,000 | SQLite database + PostgreSQL script | 7.5 | 46.1 MB |
 | 100,000 | XLSX + XML | 10.4 | 52.3 MB |
+| 100,000 | CSV + JSON + JSONL + SQL + XLSX + XML | 13.2 | 159.6 MB |
 
 Parallel generation (`config.runner.workers`), 100,000 rows, same machine (10 cores):
 

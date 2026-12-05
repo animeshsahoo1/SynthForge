@@ -34,10 +34,11 @@ class PackLayout:
         return self.data_dir / fmt / f"{entity}.{EXTENSIONS.get(fmt, fmt)}"
 
     def sql_path(self, schema_id: str) -> Path:
-        return self.schema_file("sql", schema_id)
+        return self.schema_file("sql_insert", f"{schema_id}_inserts")
 
     def schema_file(self, fmt: str, schema_id: str) -> Path:
-        """One file for all entities: output/data/<fmt>/<schema_id>.<ext> (sql, sqlite, postgres)."""
+        """One file for all entities: output/data/<fmt>/<stem>.<ext> (sql_insert, xlsx, sqlite, postgres).
+        Pass writers.schema_file_stem(fmt, schema) as the stem to get the samples' names."""
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", str(schema_id)).lstrip(".") or "data"
         return self.data_dir / fmt / f"{safe}.{EXTENSIONS.get(fmt, fmt)}"
 

@@ -22,7 +22,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
-from synthforge.writers import CHECK_PACK_FORMATS, ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity, write_sql_checks
+from synthforge.writers import (CHECK_PACK_FORMATS, ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order,
+                               normalize_format, schema_file_stem, write_entity, write_sql_checks)
 
 from . import standins
 from .parallel import chunk_rows, make_pool, parallel_rows, worker_count
@@ -61,7 +62,12 @@ class RunResult:
 def output_formats(config: Mapping[str, Any]) -> list[str]:
     outputs = config.get("outputs") or {}
     formats = outputs.get("formats") if isinstance(outputs, Mapping) else None
-    return list(formats or config.get("formats") or ["csv", "json"])
+    out: list[str] = []
+    for f in formats or config.get("formats") or ["csv", "json"]:
+        name = normalize_format(f)            # "sql" -> "sql_insert", as the samples call it
+        if name not in out:                   # asking twice writes once
+            out.append(name)
+    return out
 
 
 def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
@@ -149,7 +155,7 @@ def _write_all(supported, note, layout, schema, entities, order, rows_for, count
         note(f"writing {fmt}")
         if fmt in SCHEMA_WRITERS:
             writer = SCHEMA_WRITERS[fmt]
-            target = layout.schema_file(fmt, schema.get("schema_id", "data"))
+            target = layout.schema_file(fmt, schema_file_stem(fmt, schema))
             files.append(writer(target, schema, rows_for))
             if fmt in CHECK_PACK_FORMATS:     # <schema_id>.checks.sql, never the same name as the data file
                 files.append(write_sql_checks(target.with_name(target.name.rsplit(".", 1)[0] + ".checks.sql"),
