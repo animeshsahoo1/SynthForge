@@ -1,0 +1,88 @@
+from collections import Counter
+
+import pytest
+
+from defect_engine.adapters.config import parse_config
+from defect_engine.adapters.events import EventFactory
+from defect_engine.adapters.schema import load_schema
+from defect_engine.ledger import read_ledger, write_ledger
+from defect_engine.providers import pipeline
+from helpers import catalog
+from stream_oracle import expected, findings
+from packs_util import P03, SAMPLE, pack_config, pack_dir, pack_schema, profile
+
+
+def run(seed=None, config=None, with_next=True):
+    schema = pack_schema(P03)
+    config = config or pack_config(P03)
+    if seed is not None:
+        config.seed = seed
+    factory = EventFactory(schema, config)
+    drift = next((d for d in config.defects if d.defect_id == "SCHEMA_DRIFT"), None)
+    next_schema = load_schema(SAMPLE / drift.params["to_schema"]) if drift and with_next else None
+    return schema, factory, pipeline.run(schema, config, catalog(), factory.events(), profile(config.profile),
+                                         new_event=factory.extra, next_schema=next_schema, pack_id=P03)
+
+
+def test_clean_stream_has_no_findings():
+    config = pack_config(P03)
+    config.defects, config.profile = [], "valid"
+    schema, _, result = run(config=config)
+    assert result.ledger == [] and findings(schema, result) == Counter()
+
+
+def test_p03_ledger_matches_the_sample():
+    _, _, result = run()
+    assert result.shortfalls == []
+    sample = read_ledger(pack_dir(P03) / "output" / "anomaly_ledger.csv")
+
+    def shape(ledger):
+        return Counter((e.config_rule_id, e.case_class, e.defect_id, e.field, e.expected_check) for e in ledger
+                       if e.defect_id != "SCHEMA_DRIFT")
+
+    assert shape(result.ledger) == shape(sample)
+    drifted = [e for e in result.ledger if e.defect_id == "SCHEMA_DRIFT"]
+    last_two = [c["record_count"] for c in result.checkpoints[-2:]]
+    assert len(drifted) == sum(last_two)  # every record from batch 10 on (80 in the sample's data)
+    assert drifted[0].notes == next(e for e in sample if e.defect_id == "SCHEMA_DRIFT").notes
+
+
+def test_p03_delivery_log():
+    _, _, result = run()
+    ids = [c["checkpoint_id"] for c in result.checkpoints]
+    assert len(ids) == 11 and "CP-000106" not in ids and ids[0] == "CP-000101"
+    spike = next(c for c in result.checkpoints if c["checkpoint_id"] == "CP-000108")
+    assert spike["file"] == "shipment_events/ingest_date=2026-11-24/hour=07/part-00000.jsonl"
+    assert spike["record_count"] > 130
+    for rows in result.partitions.values():
+        arrivals = [r["ingest_time"] for r in rows]
+        assert arrivals == sorted(arrivals)
+
+
+@pytest.mark.parametrize("seed", [None, 1, 2, 3, 4])
+def test_stream_reconciles(seed):
+    schema, _, result = run(seed)
+    want, got = expected(result.ledger), findings(schema, result)
+    assert got == want, (want - got, got - want)
+
+
+@pytest.mark.parametrize("name", ["anomaly_rich", "schema_drift", "mixed_quality", "negative", "high_volume", "valid"])
+@pytest.mark.parametrize("seed", [5, 6, 7])
+def test_profile_only_stream(name, seed):
+    raw = dict(pack_config(P03).raw)
+    raw.update(profile=name, defects=[], seed=seed)
+    schema, _, result = run(config=parse_config(raw))
+    want, got = expected(result.ledger), findings(schema, result)
+    if name != "valid":
+        assert result.ledger
+    # outliers are statistical flags the stream checker does not compute
+    want = Counter({k: v for k, v in want.items() if k[1] != "outlier"})
+    assert got == want, (want - got, got - want)
+
+
+def test_deterministic(tmp_path):
+    first, second = run()[2], run()[2]
+    write_ledger(tmp_path / "a.csv", first.ledger)
+    write_ledger(tmp_path / "b.csv", second.ledger)
+    assert (tmp_path / "a.csv").read_bytes() == (tmp_path / "b.csv").read_bytes()
+    assert first.partitions == second.partitions and first.checkpoints == second.checkpoints

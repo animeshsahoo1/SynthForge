@@ -4,13 +4,13 @@ Read this first when picking the work up. Updated at the end of every phase. Det
 
 | | |
 |---|---|
-| **Current phase** | 10 · Pipeline provider |
-| **Last completed** | 9 |
-| **Tests** | 157 passed |
+| **Current phase** | 11 · Merge preparation |
+| **Last completed** | 10 |
+| **Tests** | 184 passed |
 | **Blockers** | none |
 
 ## Next step
-Start phase 10 in [PLAN.md](PLAN.md).
+Start phase 11 in [PLAN.md](PLAN.md).
 
 ## Phase log
 | Phase | Status | Handover |
@@ -25,7 +25,7 @@ Start phase 10 in [PLAN.md](PLAN.md).
 | 7 Engine and pack runs (ETL milestone) | done | handovers/PHASE_7.md |
 | 8 Profiles, auto-targeting | done | handovers/PHASE_8.md |
 | 9 API provider | done | handovers/PHASE_9.md |
-| 10 Pipeline provider | not started | |
+| 10 Pipeline provider | done | handovers/PHASE_10.md |
 | 11 Merge preparation | not started | |
 
 ## Decisions added after the plan

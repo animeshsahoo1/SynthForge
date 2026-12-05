@@ -89,6 +89,9 @@ def expand(ctx, profile: dict):
     for entity in ctx.schema.entities:
         if not ctx.originals.get(entity.name):
             continue
+        # In a stream these describe the delivery itself; a value defect there would look like another defect.
+        keys_of_delivery = {entity.stream[k] for k in ("checkpoint_field", "schema_version_field",
+                                                       "ingest_time_field")} if entity.stream else set()
         mine = []
         for suggestion in suggested:
             defect_id = suggestion.get("defect_id")
@@ -102,6 +105,8 @@ def expand(ctx, profile: dict):
             options = list(_targets(ctx.schema, entity, defect_id))
             ctx.rng("auto", entity.name, defect_id).shuffle(options)
             for target, extra in options:
+                if target.get("field") in keys_of_delivery:
+                    continue
                 rule = DefectRule("AUTO", defect_id, target, weight=weight, params={**params, **extra})
                 if _usable(ctx, rule, entity.name):
                     mine.append(rule)
