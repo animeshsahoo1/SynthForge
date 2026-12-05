@@ -16,14 +16,14 @@ export interface StepperProps {
 export function Stepper({ current, status, blockedReason, onNavigate }: StepperProps) {
   const cur = STEPS.find((s) => s.id === current)!;
   return (
-    <nav aria-label="Journey progress" className="border-b border-line bg-surface">
-      <div className="px-3 py-2 lg:hidden">
+    <nav aria-label="Journey progress" className="border-b border-line bg-surface/80 backdrop-blur">
+      <div className="mx-auto max-w-6xl px-4 py-2 lg:hidden">
         <p className="text-sm font-medium">Step {cur.n} of {STEPS.length}: {cur.label}</p>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-surface-2" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={cur.n} aria-label="Journey step">
           <div className="h-full bg-brand" style={{ width: `${(cur.n / STEPS.length) * 100}%` }} />
         </div>
       </div>
-      <ol className="hidden items-start px-4 py-3 lg:flex">
+      <ol className="mx-auto hidden max-w-6xl items-start px-4 py-3 lg:flex">
         {STEPS.map((s, i) => {
           const st = status[s.id];
           const blocked = st === 'blocked';

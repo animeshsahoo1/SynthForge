@@ -19,15 +19,16 @@ export function LedgerPanel({ ledger }: { ledger: LedgerRow[] }) {
         <option value="all">All classes</option><option value="bad">Bad</option><option value="anomaly">Anomaly</option><option value="boundary_valid">Boundary</option>
       </Select>}>
       <div className="max-h-96 overflow-auto">
-        <table className="w-full min-w-[44rem] text-left text-[13px]">
+        <table className="w-full min-w-[44rem] table-fixed text-left text-[13px] leading-5">
+          <colgroup><col className="w-24" /><col className="w-20" /><col className="w-40" /><col /><col /><col className="w-40" /></colgroup>
           <caption className="sr-only">Anomaly ledger</caption>
-          <thead className="sticky top-0 bg-surface text-xs uppercase text-muted"><tr><th className="py-1.5 pr-3">Class</th><th className="pr-3">Ledger</th><th className="pr-3">Defect</th><th className="pr-3">Where</th><th className="pr-3">Original → injected</th><th>Expected check</th></tr></thead>
+          <thead className="sticky top-0 bg-surface text-xs uppercase text-muted"><tr><th className="py-1.5 pr-3 font-medium">Class</th><th className="pr-3 font-medium">Ledger</th><th className="pr-3 font-medium">Defect</th><th className="pr-3 font-medium">Where</th><th className="pr-3 font-medium">Original → injected</th><th className="font-medium">Expected check</th></tr></thead>
           <tbody>{rows.map((l) => (
             <tr key={l.ledger_id} className="border-t border-line/60 align-top">
               <td className="py-1.5 pr-3"><span className="inline-flex items-center gap-1" style={{ color: CLASSES[cls(l.case_class)].colorVar }}><ClassGlyph cls={cls(l.case_class)} size={11} />{CLASSES[cls(l.case_class)].label}</span></td>
-              <td className="pr-3 font-mono text-xs">{l.ledger_id}</td><td className="pr-3">{l.defect_id}</td>
-              <td className="pr-3 font-mono text-xs">{l.entity}{l.field ? `.${l.field}` : ''} {l.record_ref}</td>
-              <td className="pr-3 font-mono text-xs">{l.original_value} → {l.injected_value}</td><td className="font-mono text-xs">{l.expected_check}</td>
+              <td className="pr-3 font-mono text-xs">{l.ledger_id}</td><td className="break-words pr-3 text-xs">{l.defect_id}</td>
+              <td className="break-all pr-3 font-mono text-xs">{l.entity}{l.field ? `.${l.field}` : ''} {l.record_ref}</td>
+              <td className="break-all pr-3 font-mono text-xs">{l.original_value} → {l.injected_value}</td><td className="break-words font-mono text-xs">{l.expected_check}</td>
             </tr>))}
             {rows.length === 0 && <tr><td colSpan={6} className="py-4 text-center text-muted">No entries.</td></tr>}</tbody>
         </table>

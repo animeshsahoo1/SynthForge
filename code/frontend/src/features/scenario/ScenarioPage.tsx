@@ -117,14 +117,14 @@ export function ScenarioPage() {
                   const cls = classOfDefect(catalog, d.defectId);
                   const ent = schema.entities.find((e) => e.name === d.entity);
                   return (
-                    <li key={d.id} className="grid gap-2 rounded-md border border-line p-2 sm:grid-cols-[auto_1.4fr_1fr_1fr_5rem_5rem_auto] sm:items-end">
-                      <span className="flex items-center gap-1 pb-2 font-mono text-xs"><ClassGlyph cls={cls} size={12} />{d.id}</span>
-                      <Select label="Defect" value={d.defectId} onChange={(ev) => setRule(d.id, { defectId: ev.target.value })}>{catalog.defects.map((x) => <option key={x.defect_id} value={x.defect_id}>{x.name} ({x.class})</option>)}</Select>
-                      <Select label="Entity" value={d.entity} onChange={(ev) => setRule(d.id, { entity: ev.target.value, field: undefined })}>{schema.entities.map((e) => <option key={e.name}>{e.name}</option>)}</Select>
-                      <Select label="Field" value={d.field ?? ''} onChange={(ev) => setRule(d.id, { field: ev.target.value || undefined })}><option value="">(any)</option>{ent?.fields.map((f) => <option key={f.name}>{f.name}</option>)}</Select>
-                      <Input label="Count" type="number" min={0} value={show(d.count ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { count: Number.isNaN(v) ? undefined : v }); }} />
-                      <Input label="% rows" type="number" min={0} max={100} value={show(d.pct ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { pct: Number.isNaN(v) ? undefined : v }); }} />
-                      <Button size="sm" variant="ghost" aria-label={`Remove rule ${d.id}`} onClick={() => set({ defects: scenario.defects.filter((x) => x.id !== d.id) })}><IconTrash /></Button>
+                    <li key={d.id} className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-line p-3 sm:grid-cols-12 sm:items-end">
+                      <span className="col-span-2 flex items-center gap-1 pb-2 font-mono text-xs sm:col-span-2"><ClassGlyph cls={cls} size={12} />{d.id}</span>
+                      <Select className="col-span-2 sm:col-span-9" label="Defect" value={d.defectId} onChange={(ev) => setRule(d.id, { defectId: ev.target.value })}>{catalog.defects.map((x) => <option key={x.defect_id} value={x.defect_id}>{x.name} ({x.class})</option>)}</Select>
+                      <Select className="sm:col-span-4" label="Entity" value={d.entity} onChange={(ev) => setRule(d.id, { entity: ev.target.value, field: undefined })}>{schema.entities.map((e) => <option key={e.name}>{e.name}</option>)}</Select>
+                      <Select className="sm:col-span-4" label="Field" value={d.field ?? ''} onChange={(ev) => setRule(d.id, { field: ev.target.value || undefined })}><option value="">(any)</option>{ent?.fields.map((f) => <option key={f.name}>{f.name}</option>)}</Select>
+                      <Input className="sm:col-span-2" label="Count" type="number" min={0} value={show(d.count ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { count: Number.isNaN(v) ? undefined : v }); }} />
+                      <Input className="sm:col-span-2" label="% rows" type="number" min={0} max={100} value={show(d.pct ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { pct: Number.isNaN(v) ? undefined : v }); }} />
+                      <Button className="col-span-2 sm:order-none sm:col-span-1 sm:col-start-12 sm:row-start-1 sm:justify-self-end" size="sm" variant="ghost" aria-label={`Remove rule ${d.id}`} onClick={() => set({ defects: scenario.defects.filter((x) => x.id !== d.id) })}><IconTrash /></Button>
                     </li>
                   );
                 })}
@@ -143,10 +143,11 @@ export function ScenarioPage() {
             <PanelCard title="Budget">
               <p className="mb-2 text-xs text-muted">rows × percent, rounded half up</p>
               {budget.length === 0 ? <p className="text-sm text-muted">Nothing will be planted.</p> : (
-                <table className="w-full text-xs"><caption className="sr-only">Planned deliberate rows per entity and class</caption>
-                  <thead className="text-left uppercase text-muted"><tr><th>Entity</th><th>Class</th><th>Math</th><th className="text-right">Rows</th></tr></thead>
+                <table className="w-full table-fixed text-xs"><caption className="sr-only">Planned deliberate rows per entity and class</caption>
+                  <colgroup><col className="w-[30%]" /><col className="w-[22%]" /><col /><col className="w-10" /></colgroup>
+                  <thead className="text-left uppercase text-muted"><tr><th className="pb-1 pr-2 font-medium">Entity</th><th className="pb-1 pr-2 font-medium">Class</th><th className="pb-1 pr-2 font-medium">Math</th><th className="pb-1 text-right font-medium">Rows</th></tr></thead>
                   <tbody>{budget.map((l) => (
-                    <tr key={`${l.entity}-${l.cls}`} className="border-t border-line/60 align-top"><td className="py-1 font-mono">{l.entity}</td><td><span className="inline-flex items-center gap-1"><ClassGlyph cls={l.cls} size={10} />{l.cls === 'boundary_valid' ? 'boundary' : l.cls}</span></td><td>{l.formula}{l.level === 'entity' && <Badge className="ml-1" tone="info">entity</Badge>}</td><td className="text-right font-semibold">{l.planned}</td></tr>
+                    <tr key={`${l.entity}-${l.cls}`} className="border-t border-line/60 align-top"><td className="break-words py-1.5 pr-2 font-mono">{l.entity}</td><td className="py-1.5 pr-2"><span className="inline-flex items-center gap-1"><ClassGlyph cls={l.cls} size={10} />{l.cls === 'boundary_valid' ? 'boundary' : l.cls}</span></td><td className="break-words py-1.5 pr-2">{l.formula}{l.level === 'entity' && <Badge className="ml-1" tone="info">entity</Badge>}</td><td className="py-1.5 text-right font-semibold">{l.planned}</td></tr>
                   ))}</tbody>
                 </table>
               )}

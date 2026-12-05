@@ -23,20 +23,22 @@ export function SchemaPage() {
   return (
     <StepFrame id="schema">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <ImportPanel mode={mode} onSchema={(s, source) => dispatch({ type: 'setSchema', schema: s, source })} />
+        <div className="min-w-0 lg:sticky lg:top-24 lg:self-start"><ImportPanel mode={mode} onSchema={(s, source) => dispatch({ type: 'setSchema', schema: s, source })} /></div>
         <div className="min-w-0 space-y-4">
           {!schema ? (
             <EmptyState title="No schema yet">Load the bundled sample for this mode, upload a canonical JSON file, or design one from scratch. Your schema appears here for editing.</EmptyState>
           ) : (
             <>
-              <Card className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
+              <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
                   <p className="truncate font-semibold">{schema.title ?? schema.schema_id}</p>
-                  <p className="text-xs text-muted">{draft.schemaSource ? `Source: ${draft.schemaSource.kind} (${draft.schemaSource.name})` : ''} · {schema.entities.length} entities · {schema.relationships.length} relationships · {schema.rules.length} rules</p>
+                  <p className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted">{draft.schemaSource && <span className="max-w-full truncate">Source: {draft.schemaSource.kind} ({draft.schemaSource.name})</span>}<span>· {schema.entities.length} entities</span><span>· {schema.relationships.length} relationships</span><span>· {schema.rules.length} rules</span></p>
                 </div>
+                <div className="flex flex-none flex-wrap items-center gap-2">
                 {issues.length === 0 ? <Badge tone="ok"><IconCheck size={12} /> Valid</Badge> : <Badge tone="bad">{issues.length} {issues.length === 1 ? 'issue' : 'issues'}</Badge>}
                 <Button size="sm" onClick={download}><IconDownload /> Download JSON</Button>
                 <Button size="sm" onClick={() => navigator.clipboard?.writeText(json).then(() => toast.push({ tone: 'success', text: 'Schema copied.' }))}>Copy JSON</Button>
+                </div>
               </Card>
               {issues.length > 0 && (
                 <div role="alert" className="rounded-md border border-bad/50 bg-bad-bg p-3 text-[13px] text-bad">
