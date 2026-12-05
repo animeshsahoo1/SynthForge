@@ -72,9 +72,20 @@ def output_formats(config: Mapping[str, Any]) -> list[str]:
 
 def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
         stages: Stages | None = None, make_zip: bool = False,
-        progress: Callable[[str], None] | None = None) -> RunResult:
+        progress: Callable[[str], None] | None = None, drift_schema: Mapping[str, Any] | None = None) -> RunResult:
+    """Write a pack. ``config["mode"]`` picks the kind: dataset (default), api or pipeline.
+
+    ``drift_schema`` is the schema a pipeline's events drift to, when a SCHEMA_DRIFT rule names one.
+    """
     stages = stages or Stages()
     note = progress or (lambda _msg: None)
+    mode = config.get("mode", "dataset")
+    if mode in ("api", "pipeline"):
+        from . import modes  # these modes use the real generator and defect engine, not the stage stand-ins
+
+        if mode == "api":
+            return modes.run_api(schema, config, out_dir, stages, make_zip, note)
+        return modes.run_pipeline(schema, config, out_dir, stages, make_zip, note, drift_schema)
     layout = PackLayout(Path(out_dir))
     layout.write_inputs(schema, config)
     plan = stages.make_plan(schema, config)
