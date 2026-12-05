@@ -99,7 +99,7 @@ for (const mode of MODES) {
     if (await page.locator('[data-flag]').count()) throw new Error('flagged cell in clean preview');
     await page.screenshot({ path: join(SHOTS, `${mode.id}-3-clean.png`), fullPage: true });
   });
-  if (mode.id === 'etl') await step('3 Clean Preview: relationship diagram', async () => { await page.getByRole('img', { name: /Entity relationship diagram/ }).waitFor(T); });
+  if (mode.id === 'etl') await step('3 Clean Preview: relationship diagram', async () => { await page.getByRole('group', { name: /Entity relationship diagram in Chen notation/ }).waitFor(T); });
   await step('nav: backward to Schema keeps the schema, forward again', async () => {
     await page.getByRole('button', { name: /Fix the schema/ }).click(T); await heading(page, 'Schema');
     await page.getByRole('tab').first().waitFor(T);
