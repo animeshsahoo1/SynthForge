@@ -1,0 +1,770 @@
+[
+  {
+    "config": "api_hotel_bookings.json",
+    "config_id": "API-hotel-bookings-negative",
+    "mode": "api",
+    "seed": 20261207,
+    "records": 37,
+    "ledger_rows": 18,
+    "validator": {
+      "status": "PASS",
+      "missed": 0,
+      "unexplained": 0
+    },
+    "schema_conformance": {
+      "untouched_rows": 19,
+      "unexplained_findings": 0,
+      "rate": 1.0
+    },
+    "quality_mix": {
+      "rules": [
+        {
+          "id": "D01",
+          "defect_id": "MISSING_FIELD",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D02",
+          "defect_id": "NULL_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D03",
+          "defect_id": "INVALID_TYPE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D04",
+          "defect_id": "MALFORMED_DATE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D05",
+          "defect_id": "INVALID_ENUM",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D06",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D07",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D08",
+          "defect_id": "OUT_OF_RANGE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D09",
+          "defect_id": "EXCESSIVE_LENGTH",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D10",
+          "defect_id": "ENUM_CASE_MISMATCH",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D11",
+          "defect_id": "WHITESPACE_PADDING",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D12",
+          "defect_id": "ARRAY_SIZE_VIOLATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D13",
+          "defect_id": "MALFORMED_FORMAT",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "B01",
+          "defect_id": "INVALID_ENUM",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "B02",
+          "defect_id": "OUT_OF_RANGE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "B03",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "C01",
+          "defect_id": "MISSING_FIELD",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "C02",
+          "defect_id": "INVALID_ENUM",
+          "requested": 1,
+          "actual": 1
+        }
+      ],
+      "rules_short": [],
+      "expected_validity": {
+        "booking_request": 0.5,
+        "booking_confirmation": 0.6
+      },
+      "measured_validity": {
+        "booking_request": 0.5,
+        "booking_confirmation": 0.6
+      },
+      "validity_match": true
+    },
+    "anomaly_accuracy": {
+      "planted": 18,
+      "caught": 18,
+      "missed": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_alarms": 0,
+      "wrong_check_name": 0,
+      "batch_level_defects": 0
+    },
+    "referential_integrity": [],
+    "formats": {
+      "files": 6,
+      "parsed_ok": 6,
+      "formats": [
+        "csv",
+        "json",
+        "jsonl"
+      ],
+      "problems": []
+    },
+    "reproducible": true,
+    "fingerprint": "0dc608efe620825f2a86611c5c169ea5b1e6c6195c14af34ace9fccbcd5bc660"
+  },
+  {
+    "config": "etl_library_loans.json",
+    "config_id": "ETL-library-loans-defects",
+    "mode": "dataset",
+    "seed": 20261206,
+    "records": 582,
+    "ledger_rows": 59,
+    "validator": {
+      "status": "PASS",
+      "missed": 0,
+      "unexplained": 0
+    },
+    "schema_conformance": {
+      "untouched_rows": 523,
+      "unexplained_findings": 0,
+      "rate": 1.0
+    },
+    "quality_mix": {
+      "rules": [
+        {
+          "id": "D04",
+          "defect_id": "DUPLICATE_KEY",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D07",
+          "defect_id": "BROKEN_FOREIGN_KEY",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D10",
+          "defect_id": "BROKEN_FOREIGN_KEY",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "D01",
+          "defect_id": "NULL_VALUE",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "D02",
+          "defect_id": "INVALID_TYPE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D03",
+          "defect_id": "ILLEGAL_CHARACTERS",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D05",
+          "defect_id": "OUT_OF_RANGE",
+          "requested": 3,
+          "actual": 3
+        },
+        {
+          "id": "D06",
+          "defect_id": "EXCESSIVE_LENGTH",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "D08",
+          "defect_id": "INVALID_ENUM",
+          "requested": 3,
+          "actual": 3
+        },
+        {
+          "id": "D09",
+          "defect_id": "MALFORMED_DATE",
+          "requested": 3,
+          "actual": 3
+        },
+        {
+          "id": "D11",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 3,
+          "actual": 3
+        },
+        {
+          "id": "D12",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 3,
+          "actual": 3
+        },
+        {
+          "id": "D13",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 3,
+          "actual": 3
+        },
+        {
+          "id": "D14",
+          "defect_id": "OUT_OF_RANGE",
+          "requested": 25,
+          "actual": 25
+        },
+        {
+          "id": "D15",
+          "defect_id": "VALUE_OUTLIER",
+          "requested": 6,
+          "actual": 6
+        }
+      ],
+      "rules_short": [],
+      "expected_validity": {
+        "publishers": 1.0,
+        "books": 0.9167,
+        "members": 0.902,
+        "library_cards": 0.9756,
+        "loans": 0.8426,
+        "loan_items": 0.9204
+      },
+      "measured_validity": {
+        "publishers": 1.0,
+        "books": 0.9167,
+        "members": 0.902,
+        "library_cards": 0.9756,
+        "loans": 0.8426,
+        "loan_items": 0.9204
+      },
+      "validity_match": true
+    },
+    "anomaly_accuracy": {
+      "planted": 59,
+      "caught": 59,
+      "missed": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_alarms": 0,
+      "wrong_check_name": 0,
+      "batch_level_defects": 0
+    },
+    "referential_integrity": [
+      {
+        "relationship": "REL1",
+        "child": "books",
+        "planted": 0,
+        "found": 0,
+        "match": true
+      },
+      {
+        "relationship": "REL2",
+        "child": "library_cards",
+        "planted": 1,
+        "found": 1,
+        "match": true
+      },
+      {
+        "relationship": "REL3",
+        "child": "loans",
+        "planted": 2,
+        "found": 2,
+        "match": true
+      },
+      {
+        "relationship": "REL4",
+        "child": "loan_items",
+        "planted": 0,
+        "found": 0,
+        "match": true
+      },
+      {
+        "relationship": "REL5",
+        "child": "loan_items",
+        "planted": 0,
+        "found": 0,
+        "match": true
+      }
+    ],
+    "formats": {
+      "files": 26,
+      "parsed_ok": 26,
+      "formats": [
+        "csv",
+        "json",
+        "jsonl",
+        "sql_insert",
+        "xlsx",
+        "xml"
+      ],
+      "problems": []
+    },
+    "reproducible": true,
+    "fingerprint": "9a90eb7f3faf3d6900a413d6586a5ef4451078aeadef4ef9bbe206e7c31792d5",
+    "coverage": {
+      "constraints": 129,
+      "tested": 14,
+      "coverage_pct": 10.9,
+      "by_check": {
+        "duplicate_record": {
+          "constraints": 6,
+          "tested": 0
+        },
+        "enum": {
+          "constraints": 5,
+          "tested": 1
+        },
+        "length": {
+          "constraints": 10,
+          "tested": 1
+        },
+        "pattern": {
+          "constraints": 6,
+          "tested": 1
+        },
+        "primary_key_unique": {
+          "constraints": 6,
+          "tested": 1
+        },
+        "range": {
+          "constraints": 14,
+          "tested": 2
+        },
+        "referential_integrity": {
+          "constraints": 5,
+          "tested": 2
+        },
+        "required": {
+          "constraints": 33,
+          "tested": 1
+        },
+        "rule:*": {
+          "constraints": 5,
+          "tested": 3
+        },
+        "type": {
+          "constraints": 36,
+          "tested": 2
+        },
+        "unique": {
+          "constraints": 3,
+          "tested": 0
+        }
+      }
+    }
+  },
+  {
+    "config": "form_workshop_signup.json",
+    "config_id": "FORM-workshop-signup",
+    "mode": "dataset",
+    "seed": 20261209,
+    "records": 120,
+    "ledger_rows": 21,
+    "validator": {
+      "status": "PASS",
+      "missed": 0,
+      "unexplained": 0
+    },
+    "schema_conformance": {
+      "untouched_rows": 99,
+      "unexplained_findings": 0,
+      "rate": 1.0
+    },
+    "quality_mix": {
+      "rules": [
+        {
+          "id": "D01",
+          "defect_id": "EXCESSIVE_LENGTH",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D02",
+          "defect_id": "TOO_SHORT",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D03",
+          "defect_id": "OUT_OF_RANGE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D04",
+          "defect_id": "ARRAY_SIZE_VIOLATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D05",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D06",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D07",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D08",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D09",
+          "defect_id": "ENUM_CASE_MISMATCH",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D10",
+          "defect_id": "WHITESPACE_PADDING",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D11",
+          "defect_id": "MALFORMED_FORMAT",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D12",
+          "defect_id": "BLANK_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D13",
+          "defect_id": "INVALID_ENUM",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "D14",
+          "defect_id": "ILLEGAL_CHARACTERS",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "BV01",
+          "defect_id": "BOUNDARY_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "BV02",
+          "defect_id": "BOUNDARY_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "BV03",
+          "defect_id": "BOUNDARY_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "BV04",
+          "defect_id": "BOUNDARY_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "BV05",
+          "defect_id": "BOUNDARY_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "BV06",
+          "defect_id": "BOUNDARY_VALUE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "BV07",
+          "defect_id": "BOUNDARY_VALUE",
+          "requested": 1,
+          "actual": 1
+        }
+      ],
+      "rules_short": [],
+      "expected_validity": {
+        "signups": 0.8833
+      },
+      "measured_validity": {
+        "signups": 0.8833
+      },
+      "validity_match": true
+    },
+    "anomaly_accuracy": {
+      "planted": 14,
+      "caught": 14,
+      "missed": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_alarms": 0,
+      "wrong_check_name": 0,
+      "batch_level_defects": 0
+    },
+    "referential_integrity": [],
+    "formats": {
+      "files": 4,
+      "parsed_ok": 4,
+      "formats": [
+        "csv",
+        "json",
+        "xlsx",
+        "xml"
+      ],
+      "problems": []
+    },
+    "reproducible": true,
+    "fingerprint": "03c39e08d17c3d7a5bc7d7c86c4e1a613260491de9c7132863a2e26c84a3e12b",
+    "coverage": {
+      "constraints": 53,
+      "tested": 14,
+      "coverage_pct": 26.4,
+      "by_check": {
+        "array_size": {
+          "constraints": 1,
+          "tested": 1
+        },
+        "duplicate_record": {
+          "constraints": 1,
+          "tested": 0
+        },
+        "enum": {
+          "constraints": 5,
+          "tested": 2
+        },
+        "length": {
+          "constraints": 4,
+          "tested": 2
+        },
+        "pattern": {
+          "constraints": 4,
+          "tested": 2
+        },
+        "primary_key_unique": {
+          "constraints": 1,
+          "tested": 0
+        },
+        "range": {
+          "constraints": 4,
+          "tested": 1
+        },
+        "required": {
+          "constraints": 12,
+          "tested": 1
+        },
+        "rule:*": {
+          "constraints": 5,
+          "tested": 4
+        },
+        "type": {
+          "constraints": 16,
+          "tested": 1
+        }
+      }
+    }
+  },
+  {
+    "config": "pipeline_greenhouse_readings.json",
+    "config_id": "PIPE-greenhouse-readings",
+    "mode": "pipeline",
+    "seed": 20261208,
+    "records": 564,
+    "ledger_rows": 108,
+    "validator": {
+      "status": "PASS",
+      "missed": 0,
+      "unexplained": 0
+    },
+    "schema_conformance": {
+      "untouched_rows": 460,
+      "unexplained_findings": 0,
+      "rate": 1.0
+    },
+    "quality_mix": {
+      "rules": [
+        {
+          "id": "S01",
+          "defect_id": "MISSING_BATCH",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "S02",
+          "defect_id": "SCHEMA_DRIFT",
+          "requested": 80,
+          "actual": 80
+        },
+        {
+          "id": "S03",
+          "defect_id": "VOLUME_SPIKE",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "S04",
+          "defect_id": "TIMESTAMP_GAP",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "S05",
+          "defect_id": "DISTRIBUTION_SHIFT",
+          "requested": 1,
+          "actual": 1
+        },
+        {
+          "id": "S06",
+          "defect_id": "DUPLICATE_RECORD",
+          "requested": 4,
+          "actual": 4
+        },
+        {
+          "id": "S07",
+          "defect_id": "LATE_OR_OUT_OF_ORDER_EVENT",
+          "requested": 5,
+          "actual": 5
+        },
+        {
+          "id": "S08",
+          "defect_id": "INVALID_ENUM",
+          "requested": 3,
+          "actual": 3
+        },
+        {
+          "id": "S09",
+          "defect_id": "OUT_OF_RANGE",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "S10",
+          "defect_id": "MALFORMED_DATE",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "S11",
+          "defect_id": "MISSING_FIELD",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "S12",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "S13",
+          "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+          "requested": 2,
+          "actual": 2
+        },
+        {
+          "id": "S14",
+          "defect_id": "ENUM_CASE_MISMATCH",
+          "requested": 2,
+          "actual": 2
+        }
+      ],
+      "rules_short": [],
+      "expected_validity": {
+        "sensor_readings": 0.8156
+      },
+      "measured_validity": {
+        "sensor_readings": 0.8156
+      },
+      "validity_match": true
+    },
+    "anomaly_accuracy": {
+      "planted": 108,
+      "caught": 108,
+      "missed": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_alarms": 0,
+      "wrong_check_name": 0,
+      "batch_level_defects": 4
+    },
+    "referential_integrity": [],
+    "formats": {
+      "files": 11,
+      "parsed_ok": 11,
+      "formats": [
+        "jsonl"
+      ],
+      "problems": []
+    },
+    "reproducible": true,
+    "fingerprint": "dc8692cb67aea1920ef657de3fb41440bb44df214b4b7dffc980904bdd4643ae"
+  }
+]

@@ -46,10 +46,20 @@ def _finish(layout, schema, config, files, counts, ledger, applied, skipped, val
 def _applied_rules(config: Mapping, ledger: list) -> list:
     """One entry per defect rule of the config: what it was, and how many rows it altered."""
     made = Counter(entry["config_rule_id"] for entry in ledger)
+    kind = {entry["config_rule_id"]: entry.get("case_class") or "bad" for entry in ledger}
     entity = (ledger[0]["entity"] if ledger else None)
-    return [{"id": d.get("id"), "defect_id": d.get("defect_id"), "entity": (d.get("target") or {}).get("entity", entity),
-             "class": "bad", "requested_rows": made.get(d.get("id"), 0), "how": "count" if "count" in d else "rule"}
-            for d in config.get("defects", [])]
+    out = []
+    for d in config.get("defects", []):
+        target = dict(d.get("target") or {})
+        name = target.pop("entity", entity)
+        actual = made.get(d.get("id"), 0)
+        batch = any(k in target for k in ("batch", "from_batch", "from_batches"))
+        how = "count" if "count" in d else (f"batch target {target}" if batch else "rule")
+        out.append({"id": d.get("id"), "defect_id": d.get("defect_id"), "entity": name,
+                    "class": kind.get(d.get("id"), "bad"),
+                    "requested_rows": d["count"] if isinstance(d.get("count"), int) else actual,
+                    "actual_rows": actual, "how": how})
+    return out
 
 
 # ---------------------------------------------------------------- API mode

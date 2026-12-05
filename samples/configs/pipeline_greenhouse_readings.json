@@ -270,8 +270,7 @@
   ],
   "outputs": {
     "formats": [
-      "jsonl",
-      "csv"
+      "jsonl"
     ]
   }
 }

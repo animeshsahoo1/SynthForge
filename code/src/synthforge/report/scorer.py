@@ -33,14 +33,18 @@ def _same_place(finding: Mapping[str, Any], row: Mapping[str, str]) -> bool:
     if str(finding.get("entity", "")) != row.get("entity"):
         return False
     pos, ref = finding.get("record_position"), finding.get("record_ref")
-    if pos not in (None, ""):
-        if str(pos) != str(row.get("record_position")):
+    ledger_pos = str(row.get("record_position") or "")
+    if pos not in (None, "") and ledger_pos.isdigit():
+        if str(pos) != ledger_pos:
             return False
-    elif ref not in (None, ""):
+    elif ref not in (None, ""):          # API case ids and pipeline file:line positions: match by record_ref
         if str(ref) != str(row.get("record_ref")):
             return False
     else:
         return False
+    check = str(finding.get("check") or "")
+    if check.startswith("rule:") and check == row.get("expected_check"):
+        return True                       # a rule finding names the rule's field; the ledger the field it broke
     field = finding.get("field")
     if field and row.get("field"):
         return str(field) == row["field"] or row["field"].startswith(str(field) + ".") \
