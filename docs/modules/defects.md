@@ -40,6 +40,19 @@ A web form is `mode: dataset` with one table, so it uses the same engine. Two se
 - **Run:** `python scripts/run_web_form.py` (the sample registration form, all pairs and styles, about 160 rows);
   `--keep --pairs off --inputs off` runs the sample config as written.
 
+## Pipeline mode
+- **Batch anomalies need their check.** A volume spike, timestamp gap or distribution shift is planted only when the
+  matching entry is in `anomaly_checks`, sized so that the check finds it; late events need
+  `pipeline.allowed_lateness_minutes`. A refusal names the check to add. Stream outliers are refused until the pipeline
+  validator runs outlier checks.
+- **Batches:** a rule may name its batch or leave the engine to pick a free one. Colliding or impossible rules are
+  reported as shortfalls, never crashes. Spikes and shifts stay a minority, because they are judged against the median.
+- **Profiles** place what fits the stream; the config's quality mix sizes re-deliveries and late events.
+- **Boundary cases** sit on delivered, untouched events and never move them to another batch.
+- **Run:** `python scripts/run_pipeline_pack.py` (sample P03), or give a config; `--profile`, `--batches`, `--events`,
+  `--bad-pct`, `--seed`. It prints each batch, what was planted and what was refused.
+- **Waiting on other modules:** [../defect_engine/req_for_pipeline.md](../defect_engine/req_for_pipeline.md).
+
 ## Determinism
 All randomness comes from named streams derived from the seed. Reruns of the five sample configs are byte-identical.
 
