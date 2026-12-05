@@ -19,6 +19,9 @@ RUN pip install -r code/requirements.txt
 # into code/src/synthforge/api/static, so no Node is needed.
 COPY . .
 
+# The organisers' sample data is committed as a ZIP only (the unzipped folder is git-ignored); some tests read it unzipped.
+RUN python -c "import zipfile; zipfile.ZipFile('docs/Data and FAQs/UC08_SynthForge_Sample_Data.zip').extractall('docs/Data and FAQs/UC08_SynthForge_Sample_Data')"
+
 # Non-root user; /data holds saved configurations and run packs, /app is writable for the tests.
 RUN useradd --create-home --uid 10001 synthforge \
     && mkdir -p /data/configs /data/runs \
