@@ -1,9 +1,14 @@
 """API mode: single requests, one batch call and response-contract cases. Each body is treated as one row.
 
+Single requests follow the quality mix and the profile as dataset rows do: a counted rule adds that many invalid requests
+to the valid ones; a weighted or percentage rule, or a profile with no defect rules, turns some valid requests invalid,
+within the bad percentage. In the batch and the response cases every named rule is counted (one row if no count).
+
 Case ids: API-001.., BATCH-01#<index>, RSP-001... Each body carries only its schema fields plus the internal tag _case_id. Clean bodies come from the generator; the request entity needs
 layout(config)[request] bodies (singles first, then batch items), the response entity layout(config)[response].
 """
 import copy
+from collections import Counter
 from dataclasses import dataclass, field
 
 from .. import engine
@@ -22,6 +27,7 @@ class ApiResult:
     ledger: list
     shortfalls: list
     batches: list = field(default_factory=list)  # oversize batches: {case_id, endpoint, items, expected_status, ...}
+    applied_rules: list = field(default_factory=list)  # every rule planned, profile ones included (for the manifest)
 
 
 def _groups(config) -> dict:
@@ -35,10 +41,32 @@ def _groups(config) -> dict:
             "special": [d for d in config.defects if d.defect_id in SPECIAL]}
 
 
+def counted(rule) -> int | None:
+    """Rows a rule asks for by number (count or record positions), or None if it shares a budget."""
+    if rule.count is not None:
+        return rule.count
+    if rule.record_positions:
+        return len(rule.record_positions)
+    return None
+
+
+def _as_counted(rules) -> list:
+    """Batch items and response cases are listed one by one: a rule with no count stands for one."""
+    out = []
+    for rule in rules:
+        if counted(rule) is None:
+            rule = copy.copy(rule)
+            rule.count, rule.percentage, rule.weight = 1, None, None
+        out.append(rule)
+    return out
+
+
 def _sizes(config) -> dict:
     api = config.raw["api"]
     groups = _groups(config)
-    invalid = {name: sum(d.count or 1 for d in rules) for name, rules in groups.items() if name != "special"}
+    invalid = {"single": sum(counted(d) or 0 for d in groups["single"]),
+               "batch": sum(counted(d) for d in _as_counted(groups["batch"])),
+               "response": sum(counted(d) for d in _as_counted(groups["response"]))}
     return {"single": api.get("valid_cases", 0) + invalid["single"],
             "batch": api.get("batch", {}).get("valid_items", 0) + invalid["batch"],
             "response": api.get("response_contract_cases", {}).get("valid", 0) + invalid["response"]}
@@ -75,19 +103,29 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
         ("response", response, rows[response][: sizes["response"]], f"response contract: "
          f"{''.join(w.title() for w in response.split('_'))}", lambda i: f"RSP-{i + 1:03d}"),
     )
-    cases, ledger, shortfalls = [], [], []
+    cases, ledger, shortfalls, applied = [], [], [], []
     for group, entity, bodies, where, case_id in parts:
         if not bodies:
             continue
         part = copy.copy(config)
-        part.defects, part.boundary_cases = groups[group], []
         part.formats = ["json"]  # bodies are JSON, whatever the outcome sheet is written as
         part.seed = f"{config.seed}:{group}"
-        part.quality_mix = {}
         part_rows = {entity: bodies}
-        if part.defects:
-            plan = engine.make_plan(schema, part, catalog, part_rows, {})
+        if group == "single":
+            # Like dataset rows: the quality mix and the profile apply. As in dataset mode, the profile picks the
+            # defects only when the config names none at all (a config naming only a replay or a response rule
+            # leaves the single requests clean).
+            part.defects, part.boundary_cases, part_profile = groups[group], [], profile
+            planned = bool(part.defects) or (not config.defects and not config.boundary_cases
+                                             and bool(profile.get("suggested_defects")))
+        else:
+            part.defects, part.boundary_cases, part_profile = _as_counted(groups[group]), [], {}
+            part.quality_mix = {}
+            planned = bool(part.defects)
+        if planned:
+            plan = engine.make_plan(schema, part, catalog, part_rows, part_profile)
             result = engine.inject(schema, part, catalog, part_rows, plan, pack_id=pack_id or config.config_id)
+            applied += [{**r, "group": group} for r in result.report["applied_rules"]]
             shortfalls += [Shortfall(**s) for s in result.report["shortfalls"]]
             out, entries = result.rows[entity], result.ledger
         else:
@@ -121,7 +159,11 @@ def run(schema, config, catalog: dict, rows: dict, profile: dict, pack_id: str |
         _special(groups["special"], config, request, cases, ledger, shortfalls, batches, batch_endpoint)
     for number, entry in enumerate(ledger, 1):
         entry.ledger_id = f"L{number:04d}"
-    return ApiResult(cases, ledger, shortfalls, batches)
+    made = Counter(e.config_rule_id for e in ledger)
+    applied += [{"id": r.id, "defect_id": r.defect_id, "entity": request, "class": "bad",
+                 "requested_rows": r.count if r.count is not None else 1, "actual_rows": made[r.id], "how": "count",
+                 "group": "special"} for r in groups["special"]]
+    return ApiResult(cases, ledger, shortfalls, batches, applied)
 
 
 def _special(rules, config, request, cases, ledger, shortfalls, batches, batch_endpoint) -> None:
