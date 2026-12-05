@@ -1,0 +1,110 @@
+"""Runner (module 3): plan -> generate -> inject -> write -> manifest -> (validate).
+
+Stage functions (build-plan agreement 5). Real modules plug in through `Stages`;
+until they land, stand-ins from `runner.standins` are used.
+
+  make_plan(schema, config) -> plan                                         (person 2)
+  generate(schema, config, entity_name) -> Iterable[row dict]               (person 1)
+  inject(schema, config, plan, entity_name, rows) -> (Iterable[row], list)  (person 2)
+        the list receives ledger rows (dicts, LEDGER_COLUMNS) as rows are consumed
+  validate(pack_root) -> results dict | None                                (person 4)
+
+Streaming: rows are never collected. Generation and injection are seeded, so for each
+extra output format the entity is regenerated instead of held in memory; the ledger is
+taken from the first pass only.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping
+
+from synthforge.pack import PackLayout, build_manifest, write_ledger, write_manifest, write_zip
+from synthforge.writers import ENTITY_WRITERS, SCHEMA_WRITERS, FileInfo, entity_order, write_entity, write_sql
+
+from . import standins
+
+
+@dataclass
+class Stages:
+    make_plan: Callable[[Mapping, Mapping], Any] = standins.make_plan
+    generate: Callable[[Mapping, Mapping, str], Iterable[dict]] = standins.generate
+    inject: Callable[..., tuple[Iterable[dict], list]] = standins.inject
+    validate: Callable[[Path], Mapping[str, Any] | None] | None = None
+
+
+@dataclass
+class RunResult:
+    pack_root: Path
+    manifest: dict
+    files: list[FileInfo]
+    ledger_rows: int
+    skipped_formats: list[str] = field(default_factory=list)
+    zip_path: Path | None = None
+
+
+def output_formats(config: Mapping[str, Any]) -> list[str]:
+    outputs = config.get("outputs") or {}
+    formats = outputs.get("formats") if isinstance(outputs, Mapping) else None
+    return list(formats or config.get("formats") or ["csv", "json"])
+
+
+def run(schema: Mapping[str, Any], config: Mapping[str, Any], out_dir: Path,
+        stages: Stages | None = None, make_zip: bool = False,
+        progress: Callable[[str], None] | None = None) -> RunResult:
+    stages = stages or Stages()
+    note = progress or (lambda _msg: None)
+    layout = PackLayout(Path(out_dir))
+    layout.write_inputs(schema, config)
+    plan = stages.make_plan(schema, config)
+    entities = {e["name"]: e for e in schema.get("entities", [])}
+    order = entity_order(schema)
+
+    formats = output_formats(config)
+    supported = [f for f in formats if f in ENTITY_WRITERS or f in SCHEMA_WRITERS]
+    skipped = [f for f in formats if f not in supported]
+
+    ledger: list[dict] = []
+    counts: dict[str, int] = {}
+    files: list[FileInfo] = []
+    first_pass_done: set[str] = set()
+
+    def rows_for(name: str) -> Iterable[dict]:
+        sink: list = ledger if name not in first_pass_done else []
+        first_pass_done.add(name)
+        rows, ledger_out = stages.inject(schema, config, plan, name,
+                                         stages.generate(schema, config, name))
+        for row in rows:
+            yield row
+        if sink is ledger:
+            ledger.extend(ledger_out)
+
+    for fmt in supported:
+        note(f"writing {fmt}")
+        if fmt in SCHEMA_WRITERS:
+            files.append(write_sql(layout.sql_path(schema.get("schema_id", "data")), schema, rows_for))
+            continue
+        for name in order:
+            info = write_entity(fmt, layout.data_path(fmt, name), entities[name], rows_for(name))
+            counts.setdefault(name, info["records"])
+            files.append(info)
+
+    files.append(write_ledger(layout.ledger_path, ledger, pack_id=str(config.get("config_id", ""))))
+    manifest = build_manifest(layout=layout, schema=schema, config=config, files=files,
+                              record_counts={n: counts.get(n, 0) for n in order},
+                              applied_rules=getattr(plan, "applied_rules", None)
+                              or (plan.get("applied_rules") if isinstance(plan, Mapping) else None))
+    if skipped:
+        manifest["skipped_formats"] = skipped
+    write_manifest(layout.manifest_path, manifest)
+
+    if stages.validate is not None:
+        note("validating")
+        results = stages.validate(layout.root)
+        if results is not None:
+            manifest["results"] = results
+            write_manifest(layout.manifest_path, manifest)
+
+    zip_path = write_zip(layout.root, layout.root.parent / f"{layout.root.name}.zip") if make_zip else None
+    return RunResult(layout.root, manifest, files, len(ledger), skipped, zip_path)
