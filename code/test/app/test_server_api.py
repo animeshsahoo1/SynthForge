@@ -461,3 +461,25 @@ def test_form_run_with_pairs_and_bad_inputs_passes_and_adds_rows(client):
     assert more["summary"]["status"] == "PASS", more["problems"]
     assert more["summary"]["missed_defects"] == 0
     assert more["summary"]["ledger_entries"] > plain["summary"]["ledger_entries"]
+
+
+def test_api_rows_the_ui_counts_match_the_rows_in_the_run(tmp_path):
+    """A counted rule adds requests, a percentage rule adds none, a boundary case adds one valid request."""
+    from synthforge.api.samples import base_config, sample_schema
+    from synthforge.api.scenario import build_config, scenario_from_config, volumes
+    from synthforge.planner import default_stages
+    from synthforge.runner import run
+    from synthforge.validate import validate
+
+    schema, base = sample_schema("api"), base_config("api")
+    request = schema["entities"][0]["name"]
+    field = next(f["name"] for f in schema["entities"][0]["fields"] if f["type"] == "integer")
+    scenario = scenario_from_config(base, schema)
+    scenario["defects"] += [{"id": "B1", "defectId": "BOUNDARY_VALUE", "entity": request, "field": field},
+                            {"id": "P1", "defectId": "NULL_VALUE", "entity": request, "field": field, "pct": 5}]
+    cfg = build_config(base, schema, scenario)
+    shown = sum(volumes(schema, cfg).values())
+    result = run(schema, cfg, tmp_path / "pack", default_stages(validate=lambda root: validate(root, schema, cfg)))
+    summary = result.manifest["results"]["summary"]
+    assert summary["status"] == "PASS", summary
+    assert summary["total_records"] == shown

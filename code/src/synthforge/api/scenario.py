@@ -62,16 +62,32 @@ def main_entity(schema: Mapping, config: Mapping) -> str:
     return entities[0]["name"]
 
 
+def _api_edges(schema: Mapping, config: Mapping) -> int:
+    """Boundary cases on the request entity: each is one more request, valid, expected 201."""
+    request = schema["entities"][0]["name"]
+    return sum((b.get("target") or {}).get("entity", request) == request for b in config.get("boundary_cases", []))
+
+
 def api_counts(schema: Mapping, config: Mapping) -> tuple[dict[str, int], dict[str, int]]:
-    """API mode: (valid cases, invalid cases) per entity. The UI shows their sum as the number of rows."""
+    """API mode: (valid cases, invalid cases) per entity. The UI shows their sum as the number of rows.
+
+    A rule with a count (or record positions) adds that many invalid requests; a weighted or percentage rule turns
+    valid requests invalid and adds none. In a batch or a response case a rule with no count stands for one row.
+    """
     api = config.get("api") or {}
     request, response = schema["entities"][0]["name"], schema["entities"][-1]["name"]
     answered = set((api.get("response_contract_cases") or {}).get("invalid_from", []))
+    batch = set((api.get("batch") or {}).get("invalid_items_from", []))
     invalid = {request: 0, response: 0}
     for d in config.get("defects", []):
-        side = response if d["id"] in answered or d["defect_id"] == "RESPONSE_CONTRACT_BREAK" else request
-        invalid[side] += int(d.get("count") or 1)
-    valid = {request: int(api.get("valid_cases", 0)) + int((api.get("batch") or {}).get("valid_items", 0)),
+        if d["defect_id"] == "BATCH_SIZE_VIOLATION":   # an oversize batch call, not rows
+            continue
+        named = d.get("count") if d.get("count") is not None else len(d.get("record_positions") or []) or None
+        if d["id"] in answered or d["defect_id"] == "RESPONSE_CONTRACT_BREAK":
+            invalid[response] += named or 1
+        else:
+            invalid[request] += named or (1 if d["id"] in batch else 0)
+    valid = {request: int(api.get("valid_cases", 0)) + int((api.get("batch") or {}).get("valid_items", 0)) + _api_edges(schema, config),
              response: int((api.get("response_contract_cases") or {}).get("valid", 0))}
     if request == response:  # one entity plays both parts
         valid, invalid = {request: sum(valid.values())}, {request: invalid[request]}
@@ -205,7 +221,7 @@ def build_config(base: Mapping, schema: Mapping, scenario: Mapping) -> dict:
         request, response = schema["entities"][0]["name"], schema["entities"][-1]["name"]
         batch_valid = int((api.get("batch") or {}).get("valid_items", 0))
         if request in changed:
-            api["valid_cases"] = changed[request] - invalid[request] - batch_valid
+            api["valid_cases"] = changed[request] - invalid[request] - batch_valid - _api_edges(schema, cfg)
         if response in changed and response != request:
             api.setdefault("response_contract_cases", {})["valid"] = changed[response] - invalid[response]
 

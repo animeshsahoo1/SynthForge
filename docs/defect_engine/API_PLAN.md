@@ -45,10 +45,10 @@ rather than adding new ones, so `valid_cases` plus the counted defects is still 
 | 21 Run script, tests, docs | done | handovers/PHASE_21.md |
 
 ## Depends on others
-- UI (`api/scenario.py` `api_counts`): counts a rule without `count` as one extra request; since phase 17 only counted rules add requests.
+- UI (`api/scenario.py` `api_counts`): done. Only counted rules add requests; batch and response rules without a count stand for one.
 - Runner (`runner/modes.py`): build the manifest's `applied_rules` from `ApiResult.applied_rules` (phase 17), so profile rules appear.
 - Runner and validator: a config without a batch or response-contract section fails validation (files missing).
 - Runner and validator: a whole-batch call with a request-level fault (malformed JSON, content type, missing header), written like `batch_request_oversize.json`. Until then the engine refuses these on batch items (phase 20).
 - Module 4: `RESPONSE_CONTRACT_BREAK` variant `derived_mismatch` waits for the derived rule types.
 - Boundary pairs for API requests, and email or URL values at max length, come with `arpit/webform` (phases 13 and 14) once it is in main.
-- UI (`api/scenario.py` `api_counts`): each request boundary case adds one valid request (phase 18).
+- UI (`api/scenario.py` `api_counts`): done. Each request boundary case adds one valid request (phase 18).
