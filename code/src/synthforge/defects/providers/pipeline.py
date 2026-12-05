@@ -104,6 +104,8 @@ def run(schema, config, catalog: dict, events: list, profile: dict, new_event=No
         stream, config.defects, catalog, drift_target(first_drift)[0] if first_drift else None,
         lambda rule_id: ctx.rng("target", rule_id), config.anomaly_checks)
     shortfalls += refused
+    config.boundary_cases, refused = targets.boundaries(stream, config.boundary_cases, schema.rules)
+    shortfalls += refused
     delivery = [r for r in config.defects if _is_delivery(r)]
     row_rules = [r for r in config.defects if not _is_delivery(r)]
 
@@ -157,14 +159,15 @@ def run(schema, config, catalog: dict, events: list, profile: dict, new_event=No
 
 
 def _row_defects(schema: Schema, config, catalog, stream, row_rules, profile):
-    """The shared value and rule defects, restricted to delivered, untouched events of the listed batches."""
-    if not row_rules:
+    """The shared value and rule defects and the boundary cases, on delivered, untouched events of the listed
+    batches."""
+    if not row_rules and not config.boundary_cases:
         return [], []
     name = stream.entity.name
     flat = [row for n, batch in enumerate(stream.batches) if n not in stream.missing for row in batch]
     batch_of = {id(row): n for n, batch in enumerate(stream.batches) for row in batch}
     part = copy.copy(config)
-    part.defects, part.boundary_cases = row_rules, []
+    part.defects = row_rules
     ctx = engine._context(schema, part, catalog, {})
     ctx.rows = {name: flat}
     ctx.originals = {name: list(flat)}
@@ -178,7 +181,8 @@ def _row_defects(schema: Schema, config, catalog, stream, row_rules, profile):
             supported.append(rule)
     part.defects = supported
     allocation = allocate(schema, part, profile, catalog, ctx.rows)
-    allowed = {r.id: set(r.target["batches"]) if "batches" in r.target else None for r in supported}
+    allowed = {r.id: set(r.target["batches"]) if "batches" in r.target else None
+               for r in supported + part.boundary_cases}
 
     def eligible(context, planned, row):
         batches = allowed[planned.rule_id]

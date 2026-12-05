@@ -114,6 +114,32 @@ class _State:
         return rng.choice(_preferred(free, near))
 
 
+def boundaries(stream, cases: list, schema_rules: list) -> tuple:
+    """(boundary cases that can be planted on single events, shortfalls).
+
+    A boundary event stays where it was delivered, so nothing may change when it happened or how it was delivered.
+    An edge of a rule between the two times is reached by moving the arrival time.
+    """
+    fixed = {stream.event_time, stream.checkpoint, stream.version}
+    accepted, shortfalls = [], []
+    for case in cases:
+        try:
+            entity = case.target.get("entity", stream.entity.name)
+            if entity != stream.entity.name:
+                raise _Refused(f"boundary cases apply to the stream's events ({stream.entity.name}) only")
+            target = {**_listed(case, "batches", len(stream.batches)), "entity": entity}
+            rule_id = target.get("rule") or case.params.get("rule")
+            rule = next((r for r in schema_rules if r["rule_id"] == rule_id), None)
+            if rule and "field" not in target and stream.ingest_time in (rule.get("left"), rule.get("right")):
+                target["field"] = stream.ingest_time
+            if target.get("field") in fixed:
+                raise _Refused(f"a value on {target['field']} would move the event or change how it was delivered")
+            accepted.append(dataclasses.replace(case, target=target))
+        except _Refused as reason:
+            shortfalls.append(Shortfall(case.id, case.defect_id, 1, 0, str(reason)))
+    return accepted, shortfalls
+
+
 def check(stream, rules: list, catalog: dict, next_entity, rng_for, anomaly_checks=()) -> tuple:
     """(rules that can be applied, shortfalls, checks the config would need).
 
