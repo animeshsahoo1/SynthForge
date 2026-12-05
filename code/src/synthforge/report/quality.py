@@ -7,7 +7,7 @@ def build_report(schema, config, data, findings, ledger, files, problems,
                  rows, missed, unexplained):
     """rows are the ledger rows that expect a finding."""
     failures = [f for f in findings if not f.flag]
-    bad_rows = {(f.entity, f.record_position) for f in failures}
+    bad_rows = {(f.entity, f.record_position) for f in failures if f.record_position}
     bad_per_entity = Counter(entity for entity, _ in bad_rows)
     total = sum(map(len, data.values()))
     expected = Counter((r["entity"], r["expected_check"]) for r in rows)
@@ -35,7 +35,7 @@ def build_report(schema, config, data, findings, ledger, files, problems,
             {"entity": e, "records": len(r),
              "detected_bad_rows": bad_per_entity[e],
              "flagged_anomaly_rows": len({f.record_position for f in findings
-                                          if f.flag and f.entity == e}),
+                                          if f.flag and f.record_position and f.entity == e}),
              "validity_rate": round(1 - bad_per_entity[e] / len(r), 4) if r else 1.0}
             for e, r in data.items()
         ],

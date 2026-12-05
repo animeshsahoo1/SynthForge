@@ -37,7 +37,7 @@ def prepare(samples, tmp_path, pack):
     return (out, samples / config["schema"]["path"], config), pack_dir
 
 
-@pytest.mark.parametrize("pack", ["P01", "P02", "P05"])
+@pytest.mark.parametrize("pack", ["P01", "P02", "P03", "P04", "P05"])
 def test_sample_pack_reconciles(samples, tmp_path, pack):
     arguments, pack_dir = prepare(samples, tmp_path, pack)
     report = validate(*arguments)
@@ -50,8 +50,9 @@ def test_sample_pack_reconciles(samples, tmp_path, pack):
         assert report["summary"][key] == reference["summary"][key]
 
 
-def test_p02_matches_expected_results(samples, tmp_path):
-    arguments, pack_dir = prepare(samples, tmp_path, "P02")
+@pytest.mark.parametrize("pack", ["P02", "P03", "P04"])
+def test_matches_expected_results(samples, tmp_path, pack):
+    arguments, pack_dir = prepare(samples, tmp_path, pack)
     report = validate(*arguments)
     expected = json.loads((pack_dir / "expected_results.json").read_text())
     counts = {(c["entity"], c["check"]): c["actual"] for c in report["checks"]}

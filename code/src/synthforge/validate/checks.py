@@ -206,11 +206,16 @@ def _fingerprint(record, ignored):
                       sort_keys=True, default=str)
 
 
-def validate_records(schema, data, typed, anomaly_checks=()):
-    """All findings for {entity: records}."""
+def validate_records(schema, data, typed, anomaly_checks=(), refs=None, variants=None):
+    """All findings for {entity: records}.
+
+    refs overrides the record references ({entity: [ref]}), for example API case
+    ids. variants maps another schema version to its fields (pipeline drift).
+    """
     entities = {e["name"]: e for e in schema["entities"]}
     relationships = {r["relationship_id"]: r for r in schema.get("relationships", [])}
-    findings, refs, skipped, bad_fields = [], {}, set(), {}
+    findings, skipped, bad_fields = [], set(), {}
+    given, refs = refs or {}, {}
 
     def add(entity, index, check, field=None, value=None, flag=False):
         findings.append(Finding(
@@ -230,8 +235,10 @@ def validate_records(schema, data, typed, anomaly_checks=()):
             continue
         primary = entity.get("primary_key", [])
         ignored = set(entity.get("stream", {}).get("delivery_fields", []))
-        refs[name] = ["|".join(str(r.get(k, "")) for k in primary) or str(i + 1)
-                      for i, r in enumerate(records)]
+        refs[name] = given.get(name) or [
+            "|".join(str(r.get(k, "")) for k in primary) or str(i + 1)
+            for i, r in enumerate(records)]
+        version_field = entity.get("stream", {}).get("schema_version_field")
         copies, keys = set(), set()
         unique = {f["name"]: set() for f in entity["fields"]
                   if f.get("unique") and [f["name"]] != primary}
@@ -248,8 +255,14 @@ def validate_records(schema, data, typed, anomaly_checks=()):
                 skipped.add((name, index))
                 continue
             keys.add(key)
-            problems = []
-            _check_record(entity["fields"], record, typed, problems)
+            problems, fields = [], entity["fields"]
+            version = record.get(version_field) if version_field else None
+            if isinstance(version, str) and version != schema.get("schema_version"):
+                # Report the drift once, then check against that version if known.
+                add(name, index, "schema_conformance", version_field, version)
+                fields = (variants or {}).get(version)
+            if fields is not None:
+                _check_record(fields, record, typed, problems)
             for path, check, value in problems:
                 add(name, index, check, path, value)
             failed = {p[0] for p in problems}
@@ -313,7 +326,8 @@ def validate_records(schema, data, typed, anomaly_checks=()):
             if not rule_functions.check(rule, record, children, scale):
                 findings.append(Finding(
                     name, refs[name][index], index + 1, f"rule:{rule['rule_id']}",
-                    rule.get("target") or rule.get("field") or rule.get("left")))
+                    rule.get("target") or rule.get("field") or rule.get("left")
+                    or rule.get("end")))
                 broken.append((name, index))
         # A sum over lines that break a rule is skipped too (rules run in schema order).
         invalid_rows.update(broken)

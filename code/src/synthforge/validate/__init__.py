@@ -8,7 +8,9 @@ from pathlib import Path
 from synthforge import rules as rule_functions
 from synthforge.report import build_report, to_markdown
 
+from .api import validate_api
 from .checks import Finding, canonical_record, validate_records
+from .pipeline import validate_pipeline
 from .readers import FORMATS, TYPED_FORMATS, read_format
 from .reconcile import expected_rows, load_ledger, reconcile
 
@@ -36,6 +38,8 @@ def _check_manifest(out_dir, manifest, data, problems):
             problems.append(f"{entity}: manifest says {count} records, files hold {found}")
     for item in manifest.get("outputs", []):
         relative = item["path"].removeprefix("output/")
+        if relative.startswith("quality_report."):
+            continue
         path = out_dir / relative
         if not path.is_file():
             problems.append(f"missing file listed in manifest: {relative}")
@@ -77,27 +81,10 @@ def _compare_formats(entities, results, problems):
                     f"values differ between {primary} and {name}: {entity} record {position}")
 
 
-def validate(out_dir, schema, config=None, write=True):
-    """Re-read the files in out_dir, check them and reconcile with the ledger.
-
-    schema and config are dicts or JSON paths. With write=True this writes
-    quality_report.json / .md and fills the manifest's ``results``.
-    Dataset mode only: pipeline and API layouts are not handled yet.
-    """
-    out_dir = Path(out_dir)
-    schema, config = _load(schema), _load(config)
+def _validate_dataset(out_dir, schema, config):
+    """One folder per format under data/; returns (data, findings, files, problems)."""
     entities = {e["name"]: e for e in schema["entities"]}
     problems, files, results = [], [], {}
-
-    relationships = {r["relationship_id"] for r in schema.get("relationships", [])}
-    usable = []
-    for rule in schema.get("rules", []):
-        reason = rule_functions.definition_problem(rule, relationships)
-        if reason:
-            problems.append(f"{rule.get('rule_id')} not checked, {reason}")
-        else:
-            usable.append(rule)
-    checked = {**schema, "rules": usable}
 
     data_dir = out_dir / "data"
     if data_dir.is_dir():
@@ -113,7 +100,7 @@ def validate(out_dir, schema, config=None, write=True):
         problems.extend(f"cannot read data/{name}/{f['file']}: {f['error']}"
                         for f in read if not f["parsed_ok"])
         if data:
-            findings = validate_records(checked, data, name in TYPED_FORMATS,
+            findings = validate_records(schema, data, name in TYPED_FORMATS,
                                         config.get("anomaly_checks", []))
             results[name] = (data, findings)
 
@@ -125,6 +112,70 @@ def validate(out_dir, schema, config=None, write=True):
     else:
         data, findings = {}, []
         problems.append("no readable data files under data/<format>/")
+
+    return data, findings, files, problems
+
+
+def _mode(out_dir, config):
+    if config.get("mode") in ("api", "pipeline"):
+        return config["mode"]
+    if (out_dir / "data" / "_checkpoints.jsonl").is_file():
+        return "pipeline"
+    if (out_dir / "data" / "requests.jsonl").is_file():
+        return "api"
+    return "dataset"
+
+
+def _drift_schemas(source, config, drift_schemas):
+    """Other schema versions a stream may switch to.
+
+    Without drift_schemas, the file named by a SCHEMA_DRIFT setting is looked up
+    next to the base schema file.
+    """
+    if drift_schemas:
+        return [_load(s) for s in drift_schemas]
+    if source is None or isinstance(source, dict):
+        return []
+    paths = [Path(source).parent / Path(d["params"]["to_schema"]).name
+             for d in config.get("defects", []) if "to_schema" in d.get("params", {})]
+    return [_load(p) for p in paths if p.is_file()]
+
+
+def validate(out_dir, schema, config=None, write=True, drift_schemas=()):
+    """Re-read the files in out_dir, check them and reconcile with the ledger.
+
+    schema and config are dicts or JSON paths. The mode (dataset, api, pipeline)
+    comes from the config, else from the folder layout. drift_schemas lists the
+    other schema versions of a pipeline. With write=True this writes
+    quality_report.json / .md and fills the manifest's ``results``.
+    """
+    out_dir = Path(out_dir)
+    schema_source = schema
+    schema, config = _load(schema), _load(config)
+    entities = {e["name"]: e for e in schema["entities"]}
+    problems = []
+
+    relationships = {r["relationship_id"] for r in schema.get("relationships", [])}
+    usable = []
+    for rule in schema.get("rules", []):
+        reason = rule_functions.definition_problem(rule, relationships)
+        if reason:
+            problems.append(f"{rule.get('rule_id')} not checked, {reason}")
+        else:
+            usable.append(rule)
+    checked = {**schema, "rules": usable}
+
+    mode = _mode(out_dir, config)
+    if mode == "api":
+        data, findings, files, found = validate_api(out_dir / "data", checked)
+    elif mode == "pipeline":
+        data, findings, files, found = validate_pipeline(
+            out_dir / "data", checked, config,
+            _drift_schemas(schema_source, config, drift_schemas))
+    else:
+        data, findings, files, found = _validate_dataset(out_dir, checked, config)
+    problems.extend(found)
+    data = {name: data[name] for name in entities if name in data}
 
     manifest_path = out_dir / "manifest.json"
     manifest = _apply_manifest(manifest_path, out_dir, data, problems)
