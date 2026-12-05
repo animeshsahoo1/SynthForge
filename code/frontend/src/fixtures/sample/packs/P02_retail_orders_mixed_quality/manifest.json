@@ -1,0 +1,360 @@
+{
+  "manifest_version": "1.0",
+  "pack_id": "P02_retail_orders_mixed_quality",
+  "config_id": "P02-retail-orders-mixed-quality",
+  "config_file": "input/generation_config.json",
+  "config_sha256": "e0c4de48755b04f7876d05ee7b0da37b55bef529ae7d70150233b5f53d309156",
+  "schema": {
+    "schema_id": "retail_orders",
+    "schema_version": "1.0.0",
+    "file": "01_schemas/relational_etl/retail_orders.canonical.json",
+    "sha256": "89a2ad9d27b85294a4d1d9682a32065dcd7c32273c7f34b79de1489d7bcda40c"
+  },
+  "seed": 20261125,
+  "profile": "mixed_quality",
+  "generator": {
+    "name": "synthforge-reference-sample-builder",
+    "version": "1.0.0"
+  },
+  "generated_at": "2026-11-25T10:00:00Z",
+  "record_counts": {
+    "suppliers": 6,
+    "products": 20,
+    "customers": 40,
+    "loyalty_accounts": 23,
+    "orders": 80,
+    "order_items": 195
+  },
+  "applied_rules": [
+    {
+      "id": "D05",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "products",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D06",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "products",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D01",
+      "defect_id": "NULL_VALUE",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D02",
+      "defect_id": "INVALID_TYPE",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D03",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D04",
+      "defect_id": "DUPLICATE_RECORD",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D07",
+      "defect_id": "BLANK_VALUE",
+      "entity": "loyalty_accounts",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D08",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "loyalty_accounts",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D09",
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "D11",
+      "defect_id": "MALFORMED_DATE",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "weight 1"
+    },
+    {
+      "id": "D12",
+      "defect_id": "INVALID_ENUM",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D13",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D14",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D15",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D10",
+      "defect_id": "ORPHAN_RECORD",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count 1 parent(s)"
+    },
+    {
+      "id": "D16",
+      "defect_id": "INVALID_TYPE",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "record_positions"
+    },
+    {
+      "id": "D17",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 4,
+      "how": "percentage"
+    },
+    {
+      "id": "D18",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 5,
+      "how": "weight 2"
+    },
+    {
+      "id": "D19",
+      "defect_id": "DUPLICATE_KEY",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "weight 1"
+    },
+    {
+      "id": "D20",
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "weight 1"
+    },
+    {
+      "id": "A01",
+      "defect_id": "VALUE_OUTLIER",
+      "entity": "order_items",
+      "class": "anomaly",
+      "requested_rows": 4,
+      "how": "weight 1"
+    }
+  ],
+  "expected_quality": {
+    "validity_rate": {
+      "suppliers": 1.0,
+      "products": 0.9,
+      "customers": 0.9,
+      "loyalty_accounts": 0.913,
+      "orders": 0.875,
+      "order_items": 0.9231
+    },
+    "deliberate_findings": 37
+  },
+  "results": {
+    "status": "PASS",
+    "validity_rate": 0.9093,
+    "findings": 37
+  },
+  "outputs": [
+    {
+      "file_id": "F001",
+      "path": "output/data/csv/suppliers.csv",
+      "format": "csv",
+      "entity": "suppliers",
+      "records": 6,
+      "bytes": 355,
+      "sha256": "620960d23a3a4665f44622437755d75754a360992f878565e77020dd003f1fe7"
+    },
+    {
+      "file_id": "F002",
+      "path": "output/data/csv/products.csv",
+      "format": "csv",
+      "entity": "products",
+      "records": 20,
+      "bytes": 1046,
+      "sha256": "a477ff906b6c1b45a9de26b13fb00eed299eeb4f44da6d6c8eb96af485a5ca5b"
+    },
+    {
+      "file_id": "F003",
+      "path": "output/data/csv/customers.csv",
+      "format": "csv",
+      "entity": "customers",
+      "records": 40,
+      "bytes": 4319,
+      "sha256": "e34f78d624a6667aa786d7c077e15322f2c3f64025ba9af891a6066bd226cd2d"
+    },
+    {
+      "file_id": "F004",
+      "path": "output/data/csv/loyalty_accounts.csv",
+      "format": "csv",
+      "entity": "loyalty_accounts",
+      "records": 23,
+      "bytes": 1697,
+      "sha256": "00c56d7dbf3a412ba28127857dc0e64dd99c20806991d52c6d0d754660f3487e"
+    },
+    {
+      "file_id": "F005",
+      "path": "output/data/csv/orders.csv",
+      "format": "csv",
+      "entity": "orders",
+      "records": 80,
+      "bytes": 9018,
+      "sha256": "b603664148daec6295f47d811cd1d9c9135c5e9b3b5be93403717f61f9b22636"
+    },
+    {
+      "file_id": "F006",
+      "path": "output/data/csv/order_items.csv",
+      "format": "csv",
+      "entity": "order_items",
+      "records": 195,
+      "bytes": 12191,
+      "sha256": "aa8e4ee71a92514edb8b64afe4d1318340181aeab2afb3ea4ec780bfd45db1d0"
+    },
+    {
+      "file_id": "F007",
+      "path": "output/data/json/suppliers.json",
+      "format": "json",
+      "entity": "suppliers",
+      "records": 6,
+      "bytes": 885,
+      "sha256": "d94acf93df1d1b1b293fef97689fa529778f0590880491ea394c0eb780804a34"
+    },
+    {
+      "file_id": "F008",
+      "path": "output/data/json/products.json",
+      "format": "json",
+      "entity": "products",
+      "records": 20,
+      "bytes": 3567,
+      "sha256": "663a9d4816daf6f448a1cb7cf00b1c02cdabccc1b73ef67c2fdea46376c760d4"
+    },
+    {
+      "file_id": "F009",
+      "path": "output/data/json/customers.json",
+      "format": "json",
+      "entity": "customers",
+      "records": 40,
+      "bytes": 10209,
+      "sha256": "1fb7d90bacca8ba80bcae481bbe1472435ebe3a332965f907bf0e20f6fe6796b"
+    },
+    {
+      "file_id": "F010",
+      "path": "output/data/json/loyalty_accounts.json",
+      "format": "json",
+      "entity": "loyalty_accounts",
+      "records": 23,
+      "bytes": 4154,
+      "sha256": "7b596ae2aeb16f15152dd3df2535bdc4b9f6ae267691cb466ae0cd737ff0a4cb"
+    },
+    {
+      "file_id": "F011",
+      "path": "output/data/json/orders.json",
+      "format": "json",
+      "entity": "orders",
+      "records": 80,
+      "bytes": 20991,
+      "sha256": "b204ca33d745d6eac25400dd186960d5c3c83ee666dc599579e67ec7d49b9c8c"
+    },
+    {
+      "file_id": "F012",
+      "path": "output/data/json/order_items.json",
+      "format": "json",
+      "entity": "order_items",
+      "records": 195,
+      "bytes": 33914,
+      "sha256": "dc7efc07ffbc7fb18079d630dab6f7a299a3bd45e45adc775bff1f8195f454ba"
+    },
+    {
+      "file_id": "F013",
+      "path": "output/data/xlsx/retail_orders.xlsx",
+      "format": "xlsx",
+      "entity": "all (one sheet per entity)",
+      "records": 364,
+      "bytes": 26545,
+      "sha256": "1739d32ba63bc8653835517050dc4bae502ded3f80bf51c2f46018b4ef604b3a"
+    },
+    {
+      "file_id": "F014",
+      "path": "output/anomaly_ledger.csv",
+      "format": "csv",
+      "entity": "ledger",
+      "records": 38,
+      "bytes": 7130,
+      "sha256": "8bf6dc38f4bd1890dd0d20b8fa99c32389b0edc6a38aa0ef3ad6a72bf8862b3d"
+    },
+    {
+      "file_id": "F015",
+      "path": "output/quality_report.json",
+      "format": "json",
+      "entity": "report",
+      "records": null,
+      "bytes": 12065,
+      "sha256": "6603350434d13d15f245fe5e1247b33fc405d9e4d184fafea26dbd3cad3ce0d5"
+    },
+    {
+      "file_id": "F016",
+      "path": "output/quality_report.md",
+      "format": "markdown",
+      "entity": "report",
+      "records": null,
+      "bytes": 4558,
+      "sha256": "f9e69771b1c0770c778b4e0bb99627579da610aa4173a435f1da41c09ba5c9a8"
+    }
+  ]
+}

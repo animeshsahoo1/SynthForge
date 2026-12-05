@@ -1,0 +1,257 @@
+{
+  "manifest_version": "1.0",
+  "pack_id": "P04_appointments_api_negative",
+  "config_id": "P04-appointments-api-negative",
+  "config_file": "input/generation_config.json",
+  "config_sha256": "c9a1befdf753d8055e4cd8d4ffff92e89bd03ccb5f55e4d69b3ce8b2d232baca",
+  "schema": {
+    "schema_id": "service_appointments_api",
+    "schema_version": "1.0.0",
+    "file": "01_schemas/api_contract/appointments.canonical.json",
+    "sha256": "02437d3d7bfe6f61889b5e8f7b293024393481f16abe4e2cedadd9ecbfc5fc35"
+  },
+  "seed": 20261201,
+  "profile": "negative",
+  "generator": {
+    "name": "synthforge-reference-sample-builder",
+    "version": "1.0.0"
+  },
+  "generated_at": "2026-11-25T10:00:00Z",
+  "record_counts": {
+    "appointment_request": 28,
+    "appointment_created": 4
+  },
+  "applied_rules": [
+    {
+      "id": "D01",
+      "defect_id": "MISSING_FIELD",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D02",
+      "defect_id": "NULL_VALUE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D03",
+      "defect_id": "INVALID_TYPE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D04",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D05",
+      "defect_id": "INVALID_ENUM",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D06",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D07",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D08",
+      "defect_id": "MALFORMED_DATE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D09",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D10",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D11",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D12",
+      "defect_id": "INVALID_TYPE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "B01",
+      "defect_id": "INVALID_ENUM",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "B02",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "B03",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "R01",
+      "defect_id": "MISSING_FIELD",
+      "entity": "appointment_created",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "R02",
+      "defect_id": "INVALID_ENUM",
+      "entity": "appointment_created",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    }
+  ],
+  "expected_quality": {
+    "validity_rate": {
+      "appointment_request": 0.4643,
+      "appointment_created": 0.5
+    },
+    "deliberate_findings": 17
+  },
+  "results": {
+    "status": "PASS",
+    "validity_rate": 0.4688,
+    "findings": 17
+  },
+  "outputs": [
+    {
+      "file_id": "F001",
+      "path": "output/data/requests.jsonl",
+      "format": "jsonl",
+      "entity": "appointment_request",
+      "records": 20,
+      "bytes": 9458,
+      "sha256": "516488e83d00c1a0e6b88d99fc3b7fb98bc84c6bb7f57cf661a652821cfb8e4d"
+    },
+    {
+      "file_id": "F002",
+      "path": "output/data/responses.jsonl",
+      "format": "jsonl",
+      "entity": "responses",
+      "records": 20,
+      "bytes": 5144,
+      "sha256": "7a083780bd107842e7e847f2705c3d2be97c35c924075d8f078813e8eaaa9ab2"
+    },
+    {
+      "file_id": "F003",
+      "path": "output/data/batch_request.json",
+      "format": "json",
+      "entity": "batch",
+      "records": 1,
+      "bytes": 3664,
+      "sha256": "eb8a9b6d03dab9a5b05b4db752212a4bccf1936f244080c843260e5b3b4cee8b"
+    },
+    {
+      "file_id": "F004",
+      "path": "output/data/batch_response.json",
+      "format": "json",
+      "entity": "batch",
+      "records": 1,
+      "bytes": 1475,
+      "sha256": "776243a2bc5aa16172d33e1fa47ad569648f90c2f27e42b28b7b1c0e5eece36e"
+    },
+    {
+      "file_id": "F005",
+      "path": "output/data/response_contract_cases.jsonl",
+      "format": "jsonl",
+      "entity": "appointment_created",
+      "records": 4,
+      "bytes": 1346,
+      "sha256": "ec7550ab50efe5e18b1df8460796a678633fa71147a30b71378c7a7d647a83ac"
+    },
+    {
+      "file_id": "F006",
+      "path": "output/data/expected_validation_outcomes.csv",
+      "format": "csv",
+      "entity": "expected outcomes",
+      "records": 32,
+      "bytes": 1977,
+      "sha256": "7298531db1fb4317abf8b96f9249d1c42b081c422c81b59d996b8ce2bbf74b2d"
+    },
+    {
+      "file_id": "F007",
+      "path": "output/anomaly_ledger.csv",
+      "format": "csv",
+      "entity": "ledger",
+      "records": 17,
+      "bytes": 3194,
+      "sha256": "94225dccd653187f15a5e32bd0c96aa61eb46f61317a166ceca91085cc5d62b1"
+    },
+    {
+      "file_id": "F008",
+      "path": "output/quality_report.json",
+      "format": "json",
+      "entity": "report",
+      "records": null,
+      "bytes": 6096,
+      "sha256": "66584c873237c92856fc914ecb61230250c090daadb090e3ce8b918d5ec98e28"
+    },
+    {
+      "file_id": "F009",
+      "path": "output/quality_report.md",
+      "format": "markdown",
+      "entity": "report",
+      "records": null,
+      "bytes": 2825,
+      "sha256": "8b71fae971bb86d82e598f15423fbc478457a70977cf19cbd26d3e307329f634"
+    }
+  ]
+}

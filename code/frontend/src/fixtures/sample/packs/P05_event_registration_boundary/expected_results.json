@@ -1,0 +1,217 @@
+{
+  "expected_results_version": "1.0",
+  "pack_id": "P05_event_registration_boundary",
+  "config_id": "P05-event-registration-boundary",
+  "seed": 20261210,
+  "purpose": "Reference results for input/generation_config.json under the sample conventions (How_To_Use_Data.md, Part C). Compare with output/quality_report.json.",
+  "record_counts": {
+    "registrations": 30
+  },
+  "quality_mix": [
+    {
+      "entity": "registrations",
+      "records": 30,
+      "requested_bad_pct": 30,
+      "generated_bad_rows": 9,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 9,
+      "expected_valid_records": 21
+    }
+  ],
+  "defect_allocation": [
+    {
+      "id": "D01",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D02",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D03",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D04",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D05",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D06",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D07",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D08",
+      "defect_id": "INVALID_ENUM",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D09",
+      "defect_id": "BLANK_VALUE",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "BV01",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV02",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV03",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV04",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV05",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV06",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV07",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV08",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV09",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    }
+  ],
+  "expected_failures_by_check": [
+    {
+      "entity": "registrations",
+      "check": "array_size",
+      "count": 1
+    },
+    {
+      "entity": "registrations",
+      "check": "enum",
+      "count": 1
+    },
+    {
+      "entity": "registrations",
+      "check": "length",
+      "count": 2
+    },
+    {
+      "entity": "registrations",
+      "check": "range",
+      "count": 1
+    },
+    {
+      "entity": "registrations",
+      "check": "required",
+      "count": 1
+    },
+    {
+      "entity": "registrations",
+      "check": "rule:R01",
+      "count": 1
+    },
+    {
+      "entity": "registrations",
+      "check": "rule:R02",
+      "count": 1
+    },
+    {
+      "entity": "registrations",
+      "check": "rule:R03",
+      "count": 1
+    }
+  ],
+  "expected_rule_violations": {
+    "R01": 1,
+    "R02": 1,
+    "R03": 1,
+    "R04": 0
+  },
+  "expected_referential_integrity_violations": {}
+}

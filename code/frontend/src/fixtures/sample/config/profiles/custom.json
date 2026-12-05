@@ -1,0 +1,18 @@
+{
+  "profile_id": "custom",
+  "title": "Custom (template)",
+  "purpose": "Start here to define your own mix.",
+  "quality_mix": {
+    "bad_pct": "<0-100>",
+    "anomaly_pct": "<0-100>",
+    "boundary_valid_pct": "<0-100>"
+  },
+  "suggested_defects": [
+    {
+      "defect_id": "<any id from defect_catalog.json>",
+      "weight": "<number>",
+      "params": {}
+    }
+  ],
+  "notes": "Copy this file, fill in the values, and reference it from a generation config."
+}

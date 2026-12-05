@@ -1,0 +1,236 @@
+{
+  "manifest_version": "1.0",
+  "pack_id": "P05_event_registration_boundary",
+  "config_id": "P05-event-registration-boundary",
+  "config_file": "input/generation_config.json",
+  "config_sha256": "7b0412a4ad52636d6c08952c5504c1a4cd3a344f50f0638450f9b8002662b000",
+  "schema": {
+    "schema_id": "event_registration",
+    "schema_version": "1.0.0",
+    "file": "01_schemas/web_form/event_registration.canonical.json",
+    "sha256": "33739847f335f0c20ca9d04f3c04deec5df72fe6ceb3fe3aab05e36acc2398e8"
+  },
+  "seed": 20261210,
+  "profile": "boundary",
+  "generator": {
+    "name": "synthforge-reference-sample-builder",
+    "version": "1.0.0"
+  },
+  "generated_at": "2026-11-25T10:00:00Z",
+  "record_counts": {
+    "registrations": 30
+  },
+  "applied_rules": [
+    {
+      "id": "D01",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D02",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D03",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D04",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D05",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D06",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D07",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D08",
+      "defect_id": "INVALID_ENUM",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D09",
+      "defect_id": "BLANK_VALUE",
+      "entity": "registrations",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "BV01",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV02",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV03",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV04",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV05",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV06",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV07",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV08",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    },
+    {
+      "id": "BV09",
+      "defect_id": "BOUNDARY_VALUE",
+      "entity": "registrations",
+      "class": "boundary_valid",
+      "requested_rows": 1,
+      "how": "boundary case"
+    }
+  ],
+  "expected_quality": {
+    "validity_rate": {
+      "registrations": 0.7
+    },
+    "deliberate_findings": 9
+  },
+  "results": {
+    "status": "PASS",
+    "validity_rate": 0.7,
+    "findings": 9
+  },
+  "outputs": [
+    {
+      "file_id": "F001",
+      "path": "output/data/csv/registrations.csv",
+      "format": "csv",
+      "entity": "registrations",
+      "records": 30,
+      "bytes": 6575,
+      "sha256": "3f5c7e6e1111d585d2b5c60b1c4a4397805bcf41af1700705040ce606ae82a99"
+    },
+    {
+      "file_id": "F002",
+      "path": "output/data/json/registrations.json",
+      "format": "json",
+      "entity": "registrations",
+      "records": 30,
+      "bytes": 17662,
+      "sha256": "442895449e00d67f3f64585c49d1cca399b59fcc598bb73fd27573d91a2b1287"
+    },
+    {
+      "file_id": "F003",
+      "path": "output/data/xlsx/registrations.xlsx",
+      "format": "xlsx",
+      "entity": "registrations",
+      "records": 30,
+      "bytes": 8137,
+      "sha256": "6349d8b99bc5a1d42a41e23559cbaa252cb8a84d2e1c6f0d6d049fd289b2af89"
+    },
+    {
+      "file_id": "F004",
+      "path": "output/anomaly_ledger.csv",
+      "format": "csv",
+      "entity": "ledger",
+      "records": 18,
+      "bytes": 4292,
+      "sha256": "d4c6eeb436b91e8794b69ed6929fbd4da486d2acfaa9aeca9a5348d433441bbd"
+    },
+    {
+      "file_id": "F005",
+      "path": "output/quality_report.json",
+      "format": "json",
+      "entity": "report",
+      "records": null,
+      "bytes": 4738,
+      "sha256": "63f04b098f25915b9e4cd580ee28ccdcf3cc8f46eb7b13042da1c120ee048a27"
+    },
+    {
+      "file_id": "F006",
+      "path": "output/quality_report.md",
+      "format": "markdown",
+      "entity": "report",
+      "records": null,
+      "bytes": 2505,
+      "sha256": "29814a0e5c5f75dd45747985b9e5531e451d809d8247685e9acdcf0ceee3517c"
+    }
+  ]
+}

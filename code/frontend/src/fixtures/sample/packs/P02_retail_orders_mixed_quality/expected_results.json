@@ -1,0 +1,362 @@
+{
+  "expected_results_version": "1.0",
+  "pack_id": "P02_retail_orders_mixed_quality",
+  "config_id": "P02-retail-orders-mixed-quality",
+  "seed": 20261125,
+  "purpose": "Reference results for input/generation_config.json under the sample conventions (How_To_Use_Data.md, Part C). Compare with output/quality_report.json.",
+  "record_counts": {
+    "suppliers": 6,
+    "products": 20,
+    "customers": 40,
+    "loyalty_accounts": 23,
+    "orders": 80,
+    "order_items": 195
+  },
+  "quality_mix": [
+    {
+      "entity": "suppliers",
+      "records": 6,
+      "requested_bad_pct": 8,
+      "generated_bad_rows": 0,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 6
+    },
+    {
+      "entity": "products",
+      "records": 20,
+      "requested_bad_pct": 8,
+      "generated_bad_rows": 2,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 18
+    },
+    {
+      "entity": "customers",
+      "records": 40,
+      "requested_bad_pct": 10,
+      "generated_bad_rows": 4,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 36
+    },
+    {
+      "entity": "loyalty_accounts",
+      "records": 23,
+      "requested_bad_pct": 8,
+      "generated_bad_rows": 2,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 21
+    },
+    {
+      "entity": "orders",
+      "records": 80,
+      "requested_bad_pct": 12,
+      "generated_bad_rows": 10,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 70
+    },
+    {
+      "entity": "order_items",
+      "records": 195,
+      "requested_bad_pct": 8,
+      "generated_bad_rows": 15,
+      "requested_anomaly_pct": 2,
+      "generated_anomaly_rows": 4,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 180
+    }
+  ],
+  "defect_allocation": [
+    {
+      "id": "D05",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "products",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D06",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "products",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D01",
+      "defect_id": "NULL_VALUE",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D02",
+      "defect_id": "INVALID_TYPE",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D03",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D04",
+      "defect_id": "DUPLICATE_RECORD",
+      "entity": "customers",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D07",
+      "defect_id": "BLANK_VALUE",
+      "entity": "loyalty_accounts",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D08",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "loyalty_accounts",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D09",
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "D11",
+      "defect_id": "MALFORMED_DATE",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "weight 1"
+    },
+    {
+      "id": "D12",
+      "defect_id": "INVALID_ENUM",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D13",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D14",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D15",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "weight 1"
+    },
+    {
+      "id": "D10",
+      "defect_id": "ORPHAN_RECORD",
+      "entity": "orders",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count 1 parent(s)"
+    },
+    {
+      "id": "D16",
+      "defect_id": "INVALID_TYPE",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "record_positions"
+    },
+    {
+      "id": "D17",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 4,
+      "how": "percentage"
+    },
+    {
+      "id": "D18",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 5,
+      "how": "weight 2"
+    },
+    {
+      "id": "D19",
+      "defect_id": "DUPLICATE_KEY",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "weight 1"
+    },
+    {
+      "id": "D20",
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "entity": "order_items",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "weight 1"
+    },
+    {
+      "id": "A01",
+      "defect_id": "VALUE_OUTLIER",
+      "entity": "order_items",
+      "class": "anomaly",
+      "requested_rows": 4,
+      "how": "weight 1"
+    }
+  ],
+  "expected_failures_by_check": [
+    {
+      "entity": "customers",
+      "check": "duplicate_record",
+      "count": 1
+    },
+    {
+      "entity": "customers",
+      "check": "pattern",
+      "count": 1
+    },
+    {
+      "entity": "customers",
+      "check": "required",
+      "count": 1
+    },
+    {
+      "entity": "customers",
+      "check": "type",
+      "count": 1
+    },
+    {
+      "entity": "loyalty_accounts",
+      "check": "range",
+      "count": 1
+    },
+    {
+      "entity": "loyalty_accounts",
+      "check": "required",
+      "count": 1
+    },
+    {
+      "entity": "order_items",
+      "check": "outlier",
+      "count": 4
+    },
+    {
+      "entity": "order_items",
+      "check": "primary_key_unique",
+      "count": 2
+    },
+    {
+      "entity": "order_items",
+      "check": "range",
+      "count": 4
+    },
+    {
+      "entity": "order_items",
+      "check": "referential_integrity",
+      "count": 2
+    },
+    {
+      "entity": "order_items",
+      "check": "rule:R01",
+      "count": 5
+    },
+    {
+      "entity": "order_items",
+      "check": "type",
+      "count": 2
+    },
+    {
+      "entity": "orders",
+      "check": "enum",
+      "count": 1
+    },
+    {
+      "entity": "orders",
+      "check": "referential_integrity",
+      "count": 4
+    },
+    {
+      "entity": "orders",
+      "check": "rule:R02",
+      "count": 1
+    },
+    {
+      "entity": "orders",
+      "check": "rule:R03",
+      "count": 1
+    },
+    {
+      "entity": "orders",
+      "check": "rule:R04",
+      "count": 1
+    },
+    {
+      "entity": "orders",
+      "check": "type",
+      "count": 2
+    },
+    {
+      "entity": "products",
+      "check": "length",
+      "count": 1
+    },
+    {
+      "entity": "products",
+      "check": "range",
+      "count": 1
+    }
+  ],
+  "expected_rule_violations": {
+    "R01": 5,
+    "R02": 1,
+    "R03": 1,
+    "R04": 1
+  },
+  "expected_referential_integrity_violations": {
+    "REL1": 0,
+    "REL2": 0,
+    "REL3": 4,
+    "REL4": 0,
+    "REL5": 2
+  }
+}

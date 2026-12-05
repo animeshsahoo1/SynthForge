@@ -1,0 +1,199 @@
+{
+  "expected_results_version": "1.0",
+  "pack_id": "P03_shipment_events_pipeline",
+  "config_id": "P03-shipment-events-pipeline",
+  "seed": 20261124,
+  "purpose": "Reference results for input/generation_config.json under the sample conventions (How_To_Use_Data.md, Part C). Compare with output/quality_report.json.",
+  "record_counts": {
+    "shipment_events": 565
+  },
+  "quality_mix": [
+    {
+      "entity": "shipment_events",
+      "records": 565,
+      "requested_bad_pct": 3,
+      "generated_bad_rows": 101,
+      "requested_anomaly_pct": 15,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 464
+    }
+  ],
+  "defect_allocation": [
+    {
+      "id": "S01",
+      "defect_id": "MISSING_BATCH",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 5}"
+    },
+    {
+      "id": "S02",
+      "defect_id": "SCHEMA_DRIFT",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 80,
+      "how": "batch target {'from_batch': 10}"
+    },
+    {
+      "id": "S03",
+      "defect_id": "VOLUME_SPIKE",
+      "entity": "shipment_events",
+      "class": "anomaly",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 7}"
+    },
+    {
+      "id": "S04",
+      "defect_id": "TIMESTAMP_GAP",
+      "entity": "shipment_events",
+      "class": "anomaly",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 8}"
+    },
+    {
+      "id": "S05",
+      "defect_id": "DISTRIBUTION_SHIFT",
+      "entity": "shipment_events",
+      "class": "anomaly",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 3, 'field': 'weight_kg'}"
+    },
+    {
+      "id": "S06",
+      "defect_id": "DUPLICATE_RECORD",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 4,
+      "how": "count"
+    },
+    {
+      "id": "S07",
+      "defect_id": "LATE_OR_OUT_OF_ORDER_EVENT",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 5,
+      "how": "count"
+    },
+    {
+      "id": "S08",
+      "defect_id": "INVALID_ENUM",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 3,
+      "how": "count"
+    },
+    {
+      "id": "S09",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S10",
+      "defect_id": "MALFORMED_DATE",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S11",
+      "defect_id": "MISSING_FIELD",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S12",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S13",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    }
+  ],
+  "expected_failures_by_check": [
+    {
+      "entity": "shipment_events",
+      "check": "checkpoint_continuity",
+      "count": 1
+    },
+    {
+      "entity": "shipment_events",
+      "check": "distribution_drift",
+      "count": 1
+    },
+    {
+      "entity": "shipment_events",
+      "check": "duplicate_record",
+      "count": 4
+    },
+    {
+      "entity": "shipment_events",
+      "check": "enum",
+      "count": 3
+    },
+    {
+      "entity": "shipment_events",
+      "check": "late_arrival",
+      "count": 5
+    },
+    {
+      "entity": "shipment_events",
+      "check": "pattern",
+      "count": 1
+    },
+    {
+      "entity": "shipment_events",
+      "check": "range",
+      "count": 2
+    },
+    {
+      "entity": "shipment_events",
+      "check": "required",
+      "count": 2
+    },
+    {
+      "entity": "shipment_events",
+      "check": "rule:R01",
+      "count": 2
+    },
+    {
+      "entity": "shipment_events",
+      "check": "schema_conformance",
+      "count": 80
+    },
+    {
+      "entity": "shipment_events",
+      "check": "timestamp_continuity",
+      "count": 1
+    },
+    {
+      "entity": "shipment_events",
+      "check": "type",
+      "count": 2
+    },
+    {
+      "entity": "shipment_events",
+      "check": "volume_profile",
+      "count": 1
+    }
+  ],
+  "expected_rule_violations": {
+    "R01": 2
+  },
+  "expected_referential_integrity_violations": {}
+}

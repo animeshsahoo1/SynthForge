@@ -1,0 +1,246 @@
+{
+  "config_id": "P04-appointments-api-negative",
+  "config_version": "1.0.0",
+  "mode": "api",
+  "description": "API mode: valid and invalid request payloads for POST /v1/appointments, one mixed batch request, response payloads, response-contract cases and the expected validation outcome of each.",
+  "schema": {
+    "path": "01_schemas/api_contract/appointments.canonical.json",
+    "format": "canonical_json",
+    "also_available_as": "01_schemas/api_contract/appointments.openapi.yaml"
+  },
+  "seed": 20261201,
+  "profile": "negative",
+  "profile_file": "02_generation_config/profiles/negative.json",
+  "api": {
+    "endpoint": "POST /v1/appointments",
+    "valid_cases": 8,
+    "batch": {
+      "endpoint": "POST /v1/appointments:batch",
+      "valid_items": 5,
+      "invalid_items_from": [
+        "B01",
+        "B02",
+        "B03"
+      ]
+    },
+    "response_contract_cases": {
+      "valid": 2,
+      "invalid_from": [
+        "R01",
+        "R02"
+      ]
+    }
+  },
+  "distributions": {
+    "service_code": {
+      "type": "weighted",
+      "weights": {
+        "OIL_CHANGE": 30,
+        "TYRE_ROTATION": 20,
+        "BRAKE_CHECK": 20,
+        "FULL_SERVICE": 15,
+        "EV_BATTERY_CHECK": 15
+      }
+    },
+    "start_time": {
+      "type": "uniform",
+      "start": "2026-12-01T08:00:00Z",
+      "end": "2026-12-20T16:00:00Z",
+      "step_minutes": 30
+    }
+  },
+  "quality_mix": {
+    "dataset": {
+      "bad_pct": 60
+    },
+    "note": "12 of 20 single requests are invalid, each with exactly one defect."
+  },
+  "defects": [
+    {
+      "id": "D01",
+      "defect_id": "MISSING_FIELD",
+      "target": {
+        "entity": "appointment_request",
+        "field": "customer_ref"
+      },
+      "count": 1
+    },
+    {
+      "id": "D02",
+      "defect_id": "NULL_VALUE",
+      "target": {
+        "entity": "appointment_request",
+        "field": "vehicle.make"
+      },
+      "count": 1
+    },
+    {
+      "id": "D03",
+      "defect_id": "INVALID_TYPE",
+      "target": {
+        "entity": "appointment_request",
+        "field": "vehicle.model_year"
+      },
+      "count": 1
+    },
+    {
+      "id": "D04",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "appointment_request",
+        "field": "vehicle.model_year"
+      },
+      "count": 1,
+      "params": {
+        "mode": "far",
+        "side": "below"
+      }
+    },
+    {
+      "id": "D05",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "appointment_request",
+        "field": "service_code"
+      },
+      "count": 1,
+      "params": {
+        "value": "TIRE_ROTATION"
+      }
+    },
+    {
+      "id": "D06",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "target": {
+        "entity": "appointment_request",
+        "field": "vehicle.plate"
+      },
+      "count": 1,
+      "params": {
+        "chars": "-#"
+      }
+    },
+    {
+      "id": "D07",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "target": {
+        "entity": "appointment_request",
+        "field": "notes"
+      },
+      "count": 1,
+      "params": {
+        "extra": 1
+      }
+    },
+    {
+      "id": "D08",
+      "defect_id": "MALFORMED_DATE",
+      "target": {
+        "entity": "appointment_request",
+        "field": "start_time"
+      },
+      "count": 1
+    },
+    {
+      "id": "D09",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "appointment_request",
+        "rule": "R01"
+      },
+      "count": 1
+    },
+    {
+      "id": "D10",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "appointment_request",
+        "rule": "R02"
+      },
+      "count": 1
+    },
+    {
+      "id": "D11",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "appointment_request",
+        "field": "add_ons"
+      },
+      "count": 1,
+      "params": {
+        "mode": "just_outside"
+      }
+    },
+    {
+      "id": "D12",
+      "defect_id": "INVALID_TYPE",
+      "target": {
+        "entity": "appointment_request",
+        "field": "contact_email"
+      },
+      "count": 1
+    },
+    {
+      "id": "B01",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "appointment_request",
+        "field": "service_code"
+      },
+      "count": 1,
+      "params": {
+        "value": "WASH_ONLY"
+      }
+    },
+    {
+      "id": "B02",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "appointment_request",
+        "field": "vehicle.model_year"
+      },
+      "count": 1,
+      "params": {
+        "mode": "just_outside",
+        "side": "above"
+      }
+    },
+    {
+      "id": "B03",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "appointment_request",
+        "rule": "R01"
+      },
+      "count": 1
+    },
+    {
+      "id": "R01",
+      "defect_id": "MISSING_FIELD",
+      "target": {
+        "entity": "appointment_created",
+        "field": "appointment_id"
+      },
+      "count": 1
+    },
+    {
+      "id": "R02",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "appointment_created",
+        "field": "status"
+      },
+      "count": 1,
+      "params": {
+        "value": "PENDING"
+      }
+    }
+  ],
+  "outputs": {
+    "formats": [
+      "jsonl",
+      "json",
+      "csv"
+    ]
+  }
+}

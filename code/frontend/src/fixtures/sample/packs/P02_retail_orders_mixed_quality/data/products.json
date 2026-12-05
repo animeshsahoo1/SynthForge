@@ -1,0 +1,162 @@
+[
+  {
+    "sku": "RRG-7851",
+    "product_name": "Classic Toolkit",
+    "category": "HOME",
+    "unit_price": 76.89,
+    "supplier_id": "SUP-002",
+    "is_discontinued": false
+  },
+  {
+    "sku": "XTV-9477",
+    "product_name": "Compact Bench",
+    "category": "TOOLS",
+    "unit_price": 83.3,
+    "supplier_id": "SUP-002",
+    "is_discontinued": false
+  },
+  {
+    "sku": "RCC-2787",
+    "product_name": "Eco Bench",
+    "category": "KIDS",
+    "unit_price": 33.16,
+    "supplier_id": "SUP-001",
+    "is_discontinued": false
+  },
+  {
+    "sku": "ZGW-9758",
+    "product_name": "Classic Puzzle",
+    "category": "HOME",
+    "unit_price": 53.36,
+    "supplier_id": "SUP-003",
+    "is_discontinued": false
+  },
+  {
+    "sku": "RPD-1488",
+    "product_name": "Eco Kettle",
+    "category": "TOOLS",
+    "unit_price": 66.04,
+    "supplier_id": null,
+    "is_discontinued": true
+  },
+  {
+    "sku": "XET-1867",
+    "product_name": "Oak Planter",
+    "category": "KIDS",
+    "unit_price": 1249.99,
+    "supplier_id": "SUP-006",
+    "is_discontinued": false
+  },
+  {
+    "sku": "SZL-9569",
+    "product_name": "Classic Toolkit Classic Toolkit Classic Toolkit Classic Toolkit Classic Too",
+    "category": "GARDEN",
+    "unit_price": 26.57,
+    "supplier_id": null,
+    "is_discontinued": false
+  },
+  {
+    "sku": "RSK-8522",
+    "product_name": "Compact Bench",
+    "category": "HOME",
+    "unit_price": 1.5,
+    "supplier_id": "SUP-001",
+    "is_discontinued": true
+  },
+  {
+    "sku": "SPH-5344",
+    "product_name": "Eco Puzzle",
+    "category": "TOOLS",
+    "unit_price": 86.42,
+    "supplier_id": "SUP-006",
+    "is_discontinued": false
+  },
+  {
+    "sku": "LEZ-2288",
+    "product_name": "Ridge Mug",
+    "category": "OUTDOOR",
+    "unit_price": 37.55,
+    "supplier_id": "SUP-006",
+    "is_discontinued": false
+  },
+  {
+    "sku": "CHW-5102",
+    "product_name": "Classic Toolkit",
+    "category": "HOME",
+    "unit_price": 41.42,
+    "supplier_id": "SUP-004",
+    "is_discontinued": false
+  },
+  {
+    "sku": "GZP-8280",
+    "product_name": "Summit Puzzle",
+    "category": "KIDS",
+    "unit_price": 19.09,
+    "supplier_id": "SUP-004",
+    "is_discontinued": true
+  },
+  {
+    "sku": "XKW-4652",
+    "product_name": "Steel Lamp",
+    "category": "TOOLS",
+    "unit_price": 26.03,
+    "supplier_id": "SUP-004",
+    "is_discontinued": false
+  },
+  {
+    "sku": "ZGZ-2399",
+    "product_name": "Steel Bench",
+    "category": "GARDEN",
+    "unit_price": 36.11,
+    "supplier_id": "SUP-002",
+    "is_discontinued": false
+  },
+  {
+    "sku": "VSD-3175",
+    "product_name": "Blue Bench",
+    "category": "HOME",
+    "unit_price": 71.28,
+    "supplier_id": "SUP-004",
+    "is_discontinued": false
+  },
+  {
+    "sku": "ARR-9083",
+    "product_name": "Steel Kettle",
+    "category": "HOME",
+    "unit_price": 17.4,
+    "supplier_id": "SUP-004",
+    "is_discontinued": true
+  },
+  {
+    "sku": "GNX-1062",
+    "product_name": "Eco Bench",
+    "category": "HOME",
+    "unit_price": 71.79,
+    "supplier_id": "SUP-002",
+    "is_discontinued": false
+  },
+  {
+    "sku": "ZLR-8935",
+    "product_name": "Harbor Planter",
+    "category": "KIDS",
+    "unit_price": 56.42,
+    "supplier_id": "SUP-001",
+    "is_discontinued": false
+  },
+  {
+    "sku": "VRF-8392",
+    "product_name": "Oak Mug",
+    "category": "HOME",
+    "unit_price": 52.31,
+    "supplier_id": null,
+    "is_discontinued": false
+  },
+  {
+    "sku": "ZTE-5715",
+    "product_name": "Oak Planter",
+    "category": "OUTDOOR",
+    "unit_price": 61.68,
+    "supplier_id": "SUP-003",
+    "is_discontinued": false
+  }
+]

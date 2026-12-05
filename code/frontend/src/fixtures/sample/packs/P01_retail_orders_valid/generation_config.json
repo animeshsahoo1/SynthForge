@@ -1,0 +1,130 @@
+{
+  "config_version": "1.0.0",
+  "schema": {
+    "path": "01_schemas/relational_etl/retail_orders.canonical.json",
+    "format": "canonical_json",
+    "also_available_as": "01_schemas/relational_etl/retail_orders.sql"
+  },
+  "seed": 20261125,
+  "volume": {
+    "suppliers": 6,
+    "products": 20,
+    "customers": 40,
+    "loyalty_accounts": {
+      "relationship": "REL2",
+      "per_parent_probability": 0.6
+    },
+    "orders": 80,
+    "order_items": {
+      "relationship": "REL4",
+      "per_parent": {
+        "min": 1,
+        "max": 4
+      }
+    }
+  },
+  "date_range": {
+    "field": "orders.order_date",
+    "start": "2026-06-01",
+    "end": "2026-11-20"
+  },
+  "distributions": {
+    "customers.customer_no": {
+      "type": "sequential",
+      "start": 100001,
+      "step": 1
+    },
+    "customers.country_code": {
+      "type": "weighted",
+      "weights": {
+        "US": 30,
+        "GB": 20,
+        "IN": 20,
+        "DE": 10,
+        "FR": 8,
+        "SG": 7,
+        "AU": 5
+      }
+    },
+    "suppliers.country_code": {
+      "type": "weighted",
+      "weights": {
+        "US": 2,
+        "DE": 1,
+        "IN": 1,
+        "GB": 1
+      }
+    },
+    "products.category": {
+      "type": "weighted",
+      "weights": {
+        "HOME": 30,
+        "GARDEN": 20,
+        "TOOLS": 25,
+        "KIDS": 15,
+        "OUTDOOR": 10
+      }
+    },
+    "products.unit_price": {
+      "type": "normal",
+      "mean": 45,
+      "stddev": 30,
+      "min": 1.5,
+      "max": 180
+    },
+    "products.supplier_id": {
+      "type": "optional_parent",
+      "relationship": "REL1",
+      "null_rate": 0.15
+    },
+    "loyalty_accounts.tier": {
+      "type": "weighted",
+      "weights": {
+        "BRONZE": 50,
+        "SILVER": 30,
+        "GOLD": 15,
+        "PLATINUM": 5
+      }
+    },
+    "orders.status": {
+      "type": "weighted",
+      "weights": {
+        "NEW": 10,
+        "PAID": 15,
+        "SHIPPED": 20,
+        "DELIVERED": 45,
+        "CANCELLED": 10
+      }
+    },
+    "orders.currency": {
+      "type": "weighted",
+      "weights": {
+        "USD": 70,
+        "EUR": 20,
+        "GBP": 10
+      }
+    },
+    "order_items.quantity": {
+      "type": "skewed",
+      "min": 1,
+      "max": 4,
+      "decay": 0.55
+    }
+  },
+  "config_id": "P01-retail-orders-valid",
+  "description": "Relational ETL baseline: six related tables, all valid, written in all seven output formats.",
+  "profile": "valid",
+  "profile_file": "02_generation_config/profiles/valid.json",
+  "outputs": {
+    "formats": [
+      "csv",
+      "json",
+      "jsonl",
+      "xml",
+      "sql_insert",
+      "parquet",
+      "xlsx"
+    ],
+    "file_naming": "data/<format>/<entity>.<ext>"
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "config_id": "P05-event-registration-boundary",
+  "config_version": "1.0.0",
+  "mode": "dataset",
+  "description": "Web form data with the boundary profile: values exactly at limits (must pass) and values just outside them (must fail).",
+  "schema": {
+    "path": "01_schemas/web_form/event_registration.canonical.json",
+    "format": "canonical_json",
+    "also_available_as": [
+      "01_schemas/web_form/event_registration.data_dictionary.csv",
+      "01_schemas/web_form/event_registration.template.csv"
+    ]
+  },
+  "seed": 20261210,
+  "profile": "boundary",
+  "profile_file": "02_generation_config/profiles/boundary.json",
+  "volume": {
+    "registrations": 30
+  },
+  "event_date": "2026-12-10",
+  "distributions": {
+    "attendee_type": {
+      "type": "weighted",
+      "weights": {
+        "STUDENT": 35,
+        "PROFESSIONAL": 50,
+        "SPEAKER": 15
+      }
+    },
+    "dietary_requirement": {
+      "type": "weighted",
+      "weights": {
+        "": 20,
+        "NONE": 40,
+        "VEGETARIAN": 15,
+        "VEGAN": 8,
+        "HALAL": 7,
+        "KOSHER": 3,
+        "GLUTEN_FREE": 7
+      }
+    }
+  },
+  "quality_mix": {
+    "dataset": {
+      "bad_pct": 30,
+      "boundary_valid_pct": 30
+    }
+  },
+  "boundary_cases": [
+    {
+      "id": "BV01",
+      "target": {
+        "entity": "registrations",
+        "field": "first_name"
+      },
+      "params": {
+        "side": "min_length"
+      }
+    },
+    {
+      "id": "BV02",
+      "target": {
+        "entity": "registrations",
+        "field": "last_name"
+      },
+      "params": {
+        "side": "max_length"
+      }
+    },
+    {
+      "id": "BV03",
+      "target": {
+        "entity": "registrations",
+        "field": "comments"
+      },
+      "params": {
+        "side": "max_length"
+      }
+    },
+    {
+      "id": "BV04",
+      "target": {
+        "entity": "registrations",
+        "field": "sessions"
+      },
+      "params": {
+        "side": "max_items"
+      }
+    },
+    {
+      "id": "BV05",
+      "target": {
+        "entity": "registrations",
+        "field": "date_of_birth"
+      },
+      "params": {
+        "side": "rule_edge",
+        "rule": "R03"
+      }
+    },
+    {
+      "id": "BV06",
+      "target": {
+        "entity": "registrations",
+        "field": "date_of_birth"
+      },
+      "params": {
+        "side": "min"
+      }
+    },
+    {
+      "id": "BV07",
+      "target": {
+        "entity": "registrations",
+        "field": "submitted_at"
+      },
+      "params": {
+        "side": "rule_edge",
+        "rule": "R04"
+      }
+    },
+    {
+      "id": "BV08",
+      "target": {
+        "entity": "registrations",
+        "field": "company"
+      },
+      "params": {
+        "side": "max_length"
+      }
+    },
+    {
+      "id": "BV09",
+      "target": {
+        "entity": "registrations",
+        "field": "phone"
+      },
+      "params": {
+        "side": "value",
+        "value": "+1-555-0100"
+      }
+    }
+  ],
+  "defects": [
+    {
+      "id": "D01",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "target": {
+        "entity": "registrations",
+        "field": "comments"
+      },
+      "count": 1,
+      "params": {
+        "extra": 1
+      }
+    },
+    {
+      "id": "D02",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "target": {
+        "entity": "registrations",
+        "field": "first_name"
+      },
+      "count": 1,
+      "params": {
+        "extra": 1
+      }
+    },
+    {
+      "id": "D03",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "registrations",
+        "field": "date_of_birth"
+      },
+      "count": 1,
+      "params": {
+        "mode": "just_outside",
+        "side": "below"
+      }
+    },
+    {
+      "id": "D04",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "entity": "registrations",
+        "field": "sessions"
+      },
+      "count": 1,
+      "params": {
+        "mode": "just_outside",
+        "side": "above"
+      }
+    },
+    {
+      "id": "D05",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "registrations",
+        "rule": "R03"
+      },
+      "count": 1
+    },
+    {
+      "id": "D06",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "registrations",
+        "rule": "R01"
+      },
+      "count": 1
+    },
+    {
+      "id": "D07",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "entity": "registrations",
+        "rule": "R02"
+      },
+      "count": 1
+    },
+    {
+      "id": "D08",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "entity": "registrations",
+        "field": "attendee_type"
+      },
+      "count": 1,
+      "params": {
+        "value": "Student"
+      }
+    },
+    {
+      "id": "D09",
+      "defect_id": "BLANK_VALUE",
+      "target": {
+        "entity": "registrations",
+        "field": "last_name"
+      },
+      "count": 1
+    }
+  ],
+  "outputs": {
+    "formats": [
+      "csv",
+      "json",
+      "xlsx"
+    ],
+    "file_naming": "data/<format>/registrations.<ext>"
+  }
+}

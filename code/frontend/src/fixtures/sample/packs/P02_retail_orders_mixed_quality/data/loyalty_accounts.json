@@ -1,0 +1,163 @@
+[
+  {
+    "account_id": "LOY-100001",
+    "customer_id": "12e1639b-db3a-413e-af70-c2f46851d1d8",
+    "tier": "BRONZE",
+    "points_balance": 35288,
+    "opened_on": "2026-01-14"
+  },
+  {
+    "account_id": "LOY-100002",
+    "customer_id": "98d27948-527a-466c-9fa5-2635eb5d8c6d",
+    "tier": "BRONZE",
+    "points_balance": 250004,
+    "opened_on": "2026-05-17"
+  },
+  {
+    "account_id": "LOY-100003",
+    "customer_id": "e6baf973-77ad-403e-bf12-5cffa64f045f",
+    "tier": "BRONZE",
+    "points_balance": 41289,
+    "opened_on": "2026-06-23"
+  },
+  {
+    "account_id": "LOY-100004",
+    "customer_id": "9ce07ae9-fdf0-4545-9243-9d75d00b9a7f",
+    "tier": "BRONZE",
+    "points_balance": 28690,
+    "opened_on": "2026-10-13"
+  },
+  {
+    "account_id": "LOY-100005",
+    "customer_id": "0cead592-9b29-4ddd-9a7b-c3778cd3ef29",
+    "tier": "GOLD",
+    "points_balance": 42298,
+    "opened_on": "2025-03-23"
+  },
+  {
+    "account_id": "LOY-100006",
+    "customer_id": "6052df42-6ac8-4fa1-8902-e578f7aee635",
+    "tier": "BRONZE",
+    "points_balance": 47527,
+    "opened_on": "2025-12-15"
+  },
+  {
+    "account_id": "LOY-100007",
+    "customer_id": "3654a7c7-df20-42f4-9143-f587745190ba",
+    "tier": "BRONZE",
+    "points_balance": 32436,
+    "opened_on": "2026-08-29"
+  },
+  {
+    "account_id": "LOY-100008",
+    "customer_id": "b0ee4b5e-9bad-4863-a2db-c921ad7a6c5e",
+    "tier": "GOLD",
+    "points_balance": 55237,
+    "opened_on": "2026-09-24"
+  },
+  {
+    "account_id": "LOY-100009",
+    "customer_id": "c3598fe6-962b-4e1d-95ac-02315f50463c",
+    "tier": "SILVER",
+    "points_balance": 10806,
+    "opened_on": "2026-01-23"
+  },
+  {
+    "account_id": "LOY-100010",
+    "customer_id": "3b453ea0-4422-4767-808d-00f67102cb56",
+    "tier": "   ",
+    "points_balance": 53422,
+    "opened_on": "2024-06-27"
+  },
+  {
+    "account_id": "LOY-100011",
+    "customer_id": "500865e9-fe32-4e50-9e19-eefb1bd6dbf0",
+    "tier": "BRONZE",
+    "points_balance": 57724,
+    "opened_on": "2025-06-22"
+  },
+  {
+    "account_id": "LOY-100012",
+    "customer_id": "fc9635c0-74f2-4c5a-b8b1-cc04c5f34d4a",
+    "tier": "BRONZE",
+    "points_balance": 22404,
+    "opened_on": "2024-04-26"
+  },
+  {
+    "account_id": "LOY-100013",
+    "customer_id": "422e8285-e16f-44b4-ad52-7cd4c825a21e",
+    "tier": "BRONZE",
+    "points_balance": 14995,
+    "opened_on": "2025-06-18"
+  },
+  {
+    "account_id": "LOY-100014",
+    "customer_id": "8d76a610-9930-4972-b8ce-fbd17a28d2bc",
+    "tier": "SILVER",
+    "points_balance": 22089,
+    "opened_on": "2025-12-18"
+  },
+  {
+    "account_id": "LOY-100015",
+    "customer_id": "827a4ddd-7011-4c75-9475-f4a7845e06fc",
+    "tier": "GOLD",
+    "points_balance": 34159,
+    "opened_on": "2026-09-26"
+  },
+  {
+    "account_id": "LOY-100016",
+    "customer_id": "d06db109-2b0f-4aa2-99df-59d44e416ff9",
+    "tier": "PLATINUM",
+    "points_balance": 5218,
+    "opened_on": "2026-04-12"
+  },
+  {
+    "account_id": "LOY-100017",
+    "customer_id": "ca749bd2-988d-4e7c-b974-acb193b9ae65",
+    "tier": "BRONZE",
+    "points_balance": 9941,
+    "opened_on": "2026-05-14"
+  },
+  {
+    "account_id": "LOY-100018",
+    "customer_id": "fcad1cbc-add8-4268-8699-3395acb752d9",
+    "tier": "SILVER",
+    "points_balance": 22909,
+    "opened_on": "2026-01-19"
+  },
+  {
+    "account_id": "LOY-100019",
+    "customer_id": "8103bd2f-7a93-48d3-8fca-ffd78c1ee06f",
+    "tier": "SILVER",
+    "points_balance": 11065,
+    "opened_on": "2026-03-21"
+  },
+  {
+    "account_id": "LOY-100020",
+    "customer_id": "32389eb3-1b86-4ff2-846a-8e2dad456cbd",
+    "tier": "BRONZE",
+    "points_balance": 18403,
+    "opened_on": "2026-02-28"
+  },
+  {
+    "account_id": "LOY-100021",
+    "customer_id": "39f5e60e-5339-4dfc-97db-17b9a2a57915",
+    "tier": "GOLD",
+    "points_balance": 52734,
+    "opened_on": "2025-08-24"
+  },
+  {
+    "account_id": "LOY-100022",
+    "customer_id": "a1e40592-c7fe-48be-900b-af756fb4fe19",
+    "tier": "BRONZE",
+    "points_balance": 10919,
+    "opened_on": "2024-10-23"
+  },
+  {
+    "account_id": "LOY-100023",
+    "customer_id": "d487b8dd-7dba-4df4-9620-e92799a513fe",
+    "tier": "BRONZE",
+    "points_balance": 510,
+    "opened_on": "2026-11-13"
+  }
+]

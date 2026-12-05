@@ -1,0 +1,283 @@
+{
+  "config_id": "P03-shipment-events-pipeline",
+  "config_version": "1.0.0",
+  "mode": "pipeline",
+  "description": "Event pipeline mode: 12 hourly partitions with checkpoints, a missing batch, re-delivered duplicates, late events, a volume spike, a timestamp gap, a distribution shift and schema drift to version 2.0.0.",
+  "schema": {
+    "path": "01_schemas/event_pipeline/shipment_event.v1.canonical.json",
+    "format": "canonical_json",
+    "also_available_as": "01_schemas/event_pipeline/shipment_event.v1.schema.json"
+  },
+  "seed": 20261124,
+  "profile": "anomaly_rich",
+  "profile_file": "02_generation_config/profiles/anomaly_rich.json",
+  "pipeline": {
+    "stream": "shipment_events",
+    "start": "2026-11-24T00:00:00Z",
+    "batches": 12,
+    "batch_minutes": 60,
+    "events_per_batch": 40,
+    "events_minute_window": [
+      0,
+      50
+    ],
+    "shipments": 60,
+    "allowed_lateness_minutes": 60,
+    "checkpoint_start": 101,
+    "partitioning": "ingest_date=YYYY-MM-DD/hour=HH/part-00000.jsonl",
+    "checkpoint_log": "_checkpoints.jsonl"
+  },
+  "distributions": {
+    "event_type": {
+      "type": "weighted",
+      "weights": {
+        "PICKED_UP": 15,
+        "IN_TRANSIT": 45,
+        "OUT_FOR_DELIVERY": 20,
+        "DELIVERED": 17,
+        "EXCEPTION": 3
+      }
+    },
+    "carrier_code": {
+      "type": "weighted",
+      "weights": {
+        "CX1": 40,
+        "CX2": 30,
+        "CX3": 20,
+        "CX4": 10
+      }
+    },
+    "weight_kg": {
+      "type": "normal",
+      "mean": 6,
+      "stddev": 1.5,
+      "min": 0.1,
+      "max": 70
+    },
+    "tags.count": {
+      "type": "weighted",
+      "weights": {
+        "0": 50,
+        "1": 35,
+        "2": 15
+      }
+    },
+    "ingest_delay_seconds": {
+      "type": "uniform",
+      "min": 5,
+      "max": 540
+    }
+  },
+  "quality_mix": {
+    "note": "Pipeline defects are set by explicit counts and batch targets below."
+  },
+  "defects": [
+    {
+      "id": "S01",
+      "defect_id": "MISSING_BATCH",
+      "target": {
+        "batch": 5
+      }
+    },
+    {
+      "id": "S02",
+      "defect_id": "SCHEMA_DRIFT",
+      "target": {
+        "from_batch": 10
+      },
+      "params": {
+        "to_schema": "01_schemas/event_pipeline/shipment_event.v2.canonical.json",
+        "changes": [
+          "weight_kg renamed to weight_grams (integer grams)",
+          "new optional field temperature_c"
+        ]
+      }
+    },
+    {
+      "id": "S03",
+      "defect_id": "VOLUME_SPIKE",
+      "target": {
+        "batch": 7
+      },
+      "params": {
+        "multiplier": 4
+      }
+    },
+    {
+      "id": "S04",
+      "defect_id": "TIMESTAMP_GAP",
+      "target": {
+        "batch": 8
+      },
+      "params": {
+        "gap_minutes": 40
+      }
+    },
+    {
+      "id": "S05",
+      "defect_id": "DISTRIBUTION_SHIFT",
+      "target": {
+        "batch": 3,
+        "field": "weight_kg"
+      },
+      "params": {
+        "mean": 24,
+        "stddev": 2
+      }
+    },
+    {
+      "id": "S06",
+      "defect_id": "DUPLICATE_RECORD",
+      "target": {
+        "from_batches": [
+          0,
+          1,
+          2
+        ],
+        "to_batch": 4
+      },
+      "count": 4
+    },
+    {
+      "id": "S07",
+      "defect_id": "LATE_OR_OUT_OF_ORDER_EVENT",
+      "target": {
+        "from_batches": [
+          1,
+          2
+        ],
+        "to_batch": 6
+      },
+      "count": 5
+    },
+    {
+      "id": "S08",
+      "defect_id": "INVALID_ENUM",
+      "target": {
+        "field": "event_type",
+        "batches": [
+          0,
+          1,
+          2,
+          4,
+          6,
+          9
+        ]
+      },
+      "count": 3,
+      "params": {
+        "value": "LOST"
+      }
+    },
+    {
+      "id": "S09",
+      "defect_id": "OUT_OF_RANGE",
+      "target": {
+        "field": "weight_kg",
+        "batches": [
+          0,
+          1,
+          2,
+          4,
+          6,
+          9
+        ]
+      },
+      "count": 2,
+      "params": {
+        "mode": "far"
+      }
+    },
+    {
+      "id": "S10",
+      "defect_id": "MALFORMED_DATE",
+      "target": {
+        "field": "event_time",
+        "batches": [
+          0,
+          1,
+          2,
+          4,
+          6,
+          9
+        ]
+      },
+      "count": 2
+    },
+    {
+      "id": "S11",
+      "defect_id": "MISSING_FIELD",
+      "target": {
+        "field": "shipment_id",
+        "batches": [
+          0,
+          1,
+          2,
+          4,
+          6,
+          9
+        ]
+      },
+      "count": 2
+    },
+    {
+      "id": "S12",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "target": {
+        "rule": "R01",
+        "batches": [
+          0,
+          1,
+          2,
+          4,
+          6,
+          9
+        ]
+      },
+      "count": 2
+    },
+    {
+      "id": "S13",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "target": {
+        "field": "location.city",
+        "batches": [
+          0,
+          1,
+          2,
+          4,
+          6,
+          9
+        ]
+      },
+      "count": 1,
+      "params": {
+        "chars": "<>"
+      }
+    }
+  ],
+  "anomaly_checks": [
+    {
+      "check": "volume_profile",
+      "method": "batch count > factor x median batch count",
+      "factor": 3
+    },
+    {
+      "check": "distribution_drift",
+      "field": "weight_kg",
+      "method": "batch mean > factor x median of batch means",
+      "factor": 2,
+      "min_values": 10
+    },
+    {
+      "check": "timestamp_continuity",
+      "max_gap_minutes": 30,
+      "ignore": "gaps explained by a missing checkpoint"
+    }
+  ],
+  "outputs": {
+    "formats": [
+      "jsonl"
+    ]
+  }
+}

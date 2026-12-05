@@ -1,0 +1,203 @@
+{
+  "canonical_version": "1.0",
+  "schema_id": "shipment_events",
+  "schema_version": "2.0.0",
+  "title": "Shipment tracking events (event pipeline)",
+  "description": "Version 2.0.0: weight_kg (decimal kg) renamed to weight_grams (integer grams); new optional temperature_c.",
+  "entities": [
+    {
+      "name": "shipment_events",
+      "description": "One record per tracking event. Nested object (location) and array (tags).",
+      "primary_key": [
+        "event_id"
+      ],
+      "stream": {
+        "event_key": "event_id",
+        "event_time_field": "event_time",
+        "ingest_time_field": "ingest_time",
+        "checkpoint_field": "checkpoint_id",
+        "schema_version_field": "schema_version",
+        "delivery_fields": [
+          "ingest_time",
+          "checkpoint_id"
+        ]
+      },
+      "fields": [
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "required": true,
+          "description": "Unique event key. A re-delivered event keeps its event_id."
+        },
+        {
+          "name": "shipment_id",
+          "type": "string",
+          "required": true,
+          "pattern": "^SHP-[0-9]{8}$",
+          "description": "Shipment the event belongs to."
+        },
+        {
+          "name": "event_type",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "PICKED_UP",
+            "IN_TRANSIT",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "EXCEPTION"
+          ],
+          "description": "What happened."
+        },
+        {
+          "name": "event_time",
+          "type": "timestamp",
+          "required": true,
+          "description": "When the event happened at the source (UTC).",
+          "min": "2026-01-01T00:00:00Z",
+          "max": "2026-12-31T23:59:59Z"
+        },
+        {
+          "name": "ingest_time",
+          "type": "timestamp",
+          "required": true,
+          "description": "When the pipeline received the event (UTC). Delivery field.",
+          "min": "2026-01-01T00:00:00Z",
+          "max": "2026-12-31T23:59:59Z"
+        },
+        {
+          "name": "sequence_no",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 50,
+          "description": "Order of the event within its shipment."
+        },
+        {
+          "name": "carrier_code",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "CX1",
+            "CX2",
+            "CX3",
+            "CX4"
+          ],
+          "description": "Fictional carrier."
+        },
+        {
+          "name": "weight_grams",
+          "type": "integer",
+          "required": true,
+          "min": 100,
+          "max": 70000,
+          "description": "Parcel weight in grams. Replaces weight_kg in 2.0.0."
+        },
+        {
+          "name": "location",
+          "type": "object",
+          "required": true,
+          "description": "Where the event happened.",
+          "fields": [
+            {
+              "name": "city",
+              "type": "string",
+              "required": true,
+              "min_length": 1,
+              "max_length": 40,
+              "pattern": "^[A-Za-z][A-Za-z .'-]*$",
+              "description": "Fictional or generic city name."
+            },
+            {
+              "name": "country_code",
+              "type": "category",
+              "required": true,
+              "enum": [
+                "US",
+                "GB",
+                "IN",
+                "DE",
+                "FR",
+                "SG",
+                "AU"
+              ],
+              "description": "ISO 3166-1 alpha-2."
+            },
+            {
+              "name": "lat",
+              "type": "decimal",
+              "required": true,
+              "min": -90,
+              "max": 90,
+              "scale": 4,
+              "description": "Latitude."
+            },
+            {
+              "name": "lon",
+              "type": "decimal",
+              "required": true,
+              "min": -180,
+              "max": 180,
+              "scale": 4,
+              "description": "Longitude."
+            }
+          ]
+        },
+        {
+          "name": "tags",
+          "type": "array",
+          "required": false,
+          "items": {
+            "type": "category",
+            "enum": [
+              "FRAGILE",
+              "PRIORITY",
+              "RETURN",
+              "OVERSIZE"
+            ]
+          },
+          "min_items": 0,
+          "max_items": 4,
+          "description": "Handling tags."
+        },
+        {
+          "name": "temperature_c",
+          "type": "decimal",
+          "required": false,
+          "min": -30,
+          "max": 60,
+          "scale": 1,
+          "description": "Parcel temperature. New optional field in 2.0.0."
+        },
+        {
+          "name": "checkpoint_id",
+          "type": "string",
+          "required": true,
+          "pattern": "^CP-[0-9]{6}$",
+          "description": "Pipeline checkpoint (batch) that delivered the event. Delivery field."
+        },
+        {
+          "name": "schema_version",
+          "type": "category",
+          "required": true,
+          "enum": [
+            "2.0.0"
+          ],
+          "description": "Record schema version."
+        }
+      ]
+    }
+  ],
+  "relationships": [],
+  "rules": [
+    {
+      "rule_id": "R01",
+      "entity": "shipment_events",
+      "type": "compare",
+      "left": "ingest_time",
+      "operator": ">=",
+      "right": "event_time",
+      "description": "An event cannot be received before it happened."
+    }
+  ]
+}

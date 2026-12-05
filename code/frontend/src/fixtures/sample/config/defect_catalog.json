@@ -1,0 +1,332 @@
+{
+  "catalog_version": "1.0",
+  "defects": [
+    {
+      "defect_id": "NULL_VALUE",
+      "name": "Null value",
+      "class": "bad",
+      "compatible_types": "all",
+      "targeting": "field",
+      "parameters": {},
+      "description": "A required field is set to null. In CSV a null is an empty cell.",
+      "example": "customers.full_name: 'Ava Hart' -> null",
+      "expected_check": "required",
+      "expected_outcome": "Row fails the required-field check."
+    },
+    {
+      "defect_id": "BLANK_VALUE",
+      "name": "Blank value",
+      "class": "bad",
+      "compatible_types": "string, text, category, email, url",
+      "targeting": "field",
+      "parameters": {
+        "value": "   "
+      },
+      "description": "A required field contains only whitespace.",
+      "example": "loyalty_accounts.tier: 'GOLD' -> '   '",
+      "expected_check": "required",
+      "expected_outcome": "Row fails the required-field check (blank is not a value)."
+    },
+    {
+      "defect_id": "MISSING_FIELD",
+      "name": "Missing field",
+      "class": "bad",
+      "compatible_types": "all (JSON, JSON Lines, XML only)",
+      "targeting": "field",
+      "parameters": {},
+      "description": "The key is removed from the record. Not possible in CSV, where every column exists.",
+      "example": "request body without customer_ref",
+      "expected_check": "required",
+      "expected_outcome": "Record fails the required-field check."
+    },
+    {
+      "defect_id": "INVALID_TYPE",
+      "name": "Invalid type",
+      "class": "bad",
+      "compatible_types": "integer, decimal, boolean, date, timestamp, uuid, email, url",
+      "targeting": "field",
+      "parameters": {
+        "variants": {
+          "integer": [
+            "twelve",
+            "3.5",
+            "7a"
+          ],
+          "decimal": [
+            "12,50"
+          ],
+          "boolean": [
+            "yes"
+          ],
+          "uuid": [
+            "not-a-uuid-123"
+          ],
+          "email": [
+            "<local> at <domain>"
+          ],
+          "url": [
+            "www example com"
+          ]
+        }
+      },
+      "description": "A value that cannot be parsed as the declared type.",
+      "example": "order_items.quantity: 3 -> 'twelve'",
+      "expected_check": "type",
+      "expected_outcome": "Row fails the type check. Rules that use the field are not evaluated for that row."
+    },
+    {
+      "defect_id": "MALFORMED_DATE",
+      "name": "Malformed date or timestamp",
+      "class": "bad",
+      "compatible_types": "date, timestamp",
+      "targeting": "field",
+      "parameters": {
+        "variants": {
+          "date": [
+            "2026-02-30",
+            "24/11/2026",
+            "2026-13-05"
+          ],
+          "timestamp": [
+            "2026-11-24 25:61:00",
+            "2026-11-24T08:15:00+0530",
+            "24-11-2026T08:15:00Z"
+          ]
+        }
+      },
+      "description": "A date or timestamp in the wrong format or with impossible values. Valid formats are YYYY-MM-DD and YYYY-MM-DDThh:mm:ssZ.",
+      "example": "orders.order_date: '2026-08-14' -> '2026-02-30'",
+      "expected_check": "type",
+      "expected_outcome": "Row fails the type check."
+    },
+    {
+      "defect_id": "OUT_OF_RANGE",
+      "name": "Out-of-range value",
+      "class": "bad",
+      "compatible_types": "integer, decimal, date, timestamp, array (item count)",
+      "targeting": "field",
+      "parameters": {
+        "mode": "far | just_outside",
+        "side": "above | below"
+      },
+      "description": "A number, date or array size outside the declared min/max. 'just_outside' gives max+1, min-1, one day out or one item too many.",
+      "example": "order_items.quantity (1-20): 4 -> 23",
+      "expected_check": "range (array_size for arrays)",
+      "expected_outcome": "Row fails the range or array_size check."
+    },
+    {
+      "defect_id": "EXCESSIVE_LENGTH",
+      "name": "Excessive length",
+      "class": "bad",
+      "compatible_types": "string, text",
+      "targeting": "field",
+      "parameters": {
+        "extra": 15
+      },
+      "description": "A string longer than max_length, built only from allowed characters so that only the length check fails.",
+      "example": "products.product_name (max 60) -> 75 characters",
+      "expected_check": "length",
+      "expected_outcome": "Row fails the length check."
+    },
+    {
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "name": "Illegal characters",
+      "class": "bad",
+      "compatible_types": "string with a pattern",
+      "targeting": "field",
+      "parameters": {
+        "chars": "<>"
+      },
+      "description": "Characters outside the field's pattern replace characters in the value, keeping its length.",
+      "example": "customers.full_name: 'Ava Hart' -> 'Av<>Hart'",
+      "expected_check": "pattern",
+      "expected_outcome": "Row fails the pattern check."
+    },
+    {
+      "defect_id": "INVALID_ENUM",
+      "name": "Invalid enumeration value",
+      "class": "bad",
+      "compatible_types": "category, array of category",
+      "targeting": "field",
+      "parameters": {
+        "value": "UNKNOWN"
+      },
+      "description": "A value not in the allowed list. Use a near miss (e.g. 'Student' for 'STUDENT') to test case sensitivity.",
+      "example": "orders.status: 'PAID' -> 'ON_HOLD'",
+      "expected_check": "enum",
+      "expected_outcome": "Row fails the enum check."
+    },
+    {
+      "defect_id": "DUPLICATE_RECORD",
+      "name": "Duplicate record",
+      "class": "bad",
+      "compatible_types": "entity",
+      "targeting": "entity",
+      "parameters": {},
+      "description": "An exact copy of an existing record is added. In pipelines, the copy is re-delivered in a later batch with new delivery fields (ingest_time, checkpoint_id).",
+      "example": "customers: row 12 appears again as the last row",
+      "expected_check": "duplicate_record",
+      "expected_outcome": "The copy fails duplicate_record. It is not also reported as a key or unique violation."
+    },
+    {
+      "defect_id": "DUPLICATE_KEY",
+      "name": "Duplicate key",
+      "class": "bad",
+      "compatible_types": "entity with a primary key",
+      "targeting": "entity",
+      "parameters": {},
+      "description": "A record is added that reuses an existing primary key but differs in another field.",
+      "example": "order_items: second row with the same (order_id, line_no) and a different quantity",
+      "expected_check": "primary_key_unique",
+      "expected_outcome": "The second occurrence fails primary_key_unique."
+    },
+    {
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "name": "Broken foreign key",
+      "class": "bad",
+      "compatible_types": "foreign key field",
+      "targeting": "field + relationship",
+      "parameters": {},
+      "description": "A foreign key is changed to a well-formed value that does not exist in the parent.",
+      "example": "orders.customer_id -> a new UUID with no customer",
+      "expected_check": "referential_integrity",
+      "expected_outcome": "Child row fails referential_integrity."
+    },
+    {
+      "defect_id": "ORPHAN_RECORD",
+      "name": "Orphan record",
+      "class": "bad",
+      "compatible_types": "relationship",
+      "targeting": "relationship",
+      "parameters": {},
+      "description": "A parent record is removed from the output, so its unchanged children point to nothing.",
+      "example": "remove one customer; their orders become orphans",
+      "expected_check": "referential_integrity",
+      "expected_outcome": "Every child of the removed parent fails referential_integrity. The removal itself is logged with expected_check 'none'."
+    },
+    {
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "name": "Inconsistent field combination",
+      "class": "bad",
+      "compatible_types": "cross-field or derived rule",
+      "targeting": "rule",
+      "parameters": {},
+      "description": "Breaks one cross-field or derived rule while every field stays individually valid: end before start, total not equal to the sum, a conditional field missing, an age below the minimum.",
+      "example": "orders R04: shipped_date set 2 days before order_date",
+      "expected_check": "rule:<rule_id>",
+      "expected_outcome": "Row fails that rule only."
+    },
+    {
+      "defect_id": "LATE_OR_OUT_OF_ORDER_EVENT",
+      "name": "Late or out-of-order event",
+      "class": "bad",
+      "compatible_types": "event stream",
+      "targeting": "record + batch",
+      "parameters": {
+        "to_batch": "index of a later batch"
+      },
+      "description": "An event is delivered in a later batch than its event_time, beyond the allowed lateness.",
+      "example": "event_time 01:20 delivered in the 06:00 batch (allowed lateness 60 min)",
+      "expected_check": "late_arrival",
+      "expected_outcome": "Event fails late_arrival."
+    },
+    {
+      "defect_id": "MISSING_BATCH",
+      "name": "Missing batch",
+      "class": "bad",
+      "compatible_types": "event stream",
+      "targeting": "batch",
+      "parameters": {},
+      "description": "A whole batch (checkpoint) is never delivered. Its events are lost.",
+      "example": "checkpoint CP-000106 (05:00-06:00) absent",
+      "expected_check": "checkpoint_continuity",
+      "expected_outcome": "A gap in checkpoint ids is reported once for the missing batch."
+    },
+    {
+      "defect_id": "SCHEMA_DRIFT",
+      "name": "Schema drift",
+      "class": "bad",
+      "compatible_types": "event stream",
+      "targeting": "batch range",
+      "parameters": {
+        "to_schema": "path to the new canonical schema"
+      },
+      "description": "From a given batch onward, records follow a newer schema version (renamed, added or removed fields).",
+      "example": "weight_kg renamed to weight_grams from 10:00",
+      "expected_check": "schema_conformance",
+      "expected_outcome": "Each drifted record fails schema_conformance against the expected version; its fields are then checked against the new version."
+    },
+    {
+      "defect_id": "TIMESTAMP_GAP",
+      "name": "Timestamp gap",
+      "class": "anomaly",
+      "compatible_types": "event stream",
+      "targeting": "batch",
+      "parameters": {
+        "gap_minutes": 40
+      },
+      "description": "No events occur for a period inside a delivered batch. The data is valid but unusual.",
+      "example": "no events between 07:50 and 08:40",
+      "expected_check": "timestamp_continuity",
+      "expected_outcome": "Flagged as an anomaly (not a failure)."
+    },
+    {
+      "defect_id": "VOLUME_SPIKE",
+      "name": "Volume spike",
+      "class": "anomaly",
+      "compatible_types": "event stream or entity",
+      "targeting": "batch",
+      "parameters": {
+        "multiplier": 4
+      },
+      "description": "One batch holds several times the normal number of records.",
+      "example": "07:00 batch has 160 events against a median of 40",
+      "expected_check": "volume_profile",
+      "expected_outcome": "Flagged as an anomaly."
+    },
+    {
+      "defect_id": "DISTRIBUTION_SHIFT",
+      "name": "Distribution shift",
+      "class": "anomaly",
+      "compatible_types": "numeric or category field",
+      "targeting": "field + batch",
+      "parameters": {
+        "mean": 24,
+        "stddev": 2
+      },
+      "description": "Values in one batch follow a different distribution, while each value stays within its valid range.",
+      "example": "weight_kg mean moves from 6 to 24 in the 03:00 batch",
+      "expected_check": "distribution_drift",
+      "expected_outcome": "Flagged as an anomaly."
+    },
+    {
+      "defect_id": "VALUE_OUTLIER",
+      "name": "Value outlier",
+      "class": "anomaly",
+      "compatible_types": "integer, decimal",
+      "targeting": "field",
+      "parameters": {
+        "min": 18,
+        "max": 20
+      },
+      "description": "A valid but extreme value, far from the rest of the distribution. Derived fields are recalculated so the row stays valid.",
+      "example": "order_items.quantity 19 where most are 1-3",
+      "expected_check": "outlier",
+      "expected_outcome": "Flagged as an anomaly by an IQR test; the row is still valid."
+    },
+    {
+      "defect_id": "BOUNDARY_VALUE",
+      "name": "Boundary value (valid)",
+      "class": "boundary_valid",
+      "compatible_types": "any constrained field or rule",
+      "targeting": "field or rule",
+      "parameters": {
+        "side": "min | max | min_length | max_length | max_items | rule_edge | value"
+      },
+      "description": "A valid value exactly at a limit, used to prove the generator and validators treat limits as inclusive.",
+      "example": "comments with exactly 500 characters (max 500)",
+      "expected_check": "none",
+      "expected_outcome": "Row must pass every check."
+    }
+  ]
+}

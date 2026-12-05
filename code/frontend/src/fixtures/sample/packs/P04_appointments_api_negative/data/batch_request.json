@@ -1,0 +1,136 @@
+{
+  "method": "POST",
+  "path": "/v1/appointments:batch",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "items": [
+      {
+        "customer_ref": "CUS-259289",
+        "service_code": "FULL_SERVICE",
+        "vehicle": {
+          "plate": "LSTFN",
+          "make": "Solano",
+          "model_year": 2011
+        },
+        "start_time": "2026-12-14T12:00:00Z",
+        "end_time": "2026-12-14T15:00:00Z",
+        "contact_email": "eli.brandt.100@example.test",
+        "add_ons": [
+          "WIPER_REPLACE"
+        ]
+      },
+      {
+        "customer_ref": "CUS-369697",
+        "service_code": "EV_BATTERY_CHECK",
+        "vehicle": {
+          "plate": "HZ5MBH",
+          "make": "Kestrel",
+          "model_year": 2024
+        },
+        "start_time": "2026-12-14T15:00:00Z",
+        "end_time": "2026-12-14T16:30:00Z",
+        "contact_email": "lena.laine.101@example.test",
+        "add_ons": [
+          "AIR_FILTER",
+          "WASH"
+        ]
+      },
+      {
+        "customer_ref": "CUS-911021",
+        "service_code": "OIL_CHANGE",
+        "vehicle": {
+          "plate": "YWTD8J1",
+          "make": "Aurora",
+          "model_year": 2013
+        },
+        "start_time": "2026-12-01T12:30:00Z",
+        "end_time": "2026-12-01T12:00:00Z",
+        "contact_email": "jonas.duarte.102@example.test",
+        "add_ons": [
+          "INTERIOR_CLEAN",
+          "WASH"
+        ],
+        "notes": "Please call when ready."
+      },
+      {
+        "customer_ref": "CUS-882711",
+        "service_code": "BRAKE_CHECK",
+        "vehicle": {
+          "plate": "PC8VZ",
+          "make": "Nordic",
+          "model_year": 2010
+        },
+        "start_time": "2026-12-02T16:00:00Z",
+        "end_time": "2026-12-02T17:00:00Z",
+        "contact_email": "sara.kim.103@example.test",
+        "add_ons": [
+          "AIR_FILTER"
+        ]
+      },
+      {
+        "customer_ref": "CUS-117973",
+        "service_code": "BRAKE_CHECK",
+        "vehicle": {
+          "plate": "TFN6K",
+          "make": "Solano",
+          "model_year": 2028
+        },
+        "start_time": "2026-12-12T08:00:00Z",
+        "end_time": "2026-12-12T09:00:00Z",
+        "contact_email": "sara.ferreira.104@example.test",
+        "add_ons": [
+          "WASH"
+        ],
+        "notes": "Car makes a noise when braking."
+      },
+      {
+        "customer_ref": "CUS-200927",
+        "service_code": "WASH_ONLY",
+        "vehicle": {
+          "plate": "GRU3K",
+          "make": "Solano",
+          "model_year": 2014
+        },
+        "start_time": "2026-12-14T15:30:00Z",
+        "end_time": "2026-12-14T16:30:00Z",
+        "contact_email": "ava.sato.105@example.test",
+        "notes": "Car makes a noise when braking."
+      },
+      {
+        "customer_ref": "CUS-425029",
+        "service_code": "BRAKE_CHECK",
+        "vehicle": {
+          "plate": "6U71Y4",
+          "make": "Nordic",
+          "model_year": 2021
+        },
+        "start_time": "2026-12-05T09:00:00Z",
+        "end_time": "2026-12-05T10:00:00Z",
+        "contact_email": "eli.duarte.106@example.test",
+        "add_ons": [
+          "AIR_FILTER",
+          "WASH"
+        ]
+      },
+      {
+        "customer_ref": "CUS-843049",
+        "service_code": "BRAKE_CHECK",
+        "vehicle": {
+          "plate": "PF74YJ",
+          "make": "Kestrel",
+          "model_year": 2014
+        },
+        "start_time": "2026-12-09T08:00:00Z",
+        "end_time": "2026-12-09T09:00:00Z",
+        "contact_email": "mia.brandt.107@example.test",
+        "add_ons": [
+          "AIR_FILTER",
+          "WASH"
+        ],
+        "notes": "Please call when ready."
+      }
+    ]
+  }
+}

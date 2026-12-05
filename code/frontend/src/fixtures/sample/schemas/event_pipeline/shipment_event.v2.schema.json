@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/schemas/shipment_event/2.0.0",
+  "title": "Shipment tracking event 2.0.0",
+  "description": "Fictional schema for the UC08 SynthForge challenge. Rule R01: ingest_time >= event_time (not expressible in JSON Schema). x-scale gives the number of decimal places for decimal fields (multipleOf is avoided because of floating-point precision).",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique event key. A re-delivered event keeps its event_id."
+    },
+    "shipment_id": {
+      "type": "string",
+      "pattern": "^SHP-[0-9]{8}$",
+      "description": "Shipment the event belongs to."
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "PICKED_UP",
+        "IN_TRANSIT",
+        "OUT_FOR_DELIVERY",
+        "DELIVERED",
+        "EXCEPTION"
+      ],
+      "description": "What happened."
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "x-minimum": "2026-01-01T00:00:00Z",
+      "x-maximum": "2026-12-31T23:59:59Z",
+      "description": "When the event happened at the source (UTC)."
+    },
+    "ingest_time": {
+      "type": "string",
+      "format": "date-time",
+      "x-minimum": "2026-01-01T00:00:00Z",
+      "x-maximum": "2026-12-31T23:59:59Z",
+      "description": "When the pipeline received the event (UTC). Delivery field."
+    },
+    "sequence_no": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "description": "Order of the event within its shipment."
+    },
+    "carrier_code": {
+      "type": "string",
+      "enum": [
+        "CX1",
+        "CX2",
+        "CX3",
+        "CX4"
+      ],
+      "description": "Fictional carrier."
+    },
+    "weight_grams": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 70000,
+      "description": "Parcel weight in grams. Replaces weight_kg in 2.0.0."
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z .'-]*$",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Fictional or generic city name."
+        },
+        "country_code": {
+          "type": "string",
+          "enum": [
+            "US",
+            "GB",
+            "IN",
+            "DE",
+            "FR",
+            "SG",
+            "AU"
+          ],
+          "description": "ISO 3166-1 alpha-2."
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Latitude.",
+          "x-scale": 4
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Longitude.",
+          "x-scale": 4
+        }
+      },
+      "required": [
+        "city",
+        "country_code",
+        "lat",
+        "lon"
+      ],
+      "additionalProperties": false,
+      "description": "Where the event happened."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "FRAGILE",
+          "PRIORITY",
+          "RETURN",
+          "OVERSIZE"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 4,
+      "description": "Handling tags."
+    },
+    "temperature_c": {
+      "type": "number",
+      "minimum": -30,
+      "maximum": 60,
+      "description": "Parcel temperature. New optional field in 2.0.0.",
+      "x-scale": 1
+    },
+    "checkpoint_id": {
+      "type": "string",
+      "pattern": "^CP-[0-9]{6}$",
+      "description": "Pipeline checkpoint (batch) that delivered the event. Delivery field."
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "2.0.0"
+      ],
+      "description": "Record schema version."
+    }
+  },
+  "required": [
+    "event_id",
+    "shipment_id",
+    "event_type",
+    "event_time",
+    "ingest_time",
+    "sequence_no",
+    "carrier_code",
+    "weight_grams",
+    "location",
+    "checkpoint_id",
+    "schema_version"
+  ],
+  "additionalProperties": false
+}

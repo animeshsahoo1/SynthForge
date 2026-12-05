@@ -1,0 +1,12 @@
+{
+  "profile_id": "valid",
+  "title": "Valid",
+  "purpose": "Clean data that passes every field, key, relationship and rule check.",
+  "quality_mix": {
+    "bad_pct": 0,
+    "anomaly_pct": 0,
+    "boundary_valid_pct": 0
+  },
+  "suggested_defects": [],
+  "notes": "Use as the baseline. Sample pack P01 uses this profile."
+}

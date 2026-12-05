@@ -1,0 +1,53 @@
+{
+  "canonical_version": "1.0",
+  "schema_id": "service_appointments_api",
+  "schema_version": "1.0.0",
+  "title": "Vehicle service appointments API (API contract)",
+  "description": "Fictional booking API. appointment_request is the POST body; appointment_created is the 201 response body. The same contract is given in appointments.openapi.yaml.",
+  "entities": [
+    {
+      "name": "appointment_request",
+      "description": "Request body for POST /v1/appointments and each item of POST /v1/appointments:batch.",
+      "primary_key": [],
+      "fields": [
+        {"name": "customer_ref", "type": "string", "required": true, "pattern": "^CUS-[0-9]{6}$", "description": "Fictional customer reference."},
+        {"name": "service_code", "type": "category", "required": true, "enum": ["OIL_CHANGE", "TYRE_ROTATION", "BRAKE_CHECK", "FULL_SERVICE", "EV_BATTERY_CHECK"], "description": "Service booked."},
+        {"name": "vehicle", "type": "object", "required": true, "description": "Vehicle being serviced.", "fields": [
+          {"name": "plate", "type": "string", "required": true, "pattern": "^[A-Z0-9]{2,8}$", "description": "Fictional plate, 2-8 upper-case letters or digits."},
+          {"name": "make", "type": "string", "required": true, "min_length": 1, "max_length": 30, "description": "Vehicle make."},
+          {"name": "model_year", "type": "integer", "required": true, "min": 1990, "max": 2027, "description": "Model year."}
+        ]},
+        {"name": "start_time", "type": "timestamp", "required": true, "min": "2026-01-01T00:00:00Z", "max": "2027-12-31T23:59:59Z", "description": "Slot start (UTC)."},
+        {"name": "end_time", "type": "timestamp", "required": true, "min": "2026-01-01T00:00:00Z", "max": "2027-12-31T23:59:59Z", "description": "Slot end (UTC). After start_time (R01), at most 240 minutes later (R02)."},
+        {"name": "contact_email", "type": "email", "required": true, "max_length": 100, "description": "Fictional address on a reserved domain (example.test)."},
+        {"name": "add_ons", "type": "array", "required": false, "items": {"type": "category", "enum": ["WASH", "INTERIOR_CLEAN", "WIPER_REPLACE", "AIR_FILTER"]}, "min_items": 0, "max_items": 4, "description": "Optional extras."},
+        {"name": "notes", "type": "text", "required": false, "max_length": 300, "description": "Free-text notes from the customer."}
+      ]
+    },
+    {
+      "name": "appointment_created",
+      "description": "201 response body.",
+      "primary_key": ["appointment_id"],
+      "fields": [
+        {"name": "appointment_id", "type": "uuid", "required": true, "description": "Server-generated key."},
+        {"name": "status", "type": "category", "required": true, "enum": ["CONFIRMED", "WAITLISTED"], "description": "Booking status."},
+        {"name": "customer_ref", "type": "string", "required": true, "pattern": "^CUS-[0-9]{6}$", "description": "Echo of the request."},
+        {"name": "service_code", "type": "category", "required": true, "enum": ["OIL_CHANGE", "TYRE_ROTATION", "BRAKE_CHECK", "FULL_SERVICE", "EV_BATTERY_CHECK"], "description": "Echo of the request."},
+        {"name": "start_time", "type": "timestamp", "required": true, "description": "Echo of the request."},
+        {"name": "end_time", "type": "timestamp", "required": true, "description": "Echo of the request."}
+      ]
+    }
+  ],
+  "relationships": [],
+  "rules": [
+    {"rule_id": "R01", "entity": "appointment_request", "type": "compare", "left": "end_time", "operator": ">", "right": "start_time", "description": "end_time is after start_time."},
+    {"rule_id": "R02", "entity": "appointment_request", "type": "max_duration_minutes", "start": "start_time", "end": "end_time", "value": 240, "description": "An appointment lasts at most 240 minutes."}
+  ],
+  "api": {
+    "endpoints": [
+      {"method": "POST", "path": "/v1/appointments", "request": "appointment_request", "responses": {"201": "appointment_created", "422": "validation_error"}},
+      {"method": "POST", "path": "/v1/appointments:batch", "request": "{\"items\": [appointment_request, ...]} (1-20 items)", "responses": {"207": "batch_result"}}
+    ],
+    "validation_error": "{\"errors\": [{\"path\": \"vehicle.model_year\", \"check\": \"range\", \"message\": \"...\"}]}"
+  }
+}
