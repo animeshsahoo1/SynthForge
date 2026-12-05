@@ -1,0 +1,49 @@
+{
+  "profile_id": "negative",
+  "title": "Negative",
+  "purpose": "Every generated record or payload breaks exactly one rule, plus a small set of valid controls.",
+  "quality_mix": {
+    "bad_pct": 60,
+    "anomaly_pct": 0,
+    "boundary_valid_pct": 0
+  },
+  "suggested_defects": [
+    {
+      "defect_id": "MISSING_FIELD",
+      "weight": 1
+    },
+    {
+      "defect_id": "NULL_VALUE",
+      "weight": 1
+    },
+    {
+      "defect_id": "INVALID_TYPE",
+      "weight": 1
+    },
+    {
+      "defect_id": "MALFORMED_DATE",
+      "weight": 1
+    },
+    {
+      "defect_id": "OUT_OF_RANGE",
+      "weight": 1
+    },
+    {
+      "defect_id": "EXCESSIVE_LENGTH",
+      "weight": 1
+    },
+    {
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "weight": 1
+    },
+    {
+      "defect_id": "INVALID_ENUM",
+      "weight": 1
+    },
+    {
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "weight": 1
+    }
+  ],
+  "notes": "Useful for API contract and validation tests. Sample pack P04 uses this profile."
+}

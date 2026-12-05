@@ -1,0 +1,622 @@
+[
+  {
+    "registration_id": "REG-000001",
+    "first_name": "Maya",
+    "last_name": "Petrov",
+    "email": "maya.petrov.1@example.test",
+    "phone": null,
+    "date_of_birth": "1990-03-04",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Silverline Goods",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S4"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": true,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-11-24T13:50:22Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000002",
+    "first_name": "Mateo",
+    "last_name": "Patel",
+    "email": "mateo.patel.2@example.test",
+    "phone": "+1-555-0120",
+    "date_of_birth": "1996-10-14",
+    "attendee_type": "PROFESSIONAL",
+    "company": null,
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": false,
+    "comments": "Please share the session slides afterwards.",
+    "submitted_at": "2026-12-03T03:02:54Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000003",
+    "first_name": "Leo",
+    "last_name": "Brandt",
+    "email": "leo.brandt.3@example.test",
+    "phone": "+1-555-0166",
+    "date_of_birth": "1962-04-06",
+    "attendee_type": "STUDENT",
+    "company": null,
+    "student_id": "STU-44658",
+    "website": null,
+    "sessions": [
+      "S4"
+    ],
+    "dietary_requirement": "VEGETARIAN",
+    "consent_marketing": true,
+    "comments": "Please share the session slides afterwards.",
+    "submitted_at": "2026-12-10T23:59:59Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000004",
+    "first_name": "Leo",
+    "last_name": "Sato",
+    "email": "leo.sato.4@example.test",
+    "phone": "+1-555-0143",
+    "date_of_birth": "2004-01-02",
+    "attendee_type": "STUDENT",
+    "company": null,
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1",
+      "S6"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": false,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-11-21T03:30:34Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000005",
+    "first_name": "Owen",
+    "last_name": "Sato",
+    "email": "owen.sato.5@example.test",
+    "phone": "+1-555-0192",
+    "date_of_birth": "1969-06-24",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Lumen Works",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1",
+      "S6"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": true,
+    "comments": "Looking forward to the data quality track.",
+    "submitted_at": "2026-10-25T13:02:30Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000006",
+    "first_name": "Jonas",
+    "last_name": "Duarte",
+    "email": "jonas.duarte.6@example.test",
+    "phone": "+1-555-0107",
+    "date_of_birth": "2003-04-09",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Cobalt Ridge Systems",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S3"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": true,
+    "comments": "Looking forward to the data quality track.",
+    "submitted_at": "2026-10-02T06:42:46Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000007",
+    "first_name": "Jonas",
+    "last_name": "Hart",
+    "email": "jonas.hart.7@example.test",
+    "phone": "+1-555-0125",
+    "date_of_birth": "2001-08-11",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Silverline Goods",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S2",
+      "S5"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": true,
+    "comments": "Please share the session slides afterwards.",
+    "submitted_at": "2026-10-27T02:47:55Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000008",
+    "first_name": "Mateo",
+    "last_name": "Rivera",
+    "email": "mateo.rivera.8@example.test",
+    "phone": "+1-555-0187",
+    "date_of_birth": "1966-02-28",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Lumen Works",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S4",
+      "S5"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": false,
+    "comments": null,
+    "submitted_at": "2026-11-24T20:24:43Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000009",
+    "first_name": "Ines",
+    "last_name": "Sato",
+    "email": "ines.sato.9@example.test",
+    "phone": "+1-555-0154",
+    "date_of_birth": "1983-06-25",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Silverline Goods",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S5"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": true,
+    "comments": "Looking forward to the data quality track.",
+    "submitted_at": "2026-11-25T10:28:49Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000010",
+    "first_name": "Lena Lena Lena Lena Lena Lena Lena Lena L",
+    "last_name": "Novak",
+    "email": "lena.novak.10@example.test",
+    "phone": "+1-555-0114",
+    "date_of_birth": "1966-08-12",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Harbor Analytics",
+    "student_id": null,
+    "website": "https://novak-10.example.com",
+    "sessions": [
+      "S2",
+      "S4"
+    ],
+    "dietary_requirement": "VEGETARIAN",
+    "consent_marketing": false,
+    "comments": null,
+    "submitted_at": "2026-11-02T18:45:44Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000011",
+    "first_name": "Jonas",
+    "last_name": "Novak",
+    "email": "jonas.novak.11@example.test",
+    "phone": null,
+    "date_of_birth": "1985-02-15",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Silverline Goods",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1",
+      "S6"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": true,
+    "comments": "Looking forward to the data quality track.",
+    "submitted_at": "2026-11-11T07:26:33Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000012",
+    "first_name": "Jonas",
+    "last_name": "Sato",
+    "email": "jonas.sato.12@example.test",
+    "phone": null,
+    "date_of_birth": "2010-12-11",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Oakmere Supply",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S3",
+      "S5"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": true,
+    "comments": "First time attending.",
+    "submitted_at": "2026-11-15T18:36:50Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000013",
+    "first_name": "Y",
+    "last_name": "Haddad",
+    "email": "yuki.haddad.13@example.test",
+    "phone": "+1-555-0113",
+    "date_of_birth": "2004-01-21",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Juniper Freight",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": true,
+    "comments": "Looking forward to the data quality track.",
+    "submitted_at": "2026-10-13T03:17:14Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000014",
+    "first_name": "Anika",
+    "last_name": "Quinn",
+    "email": "anika.quinn.14@example.test",
+    "phone": "+1-555-0176",
+    "date_of_birth": "1988-11-10",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Bluepeak Trading",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1",
+      "S2",
+      "S3"
+    ],
+    "dietary_requirement": "HALAL",
+    "consent_marketing": true,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-10-29T05:51:36Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000015",
+    "first_name": "Priya",
+    "last_name": "Varga Varga Varga Varga Varga Varga Varg",
+    "email": "priya.varga.15@example.test",
+    "phone": null,
+    "date_of_birth": "1990-07-10",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Oakmere Supply",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1"
+    ],
+    "dietary_requirement": "VEGAN",
+    "consent_marketing": true,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-10-27T02:46:38Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000016",
+    "first_name": "Yuki",
+    "last_name": "Hart",
+    "email": "yuki.hart.16@example.test",
+    "phone": "+1-555-0157",
+    "date_of_birth": "2010-12-10",
+    "attendee_type": "STUDENT",
+    "company": null,
+    "student_id": "STU-10212",
+    "website": null,
+    "sessions": [
+      "S3",
+      "S6"
+    ],
+    "dietary_requirement": "HALAL",
+    "consent_marketing": false,
+    "comments": null,
+    "submitted_at": "2026-12-02T06:53:14Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000017",
+    "first_name": "Nadia",
+    "last_name": "Haddad",
+    "email": "nadia.haddad.17@example.test",
+    "phone": null,
+    "date_of_birth": "1973-03-22",
+    "attendee_type": "Student",
+    "company": "Oakmere Supply",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S2"
+    ],
+    "dietary_requirement": "VEGAN",
+    "consent_marketing": true,
+    "comments": null,
+    "submitted_at": "2026-11-03T15:30:06Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000018",
+    "first_name": "Sara",
+    "last_name": "Rivera",
+    "email": "sara.rivera.18@example.test",
+    "phone": null,
+    "date_of_birth": "1939-12-31",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Cobalt Ridge Systems",
+    "student_id": null,
+    "website": "https://rivera-18.example.com",
+    "sessions": [
+      "S5"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": false,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-11-06T03:45:30Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000019",
+    "first_name": "Maya",
+    "last_name": "Rivera",
+    "email": "maya.rivera.19@example.test",
+    "phone": "+1-555-0100",
+    "date_of_birth": "1974-01-29",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Northwind Labs",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S6"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": true,
+    "comments": "First time attending.",
+    "submitted_at": "2026-10-15T04:07:55Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000020",
+    "first_name": "Tomas",
+    "last_name": "Haddad",
+    "email": "tomas.haddad.20@example.test",
+    "phone": "+1-555-0106",
+    "date_of_birth": "2000-03-06",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Northwind Labs",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1",
+      "S2",
+      "S3",
+      "S4"
+    ],
+    "dietary_requirement": "VEGAN",
+    "consent_marketing": false,
+    "comments": "Looking forward to the data quality track.",
+    "submitted_at": "2026-10-08T15:21:24Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000021",
+    "first_name": "Yuki",
+    "last_name": "Okafor",
+    "email": "yuki.okafor.21@example.test",
+    "phone": null,
+    "date_of_birth": "1985-03-29",
+    "attendee_type": "STUDENT",
+    "company": null,
+    "student_id": "STU-62551",
+    "website": null,
+    "sessions": [
+      "S4",
+      "S6"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": true,
+    "comments": "Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the session slides afterwards. Please share the",
+    "submitted_at": "2026-10-09T01:02:20Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000022",
+    "first_name": "Eli",
+    "last_name": "Patel",
+    "email": "eli.patel.22@example.test",
+    "phone": null,
+    "date_of_birth": "1973-06-26",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Northwind Labs",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S4",
+      "S5"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": false,
+    "comments": "First time attending.",
+    "submitted_at": "2026-11-09T14:39:34Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000023",
+    "first_name": "Noah",
+    "last_name": "   ",
+    "email": "noah.rivera.23@example.test",
+    "phone": "+1-555-0199",
+    "date_of_birth": "2001-04-08",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Northwind Labs",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S2",
+      "S3"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": false,
+    "comments": null,
+    "submitted_at": "2026-10-05T16:58:54Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000024",
+    "first_name": "Ava",
+    "last_name": "Duarte",
+    "email": "ava.duarte.24@example.test",
+    "phone": null,
+    "date_of_birth": "1970-06-05",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Harbor Analytics Harbor Analytics Harbor Analytics Harbor Analytics Harbor Analy",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S3"
+    ],
+    "dietary_requirement": null,
+    "consent_marketing": true,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-11-16T12:24:39Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000025",
+    "first_name": "Kofi",
+    "last_name": "Ferreira",
+    "email": "kofi.ferreira.25@example.test",
+    "phone": "+1-555-0103",
+    "date_of_birth": "1966-07-23",
+    "attendee_type": "STUDENT",
+    "company": null,
+    "student_id": "STU-46624",
+    "website": null,
+    "sessions": [
+      "S1",
+      "S6"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": true,
+    "comments": "First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attending. First time attend",
+    "submitted_at": "2026-10-12T22:38:10Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000026",
+    "first_name": "Felix",
+    "last_name": "Duarte",
+    "email": "felix.duarte.26@example.test",
+    "phone": "+1-555-0138",
+    "date_of_birth": "1985-01-14",
+    "attendee_type": "SPEAKER",
+    "company": "Cobalt Ridge Systems",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S3",
+      "S5"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": false,
+    "comments": "Looking forward to the data quality track.",
+    "submitted_at": "2026-10-26T05:49:25Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000027",
+    "first_name": "Lena",
+    "last_name": "Duarte",
+    "email": "lena.duarte.27@example.test",
+    "phone": "+1-555-0132",
+    "date_of_birth": "1940-01-01",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Northwind Labs",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1",
+      "S5"
+    ],
+    "dietary_requirement": "VEGETARIAN",
+    "consent_marketing": true,
+    "comments": "Please share the session slides afterwards.",
+    "submitted_at": "2026-10-12T12:17:45Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000028",
+    "first_name": "Leo",
+    "last_name": "Okafor",
+    "email": "leo.okafor.28@example.test",
+    "phone": "+1-555-0132",
+    "date_of_birth": "1988-12-30",
+    "attendee_type": "STUDENT",
+    "company": null,
+    "student_id": "STU-51198",
+    "website": null,
+    "sessions": [
+      "S5"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": true,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-10-16T06:36:44Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000029",
+    "first_name": "Anika",
+    "last_name": "Osei",
+    "email": "anika.osei.29@example.test",
+    "phone": "+1-555-0122",
+    "date_of_birth": "1988-05-30",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Harbor Analytics",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1",
+      "S3"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": false,
+    "comments": null,
+    "submitted_at": "2026-11-16T13:34:44Z",
+    "event_date": "2026-12-10"
+  },
+  {
+    "registration_id": "REG-000030",
+    "first_name": "Mia",
+    "last_name": "Laine",
+    "email": "mia.laine.30@example.test",
+    "phone": "+1-555-0188",
+    "date_of_birth": "1974-03-14",
+    "attendee_type": "PROFESSIONAL",
+    "company": "Juniper Freight",
+    "student_id": null,
+    "website": null,
+    "sessions": [
+      "S1"
+    ],
+    "dietary_requirement": "NONE",
+    "consent_marketing": false,
+    "comments": "Interested in the API testing workshop.",
+    "submitted_at": "2026-10-12T17:05:26Z",
+    "event_date": "2026-12-10"
+  }
+]

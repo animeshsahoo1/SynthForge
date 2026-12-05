@@ -1,0 +1,277 @@
+{
+  "manifest_version": "1.0",
+  "pack_id": "P03_shipment_events_pipeline",
+  "config_id": "P03-shipment-events-pipeline",
+  "config_file": "input/generation_config.json",
+  "config_sha256": "b63007d9d35780303076f25cd7d95df8f9e4bde44b5ff78c450bfd25b7dff746",
+  "schema": {
+    "schema_id": "shipment_events",
+    "schema_version": "1.0.0",
+    "file": "01_schemas/event_pipeline/shipment_event.v1.canonical.json",
+    "sha256": "8d373a7741a44cccd8b395091cf8544bc416f39a6b32d127806bf2c9171562fe"
+  },
+  "seed": 20261124,
+  "profile": "anomaly_rich",
+  "generator": {
+    "name": "synthforge-reference-sample-builder",
+    "version": "1.0.0"
+  },
+  "generated_at": "2026-11-25T10:00:00Z",
+  "record_counts": {
+    "shipment_events": 565
+  },
+  "applied_rules": [
+    {
+      "id": "S01",
+      "defect_id": "MISSING_BATCH",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 5}"
+    },
+    {
+      "id": "S02",
+      "defect_id": "SCHEMA_DRIFT",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 80,
+      "how": "batch target {'from_batch': 10}"
+    },
+    {
+      "id": "S03",
+      "defect_id": "VOLUME_SPIKE",
+      "entity": "shipment_events",
+      "class": "anomaly",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 7}"
+    },
+    {
+      "id": "S04",
+      "defect_id": "TIMESTAMP_GAP",
+      "entity": "shipment_events",
+      "class": "anomaly",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 8}"
+    },
+    {
+      "id": "S05",
+      "defect_id": "DISTRIBUTION_SHIFT",
+      "entity": "shipment_events",
+      "class": "anomaly",
+      "requested_rows": 1,
+      "how": "batch target {'batch': 3, 'field': 'weight_kg'}"
+    },
+    {
+      "id": "S06",
+      "defect_id": "DUPLICATE_RECORD",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 4,
+      "how": "count"
+    },
+    {
+      "id": "S07",
+      "defect_id": "LATE_OR_OUT_OF_ORDER_EVENT",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 5,
+      "how": "count"
+    },
+    {
+      "id": "S08",
+      "defect_id": "INVALID_ENUM",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 3,
+      "how": "count"
+    },
+    {
+      "id": "S09",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S10",
+      "defect_id": "MALFORMED_DATE",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S11",
+      "defect_id": "MISSING_FIELD",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S12",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 2,
+      "how": "count"
+    },
+    {
+      "id": "S13",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "entity": "shipment_events",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    }
+  ],
+  "expected_quality": {
+    "validity_rate": {
+      "shipment_events": 0.8212
+    },
+    "deliberate_findings": 105
+  },
+  "results": {
+    "status": "PASS",
+    "validity_rate": 0.8212,
+    "findings": 105
+  },
+  "outputs": [
+    {
+      "file_id": "F001",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=00/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 44,
+      "bytes": 18163,
+      "sha256": "a4eadc9e2ddfb312d69d2c57617b8fa52d3fa891e8999ac28d6ef08e248aa6b9"
+    },
+    {
+      "file_id": "F002",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=01/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 36,
+      "bytes": 14923,
+      "sha256": "9d259b9ac926d81e4603d3fcd255b01afddda98cf8ab2090ec02ef188c258ea2"
+    },
+    {
+      "file_id": "F003",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=02/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 39,
+      "bytes": 16079,
+      "sha256": "766cdade744a3fe160b7303eb37810104df8659bb3165333b56b22388f62a3d0"
+    },
+    {
+      "file_id": "F004",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=03/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 39,
+      "bytes": 16184,
+      "sha256": "b50d7346af62fe6a04065fcbc9a573d9c5637225c8437c62d1cd7482a0a45928"
+    },
+    {
+      "file_id": "F005",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=04/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 46,
+      "bytes": 19007,
+      "sha256": "03f6ac87ba0ffce9091af762d9d8dc22517a73ce74882acc64df123e261ac3d7"
+    },
+    {
+      "file_id": "F006",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=06/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 46,
+      "bytes": 18890,
+      "sha256": "1976abdacf5f921ada52d2802a11c1242e7f39bf495c52bd5f092f03fee0b25d"
+    },
+    {
+      "file_id": "F007",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=07/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 156,
+      "bytes": 64378,
+      "sha256": "7c956bea04c32a4b6fc330f464eb119c1761112a517c7d5a03cacdc311776b99"
+    },
+    {
+      "file_id": "F008",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=08/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 36,
+      "bytes": 14861,
+      "sha256": "4e9365dc79b33c9921ce12a4e1e2aeb482e960ec5364a32bb7a47bb08a6bf5e4"
+    },
+    {
+      "file_id": "F009",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=09/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 43,
+      "bytes": 17744,
+      "sha256": "35c76c6d527205baf16eea64c3db76aeabb8e7f8518e508cbfe11e309150de86"
+    },
+    {
+      "file_id": "F010",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=10/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 37,
+      "bytes": 16136,
+      "sha256": "d5eb1a3f0489dcdc721d1a6a2f599da95d15b3eda341da0b2858f3862146fdb8"
+    },
+    {
+      "file_id": "F011",
+      "path": "output/data/shipment_events/ingest_date=2026-11-24/hour=11/part-00000.jsonl",
+      "format": "jsonl",
+      "entity": "shipment_events",
+      "records": 43,
+      "bytes": 18578,
+      "sha256": "6e01007a6ef662d783143e9db5c6d0a8cf3eab5673b926d967fc229c3d7ad09f"
+    },
+    {
+      "file_id": "F012",
+      "path": "output/data/_checkpoints.jsonl",
+      "format": "jsonl",
+      "entity": "checkpoint log",
+      "records": 11,
+      "bytes": 2564,
+      "sha256": "43f8b94dbd03cdb18b64b23b101cf7fb803fca4ab53791119066249b8e5c07eb"
+    },
+    {
+      "file_id": "F013",
+      "path": "output/anomaly_ledger.csv",
+      "format": "csv",
+      "entity": "ledger",
+      "records": 105,
+      "bytes": 27933,
+      "sha256": "c214a07c66e414fbefdc301342b7181730cfbfb8ae690e2de56adb36c1a35eba"
+    },
+    {
+      "file_id": "F014",
+      "path": "output/quality_report.json",
+      "format": "json",
+      "entity": "report",
+      "records": null,
+      "bytes": 8288,
+      "sha256": "28ae5a59c37b636912530611efcf522a05ada4c5658b6d7e6e69437487c90b55"
+    },
+    {
+      "file_id": "F015",
+      "path": "output/quality_report.md",
+      "format": "markdown",
+      "entity": "report",
+      "records": null,
+      "bytes": 4390,
+      "sha256": "f215c5dba5e56b5d0c50a767337b2f96b30859f90fe5127caa51828acca8cba5"
+    }
+  ]
+}

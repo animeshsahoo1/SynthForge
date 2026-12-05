@@ -1,0 +1,36 @@
+{
+  "profile_id": "boundary",
+  "title": "Boundary",
+  "purpose": "Values exactly at limits (valid) and just outside them (bad).",
+  "quality_mix": {
+    "bad_pct": 30,
+    "anomaly_pct": 0,
+    "boundary_valid_pct": 30
+  },
+  "defect_mode": "just_outside",
+  "suggested_defects": [
+    {
+      "defect_id": "BOUNDARY_VALUE",
+      "weight": 1
+    },
+    {
+      "defect_id": "EXCESSIVE_LENGTH",
+      "weight": 1,
+      "params": {
+        "extra": 1
+      }
+    },
+    {
+      "defect_id": "OUT_OF_RANGE",
+      "weight": 1,
+      "params": {
+        "mode": "just_outside"
+      }
+    },
+    {
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "weight": 1
+    }
+  ],
+  "notes": "Sample pack P05 uses this profile."
+}

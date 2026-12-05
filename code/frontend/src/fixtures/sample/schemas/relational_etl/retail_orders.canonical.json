@@ -1,0 +1,99 @@
+{
+  "canonical_version": "1.0",
+  "schema_id": "retail_orders",
+  "schema_version": "1.0.0",
+  "title": "Retail orders (relational ETL)",
+  "description": "Fictional retail order system with six related tables. Used for relational ETL and database testing.",
+  "entities": [
+    {
+      "name": "suppliers",
+      "description": "Fictional suppliers of products.",
+      "primary_key": ["supplier_id"],
+      "fields": [
+        {"name": "supplier_id", "type": "string", "required": true, "pattern": "^SUP-[0-9]{3}$", "description": "Supplier key, e.g. SUP-001."},
+        {"name": "supplier_name", "type": "string", "required": true, "min_length": 1, "max_length": 60, "semantic_type": "company.name", "description": "Fictional company name."},
+        {"name": "country_code", "type": "category", "required": true, "enum": ["US", "GB", "IN", "DE", "FR", "SG", "AU"], "description": "ISO 3166-1 alpha-2 country code."},
+        {"name": "website", "type": "url", "required": false, "max_length": 120, "description": "Fictional website on a reserved domain (example.com / .test)."}
+      ]
+    },
+    {
+      "name": "products",
+      "description": "Products for sale. A product may have no supplier (optional parent).",
+      "primary_key": ["sku"],
+      "fields": [
+        {"name": "sku", "type": "string", "required": true, "pattern": "^[A-Z]{3}-[0-9]{4}$", "description": "Stock keeping unit, e.g. KTL-4821."},
+        {"name": "product_name", "type": "string", "required": true, "min_length": 1, "max_length": 60, "semantic_type": "product.name", "description": "Display name."},
+        {"name": "category", "type": "category", "required": true, "enum": ["HOME", "GARDEN", "TOOLS", "KIDS", "OUTDOOR"], "description": "Product category."},
+        {"name": "unit_price", "type": "decimal", "required": true, "min": 0.5, "max": 999.99, "scale": 2, "description": "List price in the order currency."},
+        {"name": "supplier_id", "type": "string", "required": false, "pattern": "^SUP-[0-9]{3}$", "description": "Optional link to suppliers."},
+        {"name": "is_discontinued", "type": "boolean", "required": true, "default": false, "description": "True when no longer sold."}
+      ]
+    },
+    {
+      "name": "customers",
+      "description": "Fictional customers.",
+      "primary_key": ["customer_id"],
+      "fields": [
+        {"name": "customer_id", "type": "uuid", "required": true, "description": "Surrogate key (UUID v4)."},
+        {"name": "customer_no", "type": "integer", "required": true, "unique": true, "min": 100001, "max": 999999, "description": "Human-facing customer number, generated sequentially."},
+        {"name": "full_name", "type": "string", "required": true, "min_length": 1, "max_length": 80, "pattern": "^[A-Za-z][A-Za-z .'-]*$", "semantic_type": "person.full_name", "description": "Fictional person name. Letters, spaces, apostrophes, dots and hyphens only."},
+        {"name": "email", "type": "email", "required": true, "unique": true, "max_length": 120, "semantic_type": "person.email", "description": "Fictional address on a reserved domain (example.test)."},
+        {"name": "country_code", "type": "category", "required": true, "enum": ["US", "GB", "IN", "DE", "FR", "SG", "AU"], "description": "ISO 3166-1 alpha-2 country code."},
+        {"name": "signup_date", "type": "date", "required": true, "min": "2024-01-01", "max": "2026-11-20", "description": "Date the customer registered."},
+        {"name": "is_active", "type": "boolean", "required": true, "default": true, "description": "False when the account is closed."}
+      ]
+    },
+    {
+      "name": "loyalty_accounts",
+      "description": "Optional loyalty account. At most one per customer (one-to-one).",
+      "primary_key": ["account_id"],
+      "fields": [
+        {"name": "account_id", "type": "string", "required": true, "pattern": "^LOY-[0-9]{6}$", "description": "Loyalty account key."},
+        {"name": "customer_id", "type": "uuid", "required": true, "unique": true, "description": "Owning customer. Unique, so one account per customer."},
+        {"name": "tier", "type": "category", "required": true, "enum": ["BRONZE", "SILVER", "GOLD", "PLATINUM"], "description": "Loyalty tier."},
+        {"name": "points_balance", "type": "integer", "required": true, "min": 0, "max": 250000, "description": "Current points."},
+        {"name": "opened_on", "type": "date", "required": true, "min": "2024-01-01", "max": "2026-11-20", "description": "Date the account was opened."}
+      ]
+    },
+    {
+      "name": "orders",
+      "description": "Customer orders.",
+      "primary_key": ["order_id"],
+      "fields": [
+        {"name": "order_id", "type": "uuid", "required": true, "description": "Order key (UUID v4)."},
+        {"name": "customer_id", "type": "uuid", "required": true, "description": "Ordering customer."},
+        {"name": "order_date", "type": "date", "required": true, "min": "2026-01-01", "max": "2026-12-31", "description": "Date the order was placed."},
+        {"name": "status", "type": "category", "required": true, "enum": ["NEW", "PAID", "SHIPPED", "DELIVERED", "CANCELLED"], "description": "Order status."},
+        {"name": "shipped_date", "type": "date", "required": false, "min": "2026-01-01", "max": "2026-12-31", "description": "Set only when status is SHIPPED or DELIVERED (rule R03)."},
+        {"name": "currency", "type": "category", "required": true, "enum": ["USD", "EUR", "GBP"], "description": "ISO 4217 currency."},
+        {"name": "total_amount", "type": "decimal", "required": true, "min": 0, "max": 99999.99, "scale": 2, "description": "Sum of the order's line totals (rule R02)."}
+      ]
+    },
+    {
+      "name": "order_items",
+      "description": "Order lines. Composite key (order_id, line_no).",
+      "primary_key": ["order_id", "line_no"],
+      "fields": [
+        {"name": "order_id", "type": "uuid", "required": true, "description": "Parent order."},
+        {"name": "line_no", "type": "integer", "required": true, "min": 1, "max": 50, "description": "Line number within the order, starting at 1."},
+        {"name": "sku", "type": "string", "required": true, "pattern": "^[A-Z]{3}-[0-9]{4}$", "description": "Product ordered."},
+        {"name": "quantity", "type": "integer", "required": true, "min": 1, "max": 20, "description": "Units ordered."},
+        {"name": "unit_price", "type": "decimal", "required": true, "min": 0.5, "max": 999.99, "scale": 2, "description": "Price per unit, copied from the product at order time."},
+        {"name": "line_total", "type": "decimal", "required": true, "min": 0, "max": 19999.8, "scale": 2, "description": "quantity x unit_price (rule R01)."}
+      ]
+    }
+  ],
+  "relationships": [
+    {"relationship_id": "REL1", "parent": "suppliers", "parent_key": ["supplier_id"], "child": "products", "child_key": ["supplier_id"], "cardinality": "one_to_many", "optional_parent": true, "description": "A product may have no supplier."},
+    {"relationship_id": "REL2", "parent": "customers", "parent_key": ["customer_id"], "child": "loyalty_accounts", "child_key": ["customer_id"], "cardinality": "one_to_one", "optional_parent": false, "description": "A customer has zero or one loyalty account; every account has a customer."},
+    {"relationship_id": "REL3", "parent": "customers", "parent_key": ["customer_id"], "child": "orders", "child_key": ["customer_id"], "cardinality": "one_to_many", "optional_parent": false, "description": "Every order belongs to a customer."},
+    {"relationship_id": "REL4", "parent": "orders", "parent_key": ["order_id"], "child": "order_items", "child_key": ["order_id"], "cardinality": "one_to_many", "optional_parent": false, "description": "Every order line belongs to an order."},
+    {"relationship_id": "REL5", "parent": "products", "parent_key": ["sku"], "child": "order_items", "child_key": ["sku"], "cardinality": "one_to_many", "optional_parent": false, "description": "Every order line references a product."}
+  ],
+  "rules": [
+    {"rule_id": "R01", "entity": "order_items", "type": "derived_product", "target": "line_total", "operands": ["quantity", "unit_price"], "description": "line_total equals quantity x unit_price."},
+    {"rule_id": "R02", "entity": "orders", "type": "derived_sum", "target": "total_amount", "relationship": "REL4", "child_field": "line_total", "description": "total_amount equals the sum of the order's line_total values."},
+    {"rule_id": "R03", "entity": "orders", "type": "conditional_required", "field": "shipped_date", "when": {"field": "status", "in": ["SHIPPED", "DELIVERED"]}, "otherwise": "must_be_empty", "description": "shipped_date is required when status is SHIPPED or DELIVERED, and empty otherwise."},
+    {"rule_id": "R04", "entity": "orders", "type": "compare", "left": "shipped_date", "operator": ">=", "right": "order_date", "description": "shipped_date is on or after order_date."}
+  ]
+}

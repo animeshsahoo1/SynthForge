@@ -1,0 +1,69 @@
+{
+  "profile_id": "mixed_quality",
+  "title": "Mixed quality",
+  "purpose": "Mostly valid data with a realistic share of bad rows and a few anomalies.",
+  "quality_mix": {
+    "bad_pct": 8,
+    "anomaly_pct": 2,
+    "boundary_valid_pct": 0
+  },
+  "suggested_defects": [
+    {
+      "defect_id": "NULL_VALUE",
+      "weight": 1
+    },
+    {
+      "defect_id": "BLANK_VALUE",
+      "weight": 1
+    },
+    {
+      "defect_id": "INVALID_TYPE",
+      "weight": 1
+    },
+    {
+      "defect_id": "MALFORMED_DATE",
+      "weight": 1
+    },
+    {
+      "defect_id": "OUT_OF_RANGE",
+      "weight": 1
+    },
+    {
+      "defect_id": "EXCESSIVE_LENGTH",
+      "weight": 1
+    },
+    {
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "weight": 1
+    },
+    {
+      "defect_id": "INVALID_ENUM",
+      "weight": 1
+    },
+    {
+      "defect_id": "DUPLICATE_RECORD",
+      "weight": 1
+    },
+    {
+      "defect_id": "DUPLICATE_KEY",
+      "weight": 1
+    },
+    {
+      "defect_id": "BROKEN_FOREIGN_KEY",
+      "weight": 1
+    },
+    {
+      "defect_id": "ORPHAN_RECORD",
+      "weight": 1
+    },
+    {
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "weight": 1
+    },
+    {
+      "defect_id": "VALUE_OUTLIER",
+      "weight": 1
+    }
+  ],
+  "notes": "Sample pack P02 uses this profile with entity-level overrides."
+}

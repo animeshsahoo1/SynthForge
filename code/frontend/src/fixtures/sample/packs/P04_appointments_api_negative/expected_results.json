@@ -1,0 +1,233 @@
+{
+  "expected_results_version": "1.0",
+  "pack_id": "P04_appointments_api_negative",
+  "config_id": "P04-appointments-api-negative",
+  "seed": 20261201,
+  "purpose": "Reference results for input/generation_config.json under the sample conventions (How_To_Use_Data.md, Part C). Compare with output/quality_report.json.",
+  "record_counts": {
+    "appointment_request": 28,
+    "appointment_created": 4
+  },
+  "quality_mix": [
+    {
+      "entity": "appointment_request",
+      "records": 28,
+      "requested_bad_pct": 60,
+      "generated_bad_rows": 15,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 13
+    },
+    {
+      "entity": "appointment_created",
+      "records": 4,
+      "requested_bad_pct": 60,
+      "generated_bad_rows": 2,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 2
+    }
+  ],
+  "defect_allocation": [
+    {
+      "id": "D01",
+      "defect_id": "MISSING_FIELD",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D02",
+      "defect_id": "NULL_VALUE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D03",
+      "defect_id": "INVALID_TYPE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D04",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D05",
+      "defect_id": "INVALID_ENUM",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D06",
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D07",
+      "defect_id": "EXCESSIVE_LENGTH",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D08",
+      "defect_id": "MALFORMED_DATE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D09",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D10",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D11",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "D12",
+      "defect_id": "INVALID_TYPE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "B01",
+      "defect_id": "INVALID_ENUM",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "B02",
+      "defect_id": "OUT_OF_RANGE",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "B03",
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "entity": "appointment_request",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "R01",
+      "defect_id": "MISSING_FIELD",
+      "entity": "appointment_created",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    },
+    {
+      "id": "R02",
+      "defect_id": "INVALID_ENUM",
+      "entity": "appointment_created",
+      "class": "bad",
+      "requested_rows": 1,
+      "how": "count"
+    }
+  ],
+  "expected_failures_by_check": [
+    {
+      "entity": "appointment_created",
+      "check": "enum",
+      "count": 1
+    },
+    {
+      "entity": "appointment_created",
+      "check": "required",
+      "count": 1
+    },
+    {
+      "entity": "appointment_request",
+      "check": "array_size",
+      "count": 1
+    },
+    {
+      "entity": "appointment_request",
+      "check": "enum",
+      "count": 2
+    },
+    {
+      "entity": "appointment_request",
+      "check": "length",
+      "count": 1
+    },
+    {
+      "entity": "appointment_request",
+      "check": "pattern",
+      "count": 1
+    },
+    {
+      "entity": "appointment_request",
+      "check": "range",
+      "count": 2
+    },
+    {
+      "entity": "appointment_request",
+      "check": "required",
+      "count": 2
+    },
+    {
+      "entity": "appointment_request",
+      "check": "rule:R01",
+      "count": 2
+    },
+    {
+      "entity": "appointment_request",
+      "check": "rule:R02",
+      "count": 1
+    },
+    {
+      "entity": "appointment_request",
+      "check": "type",
+      "count": 3
+    }
+  ],
+  "expected_rule_violations": {
+    "R01": 2,
+    "R02": 1
+  },
+  "expected_referential_integrity_violations": {}
+}

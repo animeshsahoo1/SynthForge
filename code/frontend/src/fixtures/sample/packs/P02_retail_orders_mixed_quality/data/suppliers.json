@@ -1,0 +1,38 @@
+[
+  {
+    "supplier_id": "SUP-001",
+    "supplier_name": "Northwind Labs",
+    "country_code": "IN",
+    "website": null
+  },
+  {
+    "supplier_id": "SUP-002",
+    "supplier_name": "Bluepeak Trading",
+    "country_code": "US",
+    "website": "https://bluepeak-trading.example.com"
+  },
+  {
+    "supplier_id": "SUP-003",
+    "supplier_name": "Harbor Analytics",
+    "country_code": "IN",
+    "website": "https://harbor-analytics.example.com"
+  },
+  {
+    "supplier_id": "SUP-004",
+    "supplier_name": "Cobalt Ridge Systems",
+    "country_code": "US",
+    "website": null
+  },
+  {
+    "supplier_id": "SUP-005",
+    "supplier_name": "Juniper Freight",
+    "country_code": "IN",
+    "website": "https://juniper-freight.example.com"
+  },
+  {
+    "supplier_id": "SUP-006",
+    "supplier_name": "Lumen Works",
+    "country_code": "US",
+    "website": "https://lumen-works.example.com"
+  }
+]

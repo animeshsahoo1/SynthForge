@@ -1,0 +1,171 @@
+openapi: 3.0.3
+info:
+  title: Vehicle service appointments API (fictional)
+  version: 1.0.0
+  description: >
+    Fictional API contract for the UC08 SynthForge challenge. The same contract is
+    given in appointments.canonical.json. Rules R01 (end_time after start_time) and
+    R02 (at most 240 minutes) cannot be expressed in OpenAPI and are listed as x-rules.
+servers:
+  - url: https://api.example.test
+paths:
+  /v1/appointments:
+    post:
+      summary: Book one appointment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentRequest'
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentCreated'
+        '422':
+          description: Request failed validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+  /v1/appointments:batch:
+    post:
+      summary: Book up to 20 appointments in one call
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    $ref: '#/components/schemas/AppointmentRequest'
+      responses:
+        '207':
+          description: Per-item results; valid items are booked, invalid items are rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResult'
+components:
+  schemas:
+    AppointmentRequest:
+      type: object
+      required: [customer_ref, service_code, vehicle, start_time, end_time, contact_email]
+      properties:
+        customer_ref:
+          type: string
+          pattern: '^CUS-[0-9]{6}$'
+        service_code:
+          type: string
+          enum: [OIL_CHANGE, TYRE_ROTATION, BRAKE_CHECK, FULL_SERVICE, EV_BATTERY_CHECK]
+        vehicle:
+          type: object
+          required: [plate, make, model_year]
+          properties:
+            plate:
+              type: string
+              pattern: '^[A-Z0-9]{2,8}$'
+            make:
+              type: string
+              minLength: 1
+              maxLength: 30
+            model_year:
+              type: integer
+              minimum: 1990
+              maximum: 2027
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        contact_email:
+          type: string
+          format: email
+          maxLength: 100
+        add_ons:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+            enum: [WASH, INTERIOR_CLEAN, WIPER_REPLACE, AIR_FILTER]
+        notes:
+          type: string
+          maxLength: 300
+      x-rules:
+        - id: R01
+          rule: end_time > start_time
+        - id: R02
+          rule: end_time - start_time <= 240 minutes
+    AppointmentCreated:
+      type: object
+      required: [appointment_id, status, customer_ref, service_code, start_time, end_time]
+      properties:
+        appointment_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [CONFIRMED, WAITLISTED]
+        customer_ref:
+          type: string
+          pattern: '^CUS-[0-9]{6}$'
+        service_code:
+          type: string
+          enum: [OIL_CHANGE, TYRE_ROTATION, BRAKE_CHECK, FULL_SERVICE, EV_BATTERY_CHECK]
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+    ValidationError:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            required: [path, check, message]
+            properties:
+              path:
+                type: string
+                example: vehicle.model_year
+              check:
+                type: string
+                enum: [required, type, range, length, pattern, enum, array_size, rule]
+              rule_id:
+                type: string
+                example: R01
+              message:
+                type: string
+    BatchResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [index, status]
+            properties:
+              index:
+                type: integer
+              status:
+                type: integer
+                enum: [201, 422]
+              appointment_id:
+                type: string
+                format: uuid
+              errors:
+                $ref: '#/components/schemas/ValidationError/properties/errors'

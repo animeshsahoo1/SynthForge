@@ -1,0 +1,92 @@
+{
+  "expected_results_version": "1.0",
+  "pack_id": "P01_retail_orders_valid",
+  "config_id": "P01-retail-orders-valid",
+  "seed": 20261125,
+  "purpose": "Reference results for input/generation_config.json under the sample conventions (How_To_Use_Data.md, Part C). Compare with output/quality_report.json.",
+  "record_counts": {
+    "suppliers": 6,
+    "products": 20,
+    "customers": 40,
+    "loyalty_accounts": 23,
+    "orders": 80,
+    "order_items": 193
+  },
+  "quality_mix": [
+    {
+      "entity": "suppliers",
+      "records": 6,
+      "requested_bad_pct": 0,
+      "generated_bad_rows": 0,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 6
+    },
+    {
+      "entity": "products",
+      "records": 20,
+      "requested_bad_pct": 0,
+      "generated_bad_rows": 0,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 20
+    },
+    {
+      "entity": "customers",
+      "records": 40,
+      "requested_bad_pct": 0,
+      "generated_bad_rows": 0,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 40
+    },
+    {
+      "entity": "loyalty_accounts",
+      "records": 23,
+      "requested_bad_pct": 0,
+      "generated_bad_rows": 0,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 23
+    },
+    {
+      "entity": "orders",
+      "records": 80,
+      "requested_bad_pct": 0,
+      "generated_bad_rows": 0,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 80
+    },
+    {
+      "entity": "order_items",
+      "records": 193,
+      "requested_bad_pct": 0,
+      "generated_bad_rows": 0,
+      "requested_anomaly_pct": 0,
+      "generated_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "expected_valid_records": 193
+    }
+  ],
+  "defect_allocation": [],
+  "expected_failures_by_check": [],
+  "expected_rule_violations": {
+    "R01": 0,
+    "R02": 0,
+    "R03": 0,
+    "R04": 0
+  },
+  "expected_referential_integrity_violations": {
+    "REL1": 0,
+    "REL2": 0,
+    "REL3": 0,
+    "REL4": 0,
+    "REL5": 0
+  }
+}

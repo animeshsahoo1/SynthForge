@@ -1,0 +1,345 @@
+{
+  "report_version": "1.0",
+  "pack_id": "P03_shipment_events_pipeline",
+  "config_id": "P03-shipment-events-pipeline",
+  "schema_id": "shipment_events",
+  "schema_version": "1.0.0",
+  "seed": 20261124,
+  "profile": "anomaly_rich",
+  "generated_at": "2026-11-25T10:00:00Z",
+  "summary": {
+    "status": "PASS",
+    "total_records": 565,
+    "valid_records": 464,
+    "validity_rate": 0.8212,
+    "ledger_entries": 105,
+    "deliberate_failures_expected": 105,
+    "checks_failed_or_flagged": 105,
+    "missed_defects": 0,
+    "unexplained_findings": 0
+  },
+  "volume": [
+    {
+      "entity": "shipment_events",
+      "requested": "12 batches x ~40 events",
+      "generated": 565
+    }
+  ],
+  "quality_mix": [
+    {
+      "entity": "shipment_events",
+      "records": 565,
+      "requested_bad_pct": 3,
+      "generated_bad_rows": 101,
+      "detected_bad_rows": 101,
+      "requested_anomaly_pct": 15,
+      "generated_anomaly_rows": 0,
+      "flagged_anomaly_rows": 0,
+      "boundary_valid_rows": 0,
+      "valid_records": 464,
+      "validity_rate": 0.8212
+    }
+  ],
+  "defects_by_type": [
+    {
+      "defect_id": "DISTRIBUTION_SHIFT",
+      "requested_rows": 1,
+      "injected_rows": 1,
+      "detected_rows": 1
+    },
+    {
+      "defect_id": "DUPLICATE_RECORD",
+      "requested_rows": 4,
+      "injected_rows": 4,
+      "detected_rows": 4
+    },
+    {
+      "defect_id": "ILLEGAL_CHARACTERS",
+      "requested_rows": 1,
+      "injected_rows": 1,
+      "detected_rows": 1
+    },
+    {
+      "defect_id": "INCONSISTENT_FIELD_COMBINATION",
+      "requested_rows": 2,
+      "injected_rows": 2,
+      "detected_rows": 2
+    },
+    {
+      "defect_id": "INVALID_ENUM",
+      "requested_rows": 3,
+      "injected_rows": 3,
+      "detected_rows": 3
+    },
+    {
+      "defect_id": "LATE_OR_OUT_OF_ORDER_EVENT",
+      "requested_rows": 5,
+      "injected_rows": 5,
+      "detected_rows": 5
+    },
+    {
+      "defect_id": "MALFORMED_DATE",
+      "requested_rows": 2,
+      "injected_rows": 2,
+      "detected_rows": 2
+    },
+    {
+      "defect_id": "MISSING_BATCH",
+      "requested_rows": 1,
+      "injected_rows": 1,
+      "detected_rows": 1
+    },
+    {
+      "defect_id": "MISSING_FIELD",
+      "requested_rows": 2,
+      "injected_rows": 2,
+      "detected_rows": 2
+    },
+    {
+      "defect_id": "OUT_OF_RANGE",
+      "requested_rows": 2,
+      "injected_rows": 2,
+      "detected_rows": 2
+    },
+    {
+      "defect_id": "SCHEMA_DRIFT",
+      "requested_rows": 80,
+      "injected_rows": 80,
+      "detected_rows": 80
+    },
+    {
+      "defect_id": "TIMESTAMP_GAP",
+      "requested_rows": 1,
+      "injected_rows": 1,
+      "detected_rows": 1
+    },
+    {
+      "defect_id": "VOLUME_SPIKE",
+      "requested_rows": 1,
+      "injected_rows": 1,
+      "detected_rows": 1
+    }
+  ],
+  "checks": [
+    {
+      "entity": "shipment_events",
+      "check": "checkpoint_continuity",
+      "class": "failure",
+      "expected": 1,
+      "actual": 1,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "distribution_drift",
+      "class": "anomaly_flag",
+      "expected": 1,
+      "actual": 1,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "duplicate_record",
+      "class": "failure",
+      "expected": 4,
+      "actual": 4,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "enum",
+      "class": "failure",
+      "expected": 3,
+      "actual": 3,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "late_arrival",
+      "class": "failure",
+      "expected": 5,
+      "actual": 5,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "pattern",
+      "class": "failure",
+      "expected": 1,
+      "actual": 1,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "range",
+      "class": "failure",
+      "expected": 2,
+      "actual": 2,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "required",
+      "class": "failure",
+      "expected": 2,
+      "actual": 2,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "rule:R01",
+      "class": "failure",
+      "expected": 2,
+      "actual": 2,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "schema_conformance",
+      "class": "failure",
+      "expected": 80,
+      "actual": 80,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "timestamp_continuity",
+      "class": "anomaly_flag",
+      "expected": 1,
+      "actual": 1,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "type",
+      "class": "failure",
+      "expected": 2,
+      "actual": 2,
+      "match": true
+    },
+    {
+      "entity": "shipment_events",
+      "check": "volume_profile",
+      "class": "anomaly_flag",
+      "expected": 1,
+      "actual": 1,
+      "match": true
+    }
+  ],
+  "referential_integrity": [],
+  "rule_conformance": [
+    {
+      "rule_id": "R01",
+      "entity": "shipment_events",
+      "description": "An event cannot be received before it happened.",
+      "violations_expected": 2,
+      "violations_found": 2
+    }
+  ],
+  "outputs": [
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=00/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 44,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=01/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 36,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=02/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 39,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=03/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 39,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=04/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 46,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=06/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 46,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=07/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 156,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=08/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 36,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=09/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 43,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=10/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 37,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/shipment_events/ingest_date=2026-11-24/hour=11/part-00000.jsonl",
+      "format": "jsonl",
+      "records": 43,
+      "parsed_ok": true
+    },
+    {
+      "file": "output/data/_checkpoints.jsonl",
+      "format": "jsonl",
+      "records": 11,
+      "parsed_ok": true
+    }
+  ],
+  "reproducibility": {
+    "seed": 20261124,
+    "rerun_rule": "Same configuration file, same seed and same generator version produce byte-identical output files. Compare the sha256 values in manifest.json."
+  },
+  "missed_defects": [],
+  "unexplained_findings": [],
+  "batch_findings": [
+    {
+      "check": "checkpoint_continuity",
+      "ref": "CP-000106",
+      "class": "fail",
+      "detail": "checkpoint CP-000106 missing between CP-000105 and CP-000107"
+    },
+    {
+      "check": "volume_profile",
+      "ref": "CP-000108",
+      "class": "flag",
+      "detail": "156 records vs median 43"
+    },
+    {
+      "check": "distribution_drift",
+      "ref": "CP-000104",
+      "class": "flag",
+      "detail": "batch mean 23.7 kg vs median of batch means 6.1 kg"
+    },
+    {
+      "check": "timestamp_continuity",
+      "ref": "CP-000109",
+      "class": "flag",
+      "detail": "no events between 2026-11-24T07:49:59Z and 2026-11-24T08:40:21Z"
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+import type { CanonicalSchema, Catalog, LedgerRow, Manifest, Profile, QualityReport } from '../types';
+
+/**
+ * The ONLY surface the UI uses to get data. Two implementations exist:
+ *  - fixtureApi.ts: temporary data derived from the organizer sample ZIP (source: 'fixture')
+ *  - liveApi.ts:    HTTP calls to the FastAPI backend (source: 'live')
+ * Nothing under src/features or src/components imports a fixture directly.
+ */
+export type DataSource = 'fixture' | 'live';
+export type ModeId = 'etl' | 'pipeline' | 'api' | 'form';
+
+export interface ModeInfo {
+  id: ModeId;
+  title: string;
+  tagline: string;
+  description: string;
+  /** What the tester gets, in one line each. */
+  outputs: string[];
+  /** Mode-specific vocabulary for UI copy. */
+  recordNoun: string;
+}
+
+export interface DefectRule {
+  id: string;
+  defectId: string;
+  entity: string;
+  field?: string;
+}
+
+export interface Scenario {
+  profileId: string;
+  seed: string;
+  /** rows (events/cases) per entity */
+  volume: Record<string, number>;
+  badPct: number;
+  anomalyPct: number;
+  boundaryPct: number;
+  defects: DefectRule[];
+  formats: string[];
+  dateFrom: string;
+  dateTo: string;
+}
+
+export interface CellFlag {
+  ledgerId: string;
+  class: 'bad' | 'anomaly' | 'boundary_valid';
+  defectId: string;
+  defectName: string;
+  field: string;
+  original: string;
+  injected: string;
+  expectedCheck: string;
+  explanation: string;
+}
+
+export interface PreviewRow {
+  /** stable identity (primary key text) */
+  key: string;
+  /** 1-based position in the entity's records */
+  position: number;
+  cells: Record<string, string | undefined>;
+  /** field name -> flag */
+  flags: Record<string, CellFlag>;
+  /** flags that concern the whole row (duplicate key, duplicate record...) */
+  rowFlags: CellFlag[];
+}
+
+export interface PreviewTable {
+  entity: string;
+  columns: string[];
+  rows: PreviewRow[];
+  totalRows: number;
+}
+
+export interface Finding {
+  ledgerId: string;
+  class: 'bad' | 'anomaly' | 'boundary_valid';
+  defectId: string;
+  defectName: string;
+  entity: string;
+  ref: string;
+  explanation: string;
+}
+
+export interface CleanPreview {
+  source: DataSource;
+  tables: PreviewTable[];
+  notes: string[];
+}
+
+export interface DefectPreview {
+  source: DataSource;
+  tables: PreviewTable[];
+  /** batch/entity-level findings that have no row to highlight (missing batch, removed parent, volume spike) */
+  findings: Finding[];
+  counts: { bad: number; anomaly: number; boundary_valid: number };
+  notes: string[];
+}
+
+export type RunState = 'running' | 'succeeded' | 'failed' | 'cancelled';
+export interface RunStage { id: string; label: string; state: 'pending' | 'active' | 'done' | 'failed' }
+export interface RunHandle { runId: string; startedAt: number }
+export interface RunStatus {
+  runId: string;
+  state: RunState;
+  progress: number; // 0..1
+  stages: RunStage[];
+  rowsDone: number;
+  rowsTotal: number;
+  elapsedMs: number;
+  message?: string;
+  /** true when the progress is a simulation (fixture mode). */
+  simulated: boolean;
+}
+
+export interface ResultFile {
+  fileId: string;
+  name: string;
+  kind: 'data' | 'ledger' | 'manifest' | 'report' | 'config';
+  format: string;
+  entity?: string;
+  records?: number;
+  bytes?: number;
+  sha256?: string;
+  downloadable: boolean;
+}
+
+export interface RunResults {
+  source: DataSource;
+  runId: string;
+  summary: QualityReport['summary'];
+  manifest: Manifest;
+  files: ResultFile[];
+  /** the written data, with highlighted cells, for the data viewer */
+  tables: PreviewTable[];
+  ledger: LedgerRow[];
+  /** every file in the organizer manifest (inventory), whether or not it can be downloaded here */
+  inventory: Manifest['outputs'];
+  /** absent in fixture mode; set by the backend when a ZIP exists */
+  zipUrl?: string;
+}
+
+export interface FileContent { filename: string; mime: string; content: string }
+
+export type ImportFormat = 'canonical_json' | 'sql_ddl';
+export interface ImportRequest { name: string; text: string; format: ImportFormat }
+export interface Rejection { code: string; message: string; location?: string; rule: string }
+export type ImportResult = { ok: true; schema: CanonicalSchema; warnings: string[] } | { ok: false; rejection: Rejection };
+
+export interface PreviewRequest { mode: ModeId; schema: CanonicalSchema; scenario: Scenario }
+
+export interface SynthForgeApi {
+  readonly source: DataSource;
+  listModes(): Promise<ModeInfo[]>;
+  getSampleSchema(mode: ModeId): Promise<CanonicalSchema>;
+  getDefaultScenario(mode: ModeId): Promise<Scenario>;
+  getCatalog(): Promise<Catalog>;
+  getProfiles(): Promise<Profile[]>;
+  importSchema(req: ImportRequest): Promise<ImportResult>;
+  getCleanPreview(req: PreviewRequest): Promise<CleanPreview>;
+  getDefectPreview(req: PreviewRequest): Promise<DefectPreview>;
+  startRun(req: PreviewRequest): Promise<RunHandle>;
+  getRunStatus(handle: RunHandle): Promise<RunStatus>;
+  cancelRun(handle: RunHandle): Promise<void>;
+  getResults(handle: RunHandle, mode: ModeId, scenario: Scenario): Promise<RunResults>;
+  getQualityReport(handle: RunHandle, mode: ModeId): Promise<QualityReport>;
+  getFile(handle: RunHandle, mode: ModeId, fileId: string): Promise<FileContent>;
+}
