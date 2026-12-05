@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from .. import engine
 from ..adapters.config import DefectRule
 from ..adapters.schema import Schema
-from ..defects.batch import BATCH, DELIVERY_DEFECTS, Stream, drift
+from ..defects.batch import BATCH, DELIVERY_DEFECTS, Stream, drift, targets
 from ..fields import format_temporal, time_key
 from ..planner import autotarget
 from ..planner.profile import clean as clean_profile
@@ -101,12 +101,28 @@ def run(schema, config, catalog: dict, events: list, profile: dict, new_event=No
         expanded, extra = autotarget.expand(ctx, row_profile)
         shortfalls += extra
         config.defects = batch_rules + expanded.defects
+
+    def drift_target(rule):
+        """(entity, version) of the schema the stream drifts to."""
+        if next_schema is not None:
+            return next_schema.entity(entity.name), next_schema.schema_version
+        if "to_schema" in rule.params:
+            raise ValueError(f"{rule.id}: pass next_schema, loaded from {rule.params['to_schema']}")
+        return (drift.derive_entity(entity, schema.rules, schema.schema_version),
+                drift.next_version(schema.schema_version))
+
+    first_drift = next((r for r in config.defects if r.defect_id == "SCHEMA_DRIFT"), None)
+    config.defects, refused = targets.check(
+        stream, config.defects, catalog, drift_target(first_drift)[0] if first_drift else None,
+        lambda rule_id: ctx.rng("target", rule_id))
+    shortfalls += refused
     delivery = [r for r in config.defects if _is_delivery(r)]
     row_rules = [r for r in config.defects if not _is_delivery(r)]
 
     batch_entries, delivery_entries = [], []
     missing_rules = [r for r in delivery if r.defect_id == "MISSING_BATCH"]
     stream.missing = {r.target["batch"] for r in missing_rules}
+    stream.drift_from = next((r.target["from_batch"] for r in delivery if r.defect_id == "SCHEMA_DRIFT"), None)
     for defect in ORDER:
         for rule in (r for r in delivery if r.defect_id == defect):
             made, short = BATCH[defect](stream, rule, ctx.rng("batch", rule.id), new_event)
@@ -115,13 +131,7 @@ def run(schema, config, catalog: dict, events: list, profile: dict, new_event=No
 
     drift_entries, next_entity = [], None
     for rule in (r for r in delivery if r.defect_id == "SCHEMA_DRIFT"):
-        if next_schema is not None:
-            next_entity, version = next_schema.entity(entity.name), next_schema.schema_version
-        elif "to_schema" in rule.params:
-            raise ValueError(f"{rule.id}: pass next_schema, loaded from {rule.params['to_schema']}")
-        else:
-            next_entity = drift.derive_entity(entity, schema.rules, schema.schema_version)
-            version = drift.next_version(schema.schema_version)
+        next_entity, version = drift_target(rule)
         drift_entries += drift.apply(stream, rule, next_entity, version, ctx.rng("drift", rule.id))
 
     row_entries, row_short = _row_defects(schema, config, catalog, stream, row_rules, profile)

@@ -29,6 +29,8 @@ class Stream:
         self.batches = [[] for _ in range(settings["batches"])]
         self.missing: set = set()
         self.reserved: set = set()  # ids of rows that already carry a delivery defect or served as a source
+        self.copies: set = set()  # ids of re-delivered copies
+        self.drift_from = None  # first batch of the newer schema, when the stream drifts
         for event in events:
             at = parse_timestamp(value_at(event, self.event_time))
             n = None if at is None else (at - self.start) // self.length
@@ -120,6 +122,8 @@ def distribution_shift(stream, rule, rng, new_event):
 
 def _sources(stream, rule, rng, target: int, earliest_gap: int):
     wanted = rule.target.get("from_batches") or list(range(max(target - earliest_gap, 0)))
+    if rule.defect_id == "DUPLICATE_RECORD" and stream.drift_from is not None:
+        wanted = [b for b in wanted if b < stream.drift_from]  # the copy must still match its original after drift
     pool = [(b, row) for b in wanted if b < target and b not in stream.missing
             for row in stream.batches[stream.check_batch(b)] if id(row) not in stream.reserved]
     rng.shuffle(pool)
@@ -137,6 +141,7 @@ def redelivery(stream, rule, rng, new_event):
         stream.deliver(duplicate, target, stream.arrival_in(target, rng))
         stream.batches[target].append(duplicate)
         stream.reserved.update((id(row), id(duplicate)))
+        stream.copies.add(id(duplicate))
         notes = (f"first delivered in {stream.checkpoint_id(source)}, re-delivered in "
                  f"{stream.checkpoint_id(target)} with new {stream.ingest_time}")
         entries.append(LedgerEntry(rule.id, "bad", rule.defect_id, stream.entity.name, "duplicate_record",

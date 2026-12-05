@@ -94,7 +94,11 @@ def apply(stream: Stream, rule, new_entity, new_version: str, rng) -> list:
     notes = "; ".join(renamed + ([f"{', '.join(added)} added"] if added else []))
     entries = []
     for n in range(first, len(stream.batches)):
+        if n in stream.missing:  # never delivered: nothing to record
+            continue
         for row in stream.batches[n]:
+            if id(row) in stream.copies:  # a re-delivered message keeps the shape it was first sent in
+                continue
             ref, old_version = record_ref(row, stream.entity), row[stream.version]
             convert(row, stream.entity, new_entity, names, rng)
             row[stream.version] = new_version
