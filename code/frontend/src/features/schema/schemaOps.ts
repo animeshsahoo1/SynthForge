@@ -148,13 +148,21 @@ export function describeRule(r: Rule): string {
     }
     case 'min_age': return `${r.field} makes the person at least ${r.years} years old on ${r.reference}.`;
     case 'max_duration_minutes': return `${r.end} is at most ${r.value} minutes after ${r.start}.`;
+    case 'status_dependent': {
+      const cases = (Array.isArray(r.cases) ? r.cases : []) as { in?: string[]; required?: string[]; empty?: string[]; allowed?: Record<string, string[]> }[];
+      return cases.map((c) => {
+        const parts = [...(c.required?.length ? [`${c.required.join(', ')} required`] : []), ...(c.empty?.length ? [`${c.empty.join(', ')} empty`] : []),
+          ...Object.entries(c.allowed ?? {}).map(([f, v]) => `${f} one of ${v.join('/')}`)];
+        return `When ${r.field} is ${(c.in ?? []).join(' or ')}: ${parts.join('; ')}.`;
+      }).join(' ');
+    }
     default: return '';
   }
 }
 
 export const RULE_LABEL: Record<string, string> = {
   compare: 'Compare two fields', derived_product: 'Product of fields (total = a x b)', derived_sum: 'Sum of child lines (parent total)',
-  conditional_required: 'Required or empty depending on another field', min_age: 'Minimum age on a date', max_duration_minutes: 'Maximum duration in minutes',
+  conditional_required: 'Required or empty depending on another field', min_age: 'Minimum age on a date', max_duration_minutes: 'Maximum duration in minutes', status_dependent: 'What a status requires (fields filled, empty or limited)',
 };
 
 /** Keep relationships and rules pointing at a field after it is renamed. */

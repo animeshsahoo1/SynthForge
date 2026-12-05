@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Badge, Button, Card, Checkbox, Dialog, Input, Select } from '@/components/ui';
 import { IconPlus, IconTrash } from '@/components/icons';
 import type { CanonicalSchema, Rule } from '@/lib/types';
-import { OPERATORS, RULE_TYPES, ruleProblem, type RuleType } from '@/lib/validation';
+import { OPERATORS, RULE_TYPES, ruleProblem, type RuleType, type StatusCase } from '@/lib/validation';
 import { describeRule, nextId, removeRule, RULE_LABEL, saveRule } from './schemaOps';
 
-/** Cross-field and derived rules (requirement 10): the six types the generator, defect engine and validator understand. */
+/** Cross-field and derived rules (requirement 10): the seven types the generator, defect engine and validator understand. */
 export function RulesPanel({ schema, onChange }: { schema: CanonicalSchema; onChange: (s: CanonicalSchema) => void }) {
   const [editing, setEditing] = useState<{ replace?: string; rule: Rule } | null>(null);
   const add = () => setEditing({ rule: { rule_id: nextId('R', schema.rules.map((r) => r.rule_id)), entity: schema.entities[0]!.name, type: 'compare', operator: '>=', description: '' } });
@@ -52,6 +52,7 @@ const fresh = (base: Pick<Rule, 'rule_id' | 'entity' | 'description'>, type: Rul
     case 'derived_sum': return { ...base, type };
     case 'conditional_required': return { ...base, type, when: { field: '', in: [] }, otherwise: 'must_be_empty' };
     case 'min_age': return { ...base, type, years: 18 };
+    case 'status_dependent': return { ...base, type, field: '', cases: [{ in: [], required: [] }] };
     default: return { ...base, type, value: 60 };
   }
 };
@@ -151,6 +152,51 @@ function RuleEditor({ schema, initial, isNew, onSave, onClose }: { schema: Canon
           {pick('End field', 'end', dated.length ? dated : names)}
           <Input label="Longest allowed (minutes)" inputMode="numeric" value={r.value === undefined ? '' : String(r.value)} onChange={(e) => set({ value: num(e.target.value) })} />
         </>}
+
+        {r.type === 'status_dependent' && (() => {
+          const statusFields = fields.filter((f) => f.enum?.length);
+          const sf = fields.find((f) => f.name === r.field);
+          const cases = (Array.isArray(r.cases) ? r.cases : []) as StatusCase[];
+          const others = fields.filter((f) => f.name !== r.field);
+          const enums = others.filter((f) => f.enum?.length);
+          const setCase = (i: number, patch: Partial<StatusCase>) => set({ cases: cases.map((c, j) => {
+            if (j !== i) return c;
+            const n: Record<string, unknown> = { ...c, ...patch };
+            for (const k of ['required', 'empty']) if (Array.isArray(n[k]) && !(n[k] as unknown[]).length) delete n[k];
+            if (n.allowed && !Object.keys(n.allowed as object).length) delete n.allowed;
+            return n as StatusCase;
+          }) });
+          const toggle = (list: string[] | undefined, v: string, on: boolean) => (on ? [...(list ?? []), v] : (list ?? []).filter((x) => x !== v));
+          return <>
+            <Select className="sm:col-span-2" label="Status field (the field whose value decides)" value={String(r.field ?? '')} onChange={(e) => set({ field: e.target.value, cases: [{ in: [], required: [] }] })}
+              hint={statusFields.length ? undefined : `${r.entity} has no field with a list of allowed values to use as a status.`}>
+              {[''].concat(statusFields.map((f) => f.name)).map((o) => <option key={o} value={o}>{o || 'choose…'}</option>)}
+            </Select>
+            {sf && cases.map((c, i) => (
+              <fieldset key={i} className="sm:col-span-2 space-y-2 rounded-md border border-line p-2">
+                <legend className="flex items-center gap-2 px-1 text-[13px] font-medium">Case {i + 1}
+                  <Button size="sm" variant="ghost" aria-label={`Remove case ${i + 1}`} onClick={() => set({ cases: cases.filter((_, j) => j !== i) })}><IconTrash /></Button></legend>
+                <div><div className="text-[13px] font-medium">When {sf.name} is</div><div className="flex flex-wrap gap-x-4">
+                  {(sf.enum ?? []).map((v) => <Checkbox key={v} label={v} checked={(c.in ?? []).includes(v)} onChange={(e) => setCase(i, { in: toggle(c.in, v, e.target.checked) })} />)}
+                </div></div>
+                <div><div className="text-[13px] font-medium">these must be filled</div><div className="flex flex-wrap gap-x-4">
+                  {others.map((f) => <Checkbox key={f.name} label={f.name} checked={(c.required ?? []).includes(f.name)} onChange={(e) => setCase(i, { required: toggle(c.required, f.name, e.target.checked) })} />)}
+                </div></div>
+                <div><div className="text-[13px] font-medium">these must be empty</div><div className="flex flex-wrap gap-x-4">
+                  {others.map((f) => <Checkbox key={f.name} label={f.name} checked={(c.empty ?? []).includes(f.name)} onChange={(e) => setCase(i, { empty: toggle(c.empty, f.name, e.target.checked) })} />)}
+                </div></div>
+                {enums.length > 0 && <div><div className="text-[13px] font-medium">these may only take some of their values (tick the allowed ones)</div>
+                  {enums.map((f) => (
+                    <div key={f.name} className="flex flex-wrap items-center gap-x-4"><span className="font-mono text-[13px]">{f.name}</span>
+                      {(f.enum ?? []).map((v) => <Checkbox key={v} label={v} checked={(c.allowed?.[f.name] ?? []).includes(v)}
+                        onChange={(e) => { const cur = toggle(c.allowed?.[f.name], v, e.target.checked); const a = { ...(c.allowed ?? {}) }; if (cur.length) a[f.name] = cur; else delete a[f.name]; setCase(i, { allowed: a }); }} />)}
+                    </div>))}
+                </div>}
+              </fieldset>
+            ))}
+            {sf && <div className="sm:col-span-2"><Button size="sm" onClick={() => set({ cases: [...cases, { in: [], required: [] }] })}><IconPlus /> Add case</Button></div>}
+          </>;
+        })()}
 
         <Input className="sm:col-span-2" label="Description" hint="Left blank, a sentence is written from the settings." value={r.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
       </div>

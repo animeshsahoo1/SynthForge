@@ -131,3 +131,24 @@ describe('relationship and rule validation', () => {
     for (const r of ok) expect(ruleProblem({ rule_id: 'R9', ...r } as never, s)).toBeNull();
   });
 });
+
+describe('status_dependent rule', () => {
+  const s = base();
+  const rule = (cases: unknown, field = 'a_id') => ({ rule_id: 'R9', entity: 'b', type: 'status_dependent', field, cases }) as never;
+  it('accepts cases that require, empty or limit fields, and describes them', () => {
+    const r = rule([{ in: ['x'], required: ['closed'] }, { in: ['y'], empty: ['closed'] }]);
+    expect(ruleProblem(r, s)).toBeNull();
+    expect(describeRule(r)).toBe('When a_id is x: closed required. When a_id is y: closed empty.');
+  });
+  it.each([
+    [[], 'a_id', /at least one case/],
+    [[{ in: [], required: ['closed'] }], 'a_id', /at least one status value/],
+    [[{ in: ['x'] }], 'a_id', /required, empty or limited/],
+    [[{ in: ['x'], required: ['closed'], empty: ['closed'] }], 'a_id', /both required and empty/],
+    [[{ in: ['x'], required: ['a_id'] }], 'a_id', /status field itself/],
+    [[{ in: ['x'], required: ['nope'] }], 'a_id', /does not exist/],
+    [[{ in: ['x'], required: ['closed'] }], '', /status field/],
+  ])('refuses an incomplete status rule %#', (cases, field, message) => {
+    expect(ruleProblem(rule(cases, field as string), s)).toMatch(message);
+  });
+});

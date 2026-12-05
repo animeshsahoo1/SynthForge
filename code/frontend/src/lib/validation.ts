@@ -85,8 +85,9 @@ export function relationshipProblem(r: Relationship, s: Shape): string | null {
   return null;
 }
 
+export interface StatusCase { in?: string[]; required?: string[]; empty?: string[]; allowed?: Record<string, string[]> }
 export const OPERATORS = ['>=', '>', '<=', '<', '==', '!='] as const;
-export const RULE_TYPES = ['compare', 'derived_product', 'derived_sum', 'conditional_required', 'min_age', 'max_duration_minutes'] as const;
+export const RULE_TYPES = ['compare', 'derived_product', 'derived_sum', 'conditional_required', 'min_age', 'max_duration_minutes', 'status_dependent'] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
 
 /** Why a rule cannot be evaluated by the generator and validator, or null. Mirrors rules.definition_problem in the backend. */
@@ -127,6 +128,22 @@ export function ruleProblem(r: Rule, s: Shape): string | null {
     case 'max_duration_minutes':
       if ((k = bad('start', 'end'))) return `choose the ${k} field.`;
       return typeof r.value === 'number' && r.value > 0 ? null : 'enter the maximum duration in minutes.';
+    case 'status_dependent': {
+      if (bad('field')) return 'choose the status field.';
+      const cases = Array.isArray(r.cases) ? (r.cases as StatusCase[]) : [];
+      if (!cases.length) return 'add at least one case.';
+      for (const [i, c] of cases.entries()) {
+        const n = `case ${i + 1}`;
+        if (!Array.isArray(c.in) || !c.in.length) return `${n}: choose at least one status value.`;
+        const req = c.required ?? [], emp = c.empty ?? [], allowed = c.allowed ?? {};
+        if (!req.length && !emp.length && !Object.keys(allowed).length) return `${n}: say what is required, empty or limited.`;
+        if ([...req, ...emp, ...Object.keys(allowed)].some((x) => !has(x))) return `${n}: a chosen field does not exist.`;
+        if (req.some((x) => emp.includes(x))) return `${n}: a field cannot be both required and empty.`;
+        if ([...req, ...emp, ...Object.keys(allowed)].includes(String(r.field))) return `${n}: the status field itself cannot be constrained.`;
+        if (Object.values(allowed).some((v) => !Array.isArray(v) || !v.length)) return `${n}: a limited field needs at least one allowed value.`;
+      }
+      return null;
+    }
     default:
       return `rule type "${String(r.type)}" is not supported.`;
   }
