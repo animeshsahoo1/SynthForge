@@ -167,3 +167,22 @@ Design only, not built yet. Code lives in a `privacy/` module, each check has a 
 - A definition-shaped file with a few real values can pass.
 - Real names used as enum values cannot be recognised.
 - We rely on the design: the tool never needs records, so it refuses them.
+
+  ## License
+
+Copyright © 2026 Team Schema Breakers — SynthForge.
+
+All rights reserved.
+
+SynthForge was developed as part of the Wells Fargo CodeITon 2026 Hackathon, Use Case UC08, Team T38.
+
+The source code, documentation and project artifacts are intended for hackathon submission, demonstration and authorized evaluation, subject to the event's terms and conditions.
+
+Unauthorized reproduction, redistribution, modification or commercial use is prohibited unless expressly permitted by the applicable rights holders.
+
+### Third-Party Libraries
+
+SynthForge uses third-party libraries and open-source technologies. These dependencies remain subject to their respective license terms and copyright notices.
+
+The technology stack and dependencies are documented in [TECH_STACK.md](./TECH_STACK.md).
+
