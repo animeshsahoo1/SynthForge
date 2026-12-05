@@ -15,9 +15,7 @@ from defect_engine.providers import api  # noqa: E402
 
 
 def write_json(path: Path, content) -> None:
-    path.write_text(json.dumps(content, indent=2, default=str) + "
-", encoding="utf-8", newline="
-")
+    path.write_text(json.dumps(content, indent=2, default=str) + "\n", encoding="utf-8", newline="\n")
 
 
 def run_api(pack, schema, config, catalog, out):
@@ -40,26 +38,30 @@ def run(pack: str, seed=None, out: Path | None = None):
     rows = packs.clean_rows(pack)
     plan = engine.make_plan(schema, config, catalog, rows, packs.profile(config.profile))
     result = engine.inject(schema, config, catalog, rows, plan, pack_id=pack)
-    out = out or ROOT / "out" / pack
     write_ledger(out / "anomaly_ledger.csv", result.ledger)
-    for name, content in (("report.json", result.report), ("rows.json", result.rows)):
-        (out / name).write_text(json.dumps(content, indent=2, default=str) + "\n", encoding="utf-8", newline="\n")
+    write_json(out / "report.json", result.report)
+    write_json(out / "rows.json", result.rows)
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pack", help="P01, P02, P05 or a full pack folder name")
+    parser.add_argument("pack", help="P01 to P05, or a full pack folder name")
     parser.add_argument("--seed", type=int)
     args = parser.parse_args()
     names = [p.name for p in (packs.SAMPLE / "03_sample_packs").iterdir() if p.name.startswith(args.pack)]
     if len(names) != 1:
         parser.error(f"no single sample pack matches {args.pack!r}")
     result = run(names[0], args.seed)
-    bad = sum(m["bad_rows"] for m in result.report["quality_mix"])
-    print(f"{names[0]}: {len(result.ledger)} ledger rows, {bad} bad rows, "
-          f"{len(result.report['shortfalls'])} shortfalls -> {ROOT / 'out' / names[0]}")
-    for s in result.report["shortfalls"]:
+    if hasattr(result, "cases"):
+        bad = sum(c["case_class"] == "invalid" for c in result.cases)
+        shortfalls = [vars(s) for s in result.shortfalls]
+    else:
+        bad = sum(m["bad_rows"] for m in result.report["quality_mix"])
+        shortfalls = result.report["shortfalls"]
+    print(f"{names[0]}: {len(result.ledger)} ledger rows, {bad} bad rows or cases, "
+          f"{len(shortfalls)} shortfalls -> {ROOT / 'out' / names[0]}")
+    for s in shortfalls:
         print(f"  {s['rule_id']} {s['defect_id']}: {s['actual']}/{s['requested']} ({s['reason']})")
 
 
