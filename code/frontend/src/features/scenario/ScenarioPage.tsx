@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StepFrame, PanelCard } from '@/app/StepFrame';
-import { Badge, Button, Checkbox, Input, Select, Skeleton } from '@/components/ui';
+import { Badge, Checkbox, Input, Skeleton } from '@/components/ui';
 import { ErrorState } from '@/components/feedback';
-import { IconPlus, IconTrash } from '@/components/icons';
 import { ClassGlyph } from '@/components/icons';
 import { api, type DefectRule, type Scenario } from '@/lib/api';
-import { classOfDefect, preflight, resolveBudget, MIX_KEY, type MixClass } from '@/lib/budget';
+import { preflight, resolveBudget, MIX_KEY, type MixClass } from '@/lib/budget';
 import { validateScenario } from '@/lib/validation';
 import { useDraft } from '@/state/draft';
 import { useEnsureScenario } from '@/state/useScenario';
+import { defectsFor } from '@/lib/defectCompat';
+import { DefectRules } from './DefectRules';
 
 const FORMATS = [
   { id: 'csv', label: 'CSV', required: true }, { id: 'json', label: 'JSON', required: true }, { id: 'jsonl', label: 'JSONL', required: true }, { id: 'sql_insert', label: 'SQL INSERT', required: true },
@@ -46,7 +47,7 @@ export function ScenarioPage() {
     if (!scenario || !catalog) return;
     let n = scenario.defects.length + 1;
     while (scenario.defects.some((d) => d.id === `X${String(n).padStart(2, '0')}`)) n++;
-    set({ defects: [...scenario.defects, { id: `X${String(n).padStart(2, '0')}`, defectId: catalog.defects[0]!.defect_id, entity: schema.entities[0]!.name }] });
+    set({ defects: [...scenario.defects, { id: `X${String(n).padStart(2, '0')}`, defectId: (defectsFor(catalog, draft.mode ?? undefined, schema, schema.entities[0]!.name)[0] ?? catalog.defects[0]!).defect_id, entity: schema.entities[0]!.name }] });
   };
 
   return (
@@ -108,28 +109,8 @@ export function ScenarioPage() {
               </details>
             </PanelCard>
 
-            <PanelCard title="Defect rules" aside={<Button size="sm" onClick={addRule} disabled={!catalog}><IconPlus /> Add rule</Button>}>
-              {catalogQ.isPending && <Skeleton className="h-16" label="Loading defect catalog" />}
-              {catalogQ.isError && <ErrorState error={catalogQ.error} onRetry={() => catalogQ.refetch()} />}
-              {catalog && scenario.defects.length === 0 && <p className="text-sm text-muted">No defect rules. Add one to plant defects; percentages above only set the budget.</p>}
-              <ul className="space-y-2">
-                {catalog && scenario.defects.map((d) => {
-                  const cls = classOfDefect(catalog, d.defectId);
-                  const ent = schema.entities.find((e) => e.name === d.entity);
-                  return (
-                    <li key={d.id} className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-line p-3 sm:grid-cols-12 sm:items-end">
-                      <span className="col-span-2 flex items-center gap-1 pb-2 font-mono text-xs sm:col-span-2"><ClassGlyph cls={cls} size={12} />{d.id}</span>
-                      <Select className="col-span-2 sm:col-span-9" label="Defect" value={d.defectId} onChange={(ev) => setRule(d.id, { defectId: ev.target.value })}>{catalog.defects.map((x) => <option key={x.defect_id} value={x.defect_id}>{x.name} ({x.class})</option>)}</Select>
-                      <Select className="sm:col-span-4" label="Entity" value={d.entity} onChange={(ev) => setRule(d.id, { entity: ev.target.value, field: undefined })}>{schema.entities.map((e) => <option key={e.name}>{e.name}</option>)}</Select>
-                      <Select className="sm:col-span-4" label="Field" value={d.field ?? ''} onChange={(ev) => setRule(d.id, { field: ev.target.value || undefined })}><option value="">(any)</option>{ent?.fields.map((f) => <option key={f.name}>{f.name}</option>)}</Select>
-                      <Input className="sm:col-span-2" label="Count" type="number" min={0} value={show(d.count ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { count: Number.isNaN(v) ? undefined : v }); }} />
-                      <Input className="sm:col-span-2" label="% rows" type="number" min={0} max={100} value={show(d.pct ?? NaN)} onChange={(ev) => { const v = num(ev.target.value); setRule(d.id, { pct: Number.isNaN(v) ? undefined : v }); }} />
-                      <Button className="col-span-2 sm:order-none sm:col-span-1 sm:col-start-12 sm:row-start-1 sm:justify-self-end" size="sm" variant="ghost" aria-label={`Remove rule ${d.id}`} onClick={() => set({ defects: scenario.defects.filter((x) => x.id !== d.id) })}><IconTrash /></Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </PanelCard>
+            <DefectRules catalog={catalog} pending={catalogQ.isPending} error={catalogQ.isError ? catalogQ.error : undefined} onRetry={() => catalogQ.refetch()}
+              scenario={scenario} schema={schema} mode={draft.mode ?? undefined} set={set} setRule={setRule} addRule={addRule} />
 
             <PanelCard title="Output formats">
               <div className="flex flex-wrap gap-x-5">
