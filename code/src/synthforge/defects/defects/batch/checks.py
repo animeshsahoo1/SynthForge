@@ -4,6 +4,9 @@ The numbers mirror the pipeline validator: a batch count above factor x the medi
 the median of the batch means, a quiet stretch longer than ``max_gap_minutes``.
 """
 
+from ...fields import parse_timestamp, value_at
+from ...planner.allocate import Shortfall
+
 # The pipeline validator does not run the config's outlier check yet (docs/defect_engine/req_for_pipeline.md, N1).
 # Set to True once it does; placement already keeps outliers on checked fields and off shifted batches.
 OUTLIERS_VALIDATED = False
@@ -15,6 +18,20 @@ DEFAULTS = {
     "timestamp_continuity": {"check": "timestamp_continuity", "max_gap_minutes": 30,
                              "ignore": "gaps explained by a missing checkpoint"},
 }
+
+
+def clean_pauses(anomaly_checks, stream) -> list:
+    """A warning when the clean stream already breaks the continuity check (few events per batch, or a tight limit)."""
+    setting = index(anomaly_checks).get("timestamp_continuity")
+    times = sorted(t for rows in stream.batches for row in rows
+                   if (t := parse_timestamp(value_at(row, stream.event_time))) is not None)
+    longest = max(((b - a).total_seconds() / 60 for a, b in zip(times, times[1:])), default=0)
+    if setting is None or longest <= setting.get("max_gap_minutes", 30):
+        return []
+    return [Shortfall("CHECK", "TIMESTAMP_GAP", 0, 0,
+                      f"clean events already pause for {longest:.0f} minutes, above the "
+                      f"{setting.get('max_gap_minutes', 30):g} the continuity check allows, so it will flag clean "
+                      "batches: raise max_gap_minutes or events_per_batch")]
 
 
 class Undetectable(Exception):

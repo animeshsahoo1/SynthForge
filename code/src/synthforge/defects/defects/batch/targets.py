@@ -52,6 +52,15 @@ def _named(rule):
     return None if key is None else rule.target.get(key, rule.params.get(key) if rule.defect_id in DELIVERED_TO else None)
 
 
+def _preferred(free: list, near: set) -> list:
+    """Of the possible batches: clear of the others and past the first hours (they feed re-deliveries), if any are."""
+    for wanted in (lambda b: b not in near and b >= 3, lambda b: b not in near and b > 0, lambda b: b not in near):
+        found = [b for b in free if wanted(b)]
+        if found:
+            return found
+    return free
+
+
 class _State:
     def __init__(self, stream, rules):
         self.stream, self.count = stream, len(stream.batches)
@@ -78,30 +87,31 @@ class _State:
             return first
         end = count if self.drift_from is None else self.drift_from
         if name in DELIVERED_TO:
-            first = _gap_in_batches(self.stream) if name == "LATE_OR_OUT_OF_ORDER_EVENT" else 1
+            late = name == "LATE_OR_OUT_OF_ORDER_EVENT"
             sources = target.get("from_batches")
+            # without named sources a late event needs one whole batch more, to have a source far enough back
+            first = _gap_in_batches(self.stream) + (0 if sources else 1) if late else 1
             after = []
             if sources:
-                first = max(first, min(sources) + first)
+                first = max(first, min(sources) + (_gap_in_batches(self.stream) if late else 1))
                 after = [b for b in range(max(sources) + 1, end) if b >= first and b not in self.missing]
             free = after or [b for b in range(first, end) if b not in self.missing]
             if not free:
-                raise _Refused("no later batch is free to deliver into")
-            return rng.choice(free)
+                raise _Refused(f"no later batch is free to deliver into (the stream has {count})")
+            return rng.choice(_preferred(free, self.claimed))
         free = [b for b in range(count) if b not in self.missing and (name, b) not in self.taken]
         near = set(self.claimed)
         if name == "TIMESTAMP_GAP":
             free = [b for b in free if b > 0 and b - 1 not in self.missing]
-            near |= {b + 1 for b in self.missing}
+            near |= {b + 1 for b in self.missing} | {b - 1 for b in self.missing}
         if name == "DISTRIBUTION_SHIFT":
             free = [b for b in free if b in self.with_field(target.get("field"))]
         if name == "MISSING_BATCH":
             free = [b for b in free if b + 1 not in self.gaps()]
             near |= self.gaps() | {b - 1 for b in self.claimed}
-        preferred = [b for b in free if b not in near and b > 0] or [b for b in free if b not in self.claimed] or free
-        if not preferred:
-            raise _Refused("no free batch is left")
-        return rng.choice(preferred)
+        if not free:
+            raise _Refused(f"no free batch is left (the stream has {count})")
+        return rng.choice(_preferred(free, near))
 
 
 def check(stream, rules: list, catalog: dict, next_entity, rng_for, anomaly_checks=()) -> tuple:
@@ -116,7 +126,7 @@ def check(stream, rules: list, catalog: dict, next_entity, rng_for, anomaly_chec
     def order(pair):
         index, rule = pair
         rank = {"MISSING_BATCH": 0, "SCHEMA_DRIFT": 1}.get(rule.defect_id, 2)
-        chosen_later = rule.defect_id not in DELIVERED_TO and rule.defect_id in KEY and _named(rule) is None
+        chosen_later = rule.defect_id in KEY and _named(rule) is None  # after every batch asked for by number
         return (chosen_later, rank, index)
 
     for index, rule in sorted(enumerate(rules), key=order):

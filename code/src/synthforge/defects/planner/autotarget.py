@@ -89,7 +89,10 @@ def expand(ctx, profile: dict):
             options = list(_targets(ctx.schema, entity, defect_id))
             ctx.rng("auto", entity.name, defect_id).shuffle(options)
             for target, extra in options:
-                if target.get("field") in keys_of_delivery:
+                name = target.get("field")
+                # an unreadable event time cannot make an event look late, so that one defect may sit on it
+                unreadable = defect_id == "MALFORMED_DATE" and entity.stream and name == entity.stream["event_time_field"]
+                if name in keys_of_delivery and not unreadable:
                     continue
                 rule = DefectRule("AUTO", defect_id, target, weight=weight, params={**params, **extra})
                 if usable(ctx, rule, entity.name):

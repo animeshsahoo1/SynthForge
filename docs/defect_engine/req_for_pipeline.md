@@ -14,13 +14,14 @@ main provides it and the engine uses it. Plan: [PIPELINE_PLAN.md](PIPELINE_PLAN.
 | Stream checks: checkpoint continuity, volume, distribution, timestamp gap, late arrival, duplicates, drift | `validate/pipeline.py` | proof that each defect is found |
 | Outlier check function | `validate/checks.py` (dataset mode only, see N1) | not usable in pipeline mode yet |
 
-## Not available: left to the owner
+## Not available: left to the owner, to be added after the merge
 
-| # | Need | Owner | What happens today | Wanted | Affects |
-|---|---|---|---|---|---|
-| N1 | Pipeline validator runs the `outlier` anomaly check | validator (`validate/pipeline.py`) | `validate_pipeline` calls `validate_records` without `anomaly_checks`, so every `VALUE_OUTLIER` in a stream is "missed" and the pack FAILs | pass the config's outlier checks to `validate_records` | phase 23 |
-| N2 | Batch sizes vary around `events_per_batch` | generator (`generate/stream.py`) | every batch has exactly 40 events; the sample has 36 to 46, so P03 gives 564 records against 565 | seeded variation per batch | realism only |
-| N3 | The pack's saved config shows checks the engine adds | runner (`runner/modes.run_pipeline`) | `input/generation_config.json` is written before planning, and the validator reads the original config | write inputs and validate with `PipelineResult.config` | phase 23 |
-| N4 | Default `anomaly_checks` for an uploaded pipeline schema | server (`api/app._skeleton`) | no checks, so a spike, gap or shift cannot be detected: FAIL | add volume, distribution and timestamp checks to the skeleton | phase 23 |
-| N5 | A way to give a batch to a batch defect added in the UI | UI and `api/scenario.build_config` | a new rule gets only entity and field; the engine refuses it ("target.batch is missing") | a batch input per batch rule | UI runs |
-| N6 | Shortfall reasons shown to the user | runner and server | `run_pipeline` (and `run_api`) drop `result.shortfalls`: a refused rule just has no ledger rows | write shortfalls into the manifest or report and show them | all refusals (phase 22) |
+| # | Need | Owner | What happens today | Wanted, and what to do in the engine afterwards |
+|---|---|---|---|---|
+| N1 | Pipeline validator runs the `outlier` anomaly check | validator (`validate/pipeline.py`) | every `VALUE_OUTLIER` in a stream is refused (it would be reported as missed) | pass the config's `anomaly_checks` to `validate_records`; then set `OUTLIERS_VALIDATED = True` in `defects/defects/batch/checks.py` |
+| N2 | Batch sizes vary around `events_per_batch` | generator (`generate/stream.py`) | every batch has exactly 40 events; the sample has 36 to 46, so P03 gives 564 records against 565 | seeded variation per batch |
+| N3 | The pack can carry checks the engine suggests | runner (`runner/modes.run_pipeline`) | the input config is written before planning; an anomaly without its check is refused | optional: add `PipelineResult.suggested_checks` to the config before writing inputs and validating |
+| N4 | Default `anomaly_checks` for an uploaded pipeline schema | server (`api/app._skeleton`) | spikes, gaps and shifts on an uploaded schema are refused; the run passes without them | add volume, distribution (with a field) and timestamp checks to the skeleton |
+| N5 | A batch input for a batch rule in the UI | UI and `api/scenario.build_config` | not blocking: the engine picks a free batch (phase 23) | optional: let the user choose the batch |
+| N6 | Shortfall reasons shown to the user | runner and server | `run_pipeline` (and `run_api`) drop `result.shortfalls`: a refused rule just has no ledger rows | write shortfalls into the manifest or report and show them |
+| N7 | A sparse stream stays within its continuity check | generator or validator | with few events per batch (8 or fewer on P03) clean data pauses over 30 minutes and the pack FAILs; the engine only warns | spread events so pauses stay under the limit, or scale the limit with `events_per_batch` |
