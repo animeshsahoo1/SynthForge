@@ -1,42 +1,105 @@
 /**
- * Live implementation: thin fetch client for the PROPOSED backend contract (see ../../../API_INTEGRATION.md).
- * The contract is not confirmed by the backend owners yet, so endpoints and shapes here are provisional.
- * Only the calls the UI needs are implemented; anything the backend does not provide yet throws a clear ApiError.
+ * Live implementation: the only file that knows the backend's URLs and wire format.
+ * Endpoints are PROPOSED (see ../../../API_INTEGRATION.md). When the backend differs, change the `routes` table and
+ * the `adapt*` functions below; no screen needs to change.
  */
+import { z } from 'zod';
 import { ApiError } from './errors';
+import { apiConfig } from './config';
 import { CanonicalSchemaZ, CatalogZ, ProfileZ, QualityReportZ } from '../types';
 import { MODES } from './fixtureApi';
-import type { SynthForgeApi } from './contract';
+import type { CleanPreview, DefectPreview, FileContent, ImportResult, RunHandle, RunResults, RunStatus, SynthForgeApi } from './contract';
 
-async function http<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+/** One place for every endpoint path. */
+export const routes = {
+  sampleSchema: (mode: string) => `/samples/${mode}/schema`,
+  sampleScenario: (mode: string) => `/samples/${mode}/scenario`,
+  catalog: () => '/catalog',
+  importSchema: () => '/schemas/import',
+  previewClean: () => '/preview/clean',
+  previewDefects: () => '/preview/defects',
+  runs: () => '/runs',
+  run: (id: string) => `/runs/${encodeURIComponent(id)}`,
+  runStatus: (id: string) => `/runs/${encodeURIComponent(id)}/status`,
+  runCancel: (id: string) => `/runs/${encodeURIComponent(id)}/cancel`,
+  runReport: (id: string) => `/runs/${encodeURIComponent(id)}/report`,
+  runFile: (id: string, file: string) => `/runs/${encodeURIComponent(id)}/files/${encodeURIComponent(file)}`,
+} as const;
+
+interface ErrorEnvelope { error?: { code?: string; message?: string; details?: unknown } }
+
+async function request(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), apiConfig.timeoutMs);
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
-  } catch {
-    throw new ApiError('network', 'Cannot reach the SynthForge server. Check that the backend is running.');
-  }
+    res = await fetch(`${apiConfig.baseUrl}${path}`, {
+      method, signal: ctl.signal, headers: body !== undefined ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) {
+    throw new ApiError('network', (e as Error)?.name === 'AbortError' ? `The server did not answer within ${Math.round(apiConfig.timeoutMs / 1000)} s.` : 'Cannot reach the SynthForge server. Check that the backend is running.', 'network');
+  } finally { clearTimeout(timer); }
   if (!res.ok) {
-    let env: { error?: { code?: string; message?: string; details?: unknown } } = {};
-    try { env = await res.json(); } catch { /* not JSON */ }
-    throw new ApiError(res.status === 422 ? 'validation' : res.status === 404 ? 'not-found' : 'server', env.error?.message ?? `Request failed (${res.status})`, env.error?.code, env.error?.details);
+    let env: ErrorEnvelope = {};
+    try { env = (await res.json()) as ErrorEnvelope; } catch { /* not JSON */ }
+    const kind = res.status === 422 || res.status === 400 ? 'validation' : res.status === 404 ? 'not-found' : 'server';
+    throw new ApiError(kind, env.error?.message ?? `Request failed (${res.status} ${res.statusText}).`, env.error?.code ?? String(res.status), env.error?.details);
   }
-  return (await res.json()) as T;
+  return res;
 }
+
+async function json<T>(method: 'GET' | 'POST', path: string, body?: unknown, schema?: z.ZodType<T>): Promise<T> {
+  const res = await request(method, path, body);
+  let data: unknown;
+  try { data = res.status === 204 ? {} : await res.json(); } catch { throw new ApiError('server', 'The server returned something that is not JSON.', 'bad-response'); }
+  if (!schema) return data as T;
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) throw new ApiError('server', `Unexpected response from ${path}: ${parsed.error.issues[0]?.path.join('.') || 'body'} ${parsed.error.issues[0]?.message ?? ''}`.trim(), 'bad-response', parsed.error.issues);
+  return parsed.data;
+}
+
+const StatusZ = z.looseObject({
+  runId: z.string(), state: z.enum(['running', 'succeeded', 'failed', 'cancelled']), progress: z.number(),
+  stages: z.array(z.looseObject({ id: z.string(), label: z.string(), state: z.enum(['pending', 'active', 'done', 'failed']) })),
+  rowsDone: z.number(), rowsTotal: z.number(), elapsedMs: z.number(),
+});
+const HandleZ = z.looseObject({ runId: z.string(), startedAt: z.number().optional() });
+
+/** Everything the backend returns is stamped 'live' so the UI never labels it as a fixture. */
+const live = <T extends object>(v: T): T & { source: 'live' } => ({ ...v, source: 'live' });
 
 export const liveApi: SynthForgeApi = {
   source: 'live',
   listModes: async () => MODES,
-  getSampleSchema: async (mode) => CanonicalSchemaZ.parse(await http('GET', `/samples/${mode}/schema`)),
-  getDefaultScenario: (mode) => http('GET', `/samples/${mode}/scenario`),
-  getCatalog: async () => CatalogZ.parse(await http('GET', '/catalog')),
-  getProfiles: async () => ProfileZ.array().parse((await http<{ profiles: unknown[] }>('GET', '/catalog')).profiles),
-  importSchema: (req) => http('POST', '/schemas/import', req),
-  getCleanPreview: (req) => http('POST', '/preview/clean', req),
-  getDefectPreview: (req) => http('POST', '/preview/defects', req),
-  startRun: (req) => http('POST', '/runs', req),
-  getRunStatus: (h) => http('GET', `/runs/${h.runId}/status`),
-  cancelRun: async (h) => { await http('POST', `/runs/${h.runId}/cancel`, {}); },
-  getResults: (h) => http('GET', `/runs/${h.runId}`),
-  getQualityReport: async (h) => QualityReportZ.parse(await http('GET', `/runs/${h.runId}/report`)),
-  getFile: (h, _m, fileId) => http('GET', `/runs/${h.runId}/files/${encodeURIComponent(fileId)}`),
+  getSampleSchema: (mode) => json('GET', routes.sampleSchema(mode), undefined, CanonicalSchemaZ),
+  getDefaultScenario: (mode) => json('GET', routes.sampleScenario(mode)),
+  getCatalog: () => json('GET', routes.catalog(), undefined, CatalogZ),
+  getProfiles: async () => (await json('GET', routes.catalog(), undefined, z.looseObject({ profiles: z.array(ProfileZ) }))).profiles,
+  importSchema: async (req) => {
+    const r = await json<ImportResult>('POST', routes.importSchema(), req);
+    return r.ok ? { ...r, schema: CanonicalSchemaZ.parse(r.schema), warnings: r.warnings ?? [] } : r;
+  },
+  getCleanPreview: async (req) => live(await json<CleanPreview>('POST', routes.previewClean(), req)),
+  getDefectPreview: async (req) => live(await json<DefectPreview>('POST', routes.previewDefects(), req)),
+  startRun: async (req): Promise<RunHandle> => {
+    const h = await json('POST', routes.runs(), req, HandleZ);
+    return { runId: h.runId, startedAt: h.startedAt ?? Date.now() };
+  },
+  getRunStatus: async (h): Promise<RunStatus> => ({ simulated: false, ...(await json('GET', routes.runStatus(h.runId), undefined, StatusZ)) }) as RunStatus,
+  cancelRun: async (h) => { await request('POST', routes.runCancel(h.runId), {}); },
+  getResults: async (h) => live(await json<RunResults>('GET', routes.run(h.runId))),
+  getQualityReport: (h) => json('GET', routes.runReport(h.runId), undefined, QualityReportZ),
+  getFile: async (h, _mode, fileId): Promise<FileContent> => {
+    const res = await request('GET', routes.runFile(h.runId, fileId));
+    const type = res.headers.get('content-type') ?? '';
+    if (type.includes('application/json')) {
+      const body = (await res.json()) as Partial<FileContent>;
+      if (typeof body.content === 'string' && body.filename) return { filename: body.filename, mime: body.mime ?? 'text/plain', content: body.content };
+      return { filename: `${fileId}.json`, mime: 'application/json', content: JSON.stringify(body, null, 2) };
+    }
+    const cd = res.headers.get('content-disposition') ?? '';
+    const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd)?.[1];
+    return { filename: name ? decodeURIComponent(name) : fileId, mime: type.split(';')[0] || 'text/plain', content: await res.text() };
+  },
 };

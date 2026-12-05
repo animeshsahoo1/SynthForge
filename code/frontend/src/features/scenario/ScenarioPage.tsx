@@ -65,7 +65,7 @@ export function ScenarioPage() {
                   const pct = (v: unknown) => (typeof v === 'string' ? Number(v.replace('%', '')) : Number(v ?? 0));
                   const on = scenario.profileId === p.profile_id;
                   return (
-                    <button key={p.profile_id} role="radio" aria-checked={on} onClick={() => set({ profileId: p.profile_id, badPct: pct(mix.bad_pct), anomalyPct: pct(mix.anomaly_pct), boundaryPct: pct(mix.boundary_valid_pct), entityMix: {} })}
+                    <button key={p.profile_id} role="radio" aria-checked={on} onClick={() => set({ profileId: p.profile_id, badPct: pct(mix.bad_pct), anomalyPct: pct(mix.anomaly_pct), boundaryPct: pct(mix.boundary_valid_pct) })}
                       className={`rounded-md border p-2 text-left text-sm ${on ? 'border-brand bg-surface-2' : 'border-line hover:bg-surface-2'}`}>
                       <span className="font-medium">{p.title ?? p.profile_id}</span>
                       <span className="mt-0.5 block text-xs text-muted">bad {pct(mix.bad_pct)}% · anomaly {pct(mix.anomaly_pct)}% · boundary {pct(mix.boundary_valid_pct)}%</span>
@@ -73,7 +73,7 @@ export function ScenarioPage() {
                   );
                 })}
               </div>
-              <p className="mt-2 text-xs text-muted">Choosing a profile sets the dataset percentages and clears entity overrides. You can edit them afterwards.</p>
+              <p className="mt-2 text-xs text-muted">Choosing a profile sets only the dataset percentages. Your defect rules, entity overrides, volumes and seed are kept.</p>
             </PanelCard>
 
             <PanelCard title="Volume, seed and dates">

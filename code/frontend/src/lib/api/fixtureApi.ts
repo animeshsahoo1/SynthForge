@@ -201,7 +201,9 @@ export function applyScenario(ledger: LedgerRow[], s: Scenario): LedgerRow[] {
   return ledger.filter((l) => {
     if (!ids.has(l.config_rule_id)) return false;
     const cls = l.case_class === 'anomaly' ? 'anomaly' : l.case_class === 'boundary_valid' ? 'boundary_valid' : 'bad';
-    return pctFor(s, l.entity, cls).pct > 0;
+    const rule = s.defects.find((d) => d.id === l.config_rule_id);
+    const explicit = rule?.count !== undefined || rule?.pct !== undefined;
+    return explicit || pctFor(s, l.entity, cls).pct > 0;
   });
 }
 

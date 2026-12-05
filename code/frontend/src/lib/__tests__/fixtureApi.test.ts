@@ -63,8 +63,11 @@ describe('fixture API (organizer sample ZIP)', () => {
   it('scenario controls shape the defect preview', async () => {
     const sch = await api.getSampleSchema('etl');
     const sc = await api.getDefaultScenario('etl');
-    const none = await api.getDefectPreview({ mode: 'etl', schema: sch, scenario: { ...sc, badPct: 0, anomalyPct: 0, boundaryPct: 0, entityMix: {} } });
+    const none = await api.getDefectPreview({ mode: 'etl', schema: sch, scenario: { ...sc, badPct: 0, anomalyPct: 0, boundaryPct: 0, entityMix: {}, defects: sc.defects.map(({ count: _c, pct: _p, ...d }) => d) } });
     expect(none.tables).toHaveLength(0);
+    // rules with an explicit count are still planted when the class percentage is 0
+    const explicit = await api.getDefectPreview({ mode: 'etl', schema: sch, scenario: { ...sc, badPct: 0, anomalyPct: 0, boundaryPct: 0, entityMix: {} } });
+    expect(explicit.counts.bad + explicit.counts.anomaly + explicit.counts.boundary_valid).toBeGreaterThan(0);
     const noRules = await api.getDefectPreview({ mode: 'etl', schema: sch, scenario: { ...sc, defects: [] } });
     expect(noRules.counts).toEqual({ bad: 0, anomaly: 0, boundary_valid: 0 });
     const onlyOne = applyScenario([{ ledger_id: 'L1', config_rule_id: 'D01', case_class: 'bad', defect_id: 'NULL_VALUE', entity: 'x', record_ref: '', record_position: '', field: '', original_value: '', injected_value: '', expected_check: '', notes: '' }], { ...sc, defects: sc.defects.filter((d) => d.id === 'D01') });

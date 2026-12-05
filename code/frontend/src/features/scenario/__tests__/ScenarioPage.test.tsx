@@ -50,6 +50,17 @@ describe('Scenario step', () => {
     await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('"bad":0'));
   });
 
+  it('keeps defect rules, entity overrides and seed when a profile is chosen, and warns about idle rules', async () => {
+    await renderScenario();
+    const rules = (await screen.findAllByRole('button', { name: /Remove rule/ })).length;
+    expect(rules).toBeGreaterThan(0);
+    await userEvent.click(await screen.findByRole('radio', { name: /Valid/i }));
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('"bad":0'));
+    expect(screen.getAllByRole('button', { name: /Remove rule/ })).toHaveLength(rules);
+    expect(screen.getByDisplayValue('20261125')).toBeInTheDocument();
+    expect((await screen.findAllByText(/nothing will be planted/)).length).toBeGreaterThan(0);
+  });
+
   it('adds and removes a defect rule from the catalog', async () => {
     await renderScenario('form');
     const before = (await screen.findAllByRole('button', { name: /Remove rule/ })).length;

@@ -72,6 +72,11 @@ export function preflight(s: Scenario, catalog: Catalog | undefined, schemaEntit
     if (l.explicit > l.budget && l.explicit > 0 && l.pct > 0) w.push({ id: `over-${l.entity}-${l.cls}`, severity: 'warn', text: `${l.entity}: rules ask for ${l.explicit} ${label(l.cls)} rows but the ${l.pct}% budget is ${l.budget}. Explicit rule counts win.` });
     if (l.planned > l.rows) w.push({ id: `exceeds-${l.entity}-${l.cls}`, severity: 'error', text: `${l.entity}: ${l.planned} ${label(l.cls)} rows planned but only ${l.rows} rows exist.` });
   }
+  for (const e of Object.keys(s.volume)) for (const cls of ['bad', 'anomaly', 'boundary_valid'] as const) {
+    const rules = s.defects.filter((d) => d.entity === e && classOfDefect(catalog, d.defectId) === cls);
+    const l = lines.find((x) => x.entity === e && x.cls === cls);
+    if (rules.length && !l) w.push({ id: `idle-${e}-${cls}`, severity: 'warn', text: `${e}: ${rules.length} ${label(cls)} rule${rules.length > 1 ? 's are' : ' is'} selected but the ${label(cls)} percentage is 0 and no count is set, so nothing will be planted. Raise the percentage or set a count.` });
+  }
   const totalByEntity = new Map<string, number>();
   for (const l of lines) totalByEntity.set(l.entity, (totalByEntity.get(l.entity) ?? 0) + l.planned);
   for (const [e, n] of totalByEntity) if (n > (s.volume[e] ?? 0)) w.push({ id: `rows-${e}`, severity: 'error', text: `${e}: ${n} deliberate rows exceed ${s.volume[e]} rows (one defect per row).` });
