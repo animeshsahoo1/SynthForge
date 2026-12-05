@@ -72,6 +72,19 @@ More detail is in [`artifacts/arch/README.md`](artifacts/arch/README.md). Module
 ## How to run
 Tested on Python 3.12. Everything runs offline: there are no external services or API keys.
 
+**With Docker** (the web app, the API and the tests; nothing else to install):
+
+```bash
+docker build -t synthforge .
+docker run --rm -p 8080:8080 -v synthforge-data:/data synthforge     # open http://localhost:8080
+docker run --rm --network=none synthforge python -m pytest -q -p no:cacheprovider   # the tests, offline
+```
+
+Saved configurations and run packs are kept in the `/data` volume. The app listens on `APP_PORT` (8080 by default);
+`GET /health` answers `{"status": "ok"}`. The image runs as a non-root user.
+
+**Without Docker:**
+
 ```bash
 git clone https://github.com/ewfx/codeiton26-uc08-t38.git && cd codeiton26-uc08-t38
 python -m venv .venv && . .venv/bin/activate
@@ -223,7 +236,7 @@ Our manifest's `expected_quality` matches theirs exactly when computed from thei
 - **The outlier check uses k × standard deviation.** A very narrow distribution with a small k can flag clean rows,
   and the validator then reports them as unexplained.
 - **Scale**: rows are streamed to the writers; see [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) for measured speeds.
-- **Web UI, HTTP API and Dockerfile**: the UI and the FastAPI server are in `code/frontend` and `code/src/synthforge/api` (`python -m synthforge.api`); the Dockerfile is still to do.
+- **Web UI, HTTP API and Dockerfile**: the UI and the FastAPI server are in `code/frontend` and `code/src/synthforge/api` (`python -m synthforge.api`); the Dockerfile builds both.
 
 ## Tech stack
 - **Language:** Python 3.12
