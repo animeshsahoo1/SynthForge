@@ -22,8 +22,8 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 
 ## B. Frontend (`code/frontend/`, Mrudani)
 
-- [ ] Import format list: add JSON Schema, OpenAPI and CSV (data dictionary or template) next to canonical JSON and SQL (`ImportFormat` in `contract.ts`, `privacy.ts`, `ImportPanel.tsx`)
-- [ ] Show the import report: what was guessed and what was left out (`warnings` today; add a `skipped` list)
+- [x] Import format list: Detect from the file (default), canonical JSON, SQL, JSON Schema, OpenAPI (YAML or JSON) and CSV data dictionary; the client-side privacy check follows the chosen or detected format
+- [x] Import report shown after an upload: what was guessed, and what the format could not hold (`ImportReport` in `ImportPanel.tsx`)
 - [x] Schema designer: relationship editor (parent, child, key fields, cardinality, optional parent) and rule editor (compare, product, sum of lines, conditional required, minimum age, maximum duration), with validation that mirrors the backend; renaming a field updates the keys and rules that use it (`RelationshipsPanel.tsx`, `RulesPanel.tsx`). Done by us, not Mrudani
 - [ ] Scenario: distributions per field (uniform, normal, weighted, sequential, skewed) (req 5)
 - [ ] Scenario: remove **Parquet** from the format list (skipped on purpose, see BUILD_PLAN decision 6 Dec)
@@ -50,7 +50,7 @@ Contract the UI expects: `code/frontend/API_INTEGRATION.md` and `src/lib/api/con
 - [ ] **Module 4 (rules):** `samples/api/hotel_bookings.canonical.json` (Neha) uses rule types the rules module does not have: `max_duration_days`, `max_sum`, `status_dependent`, `derived_date_diff_days`, `currency_scale`. The API demo uses `hotel_bookings_core.canonical.json` (only `compare`) until they exist
 - [x] **Module 2 (defects):** the 8 API-mode bonus defects are built (`ARRAY_DUPLICATE_ITEMS`, `UNKNOWN_FIELD`, `MALFORMED_JSON`, `WRONG_CONTENT_TYPE`, `MISSING_REQUIRED_HEADER`, `IDEMPOTENCY_REPLAY`, `BATCH_SIZE_VIOLATION`, `RESPONSE_CONTRACT_BREAK`): catalog, engine, API runner, validator, 54 tests. Not done: `RESPONSE_CONTRACT_BREAK` variant `derived_mismatch` (needs the derived rule types); envelope defects only on single requests (not batch items)
 - [ ] Our own fictional pipeline and form samples: `samples/pipeline/` and `samples/form/` hold interim copies of the organisers' schemas and P03/P05 configs
-- [ ] The privacy gate blocks CSV *templates* (rows of sample values); only CSV data dictionaries pass, so the template importer is reachable from code only
+- [ ] (known limit) The privacy gate blocks CSV *templates* (rows of sample values); only CSV data dictionaries pass, so the template importer is reachable from code only
 - [ ] UI "Parquet" and the runner: the runner records unsupported formats in `skipped_formats`; the API does not show this yet
 
 ## E. Connected and checked in a browser (6 Dec)
@@ -60,3 +60,5 @@ All four modes (ETL, pipeline, API, web form) were driven through the real UI ag
 Fixed while connecting: Validate page badge said "fixture" in live mode (`ValidatePage.tsx`); API mode counted valid and invalid cases as separate rows, so the UI blocked its own sample (volume is now the total of both); pipeline partitions all showed the same file name; report lacked `batch_findings`; requested volume ignored planted duplicate rows; the ETL sample ended in FAIL.
 
 Still open: the UI offers Parquet, and the Import dropdown has only canonical JSON and SQL (see B).
+
+Note: on the machine used on 6 Dec the UI test runner's default pool failed to start (`Vitest failed to find the current suite`, even with the code unchanged); `npx vitest run --pool=vmThreads` runs all 181 tests and passes.

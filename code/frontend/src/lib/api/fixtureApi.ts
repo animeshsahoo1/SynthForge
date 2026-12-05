@@ -13,7 +13,7 @@ import { pctFor } from '../budget';
 import { ApiError } from './errors';
 import { flatten, parseCsvObjects } from './csv';
 import type {
-  CellFlag, CleanPreview, DefectPreview, Finding, ImportRequest, ImportResult, ModeId, ModeInfo,
+  CellFlag, CleanPreview, DefectPreview, Finding, ImportFormat, ImportRequest, ImportResult, ModeId, ModeInfo,
   PreviewRequest, PreviewRow, PreviewTable, ResultFile, RunHandle, RunResults, RunStage, RunStatus, Scenario, SynthForgeApi,
 } from './contract';
 
@@ -225,8 +225,11 @@ export const fixtureApi: SynthForgeApi = {
   async importSchema(req: ImportRequest): Promise<ImportResult> {
     const rejection = privacyGate(req.text, req.format);
     if (rejection) return { ok: false, rejection };
-    if (req.format === 'sql_ddl') {
-      return { ok: false, rejection: { code: 'parser-unavailable', rule: 'fixture-mode', message: 'SQL DDL files pass the privacy check, but parsing needs the backend importer (sqlglot). Fixture mode cannot parse SQL; load a bundled sample schema instead.' } };
+    const needsBackend: Partial<Record<ImportFormat, string>> = { sql_ddl: 'SQL DDL', json_schema: 'JSON Schema', openapi: 'OpenAPI', csv_dictionary: 'CSV data dictionary' };
+    const looksCanonical = req.format === 'canonical_json' || (req.format === 'auto' && req.text.trimStart().startsWith('{'));
+    if (!looksCanonical) {
+      const label = needsBackend[req.format] ?? 'This format';
+      return { ok: false, rejection: { code: 'parser-unavailable', rule: 'fixture-mode', message: `${label} files pass the privacy check, but reading them needs the backend importers. Fixture mode cannot parse them; load a bundled sample schema instead.` } };
     }
     const parsed = CanonicalSchemaZ.safeParse(JSON.parse(req.text));
     if (!parsed.success) {

@@ -150,7 +150,8 @@ export interface RunResults {
 
 export interface FileContent { filename: string; mime: string; content: string }
 
-export type ImportFormat = 'canonical_json' | 'sql_ddl';
+/** What the user says the file is. The server reads the content itself, so 'auto' and a wrong choice both still import. */
+export type ImportFormat = 'auto' | 'canonical_json' | 'sql_ddl' | 'json_schema' | 'openapi' | 'csv_dictionary';
 export interface ImportRequest { name: string; text: string; format: ImportFormat }
 export interface Rejection { code: string; message: string; location?: string; rule: string }
 export type ImportResult = { ok: true; schema: CanonicalSchema; warnings: string[] } | { ok: false; rejection: Rejection };

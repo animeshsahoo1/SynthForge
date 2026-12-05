@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { RouterProvider } from 'react-router-dom';
 import { createTestRouter } from '@/app/router';
 import { ToastProvider } from '@/components/ui';
 import { DraftProvider, EMPTY_DRAFT, type Draft } from '@/state/draft';
+import { api } from '@/lib/api';
 
 const withMode: Draft = { ...EMPTY_DRAFT, mode: 'etl' };
 function renderSchema(initial: Draft = withMode) {
@@ -149,5 +150,28 @@ describe('Schema step', () => {
     const before = Number(/(\d+) rules/.exec(document.body.textContent ?? '')![1]);
     await userEvent.click(screen.getByRole('button', { name: 'Remove rule R01' }));
     expect(screen.getByText(new RegExp(`${before - 1} rules`))).toBeInTheDocument();
+  });
+
+  it('offers every importer and detects the format by default', async () => {
+    renderSchema();
+    const select = await screen.findByLabelText('File format');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Detect from the file', 'Canonical metadata JSON', 'SQL DDL (CREATE TABLE only)', 'JSON Schema', 'OpenAPI 3 (YAML or JSON)', 'CSV data dictionary']);
+    expect(select).toHaveValue('auto');
+    await userEvent.selectOptions(select, 'openapi');
+    expect(screen.getByLabelText('Schema file')).toHaveAttribute('accept', expect.stringContaining('.yaml'));
+  });
+
+  it('shows what the importer guessed and what it could not import', async () => {
+    const schema = { schema_id: 'shipment_event', entities: [{ name: 'shipment_event', primary_key: ['event_id'], fields: [{ name: 'event_id', type: 'uuid' as const, required: true }] }], relationships: [], rules: [] };
+    const spy = vi.spyOn(api, 'importSchema').mockResolvedValue({ ok: true, schema, warnings: ["entity named 'shipment_event' (JSON Schema has no table name); rename it if your config uses another name", 'Not imported: R02: written in the description only'] });
+    renderSchema();
+    await userEvent.upload(await screen.findByLabelText('Schema file'), file('shipment_event.v1.schema.json', '{"type":"object"}'), { applyAccept: false });
+    const report = await screen.findByText(/Import report for shipment_event.v1.schema.json: 1 guessed, 1 not imported/);
+    const box = report.closest('details')!;
+    expect(within(box).getByText(/entity named 'shipment_event'/)).toBeInTheDocument();
+    expect(within(box).getByText('R02: written in the description only')).toBeInTheDocument();
+    expect(within(box).getByText(/Guessed or read from names/)).toBeInTheDocument();
+    spy.mockRestore();
   });
 });

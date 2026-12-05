@@ -136,6 +136,14 @@ describe('fixture API (organizer sample ZIP)', () => {
     const sql = await api.importSchema({ name: 'd.sql', text: 'CREATE TABLE t (id int);', format: 'sql_ddl' });
     expect(sql.ok).toBe(false);
     if (!sql.ok) expect(sql.rejection.rule).toBe('fixture-mode');
+    for (const [format, label] of [['json_schema', 'JSON Schema'], ['openapi', 'OpenAPI'], ['csv_dictionary', 'CSV data dictionary']] as const) {
+      const text = format === 'csv_dictionary' ? 'field_name,data_type\nid,string\n' : format === 'openapi' ? 'openapi: 3.0.3\n' : '{"type":"object"}';
+      const r = await api.importSchema({ name: 'x', text, format });
+      expect(r.ok).toBe(false);
+      if (!r.ok) { expect(r.rejection.rule).toBe('fixture-mode'); expect(r.rejection.message).toContain(label); }
+    }
+    const auto = await api.importSchema({ name: 's.json', text: JSON.stringify(schema), format: 'auto' });
+    expect(auto.ok).toBe(true);
     const wrong = await api.importSchema({ name: 'x.json', text: '{"hello":1}', format: 'canonical_json' });
     expect(wrong.ok).toBe(false);
   });
