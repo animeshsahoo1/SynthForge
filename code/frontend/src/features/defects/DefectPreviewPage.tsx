@@ -7,6 +7,9 @@ import { ClassGlyph } from '@/components/icons';
 import { ClassLegend, DataTable } from '@/components/DataTable';
 import { CLASSES, type RecordClass } from '@/lib/classes';
 import { api, type PreviewTable } from '@/lib/api';
+import { ReconcileTable, type ReconcileRow } from '@/components/ReconcileTable';
+import { resolveBudget } from '@/lib/budget';
+import { capacityWarnings, requestedByEntity } from '@/lib/capacity';
 import { useDraft } from '@/state/draft';
 
 type Cls = 'bad' | 'anomaly' | 'boundary_valid';
@@ -30,6 +33,7 @@ export function DefectPreviewPage() {
   const schema = draft.schema!;
   const scenario = draft.scenario!;
   const q = useQuery({ queryKey: ['defect-preview', draft.mode, JSON.stringify(scenario), schema.schema_id], queryFn: () => api.getDefectPreview({ mode: draft.mode!, schema, scenario }) });
+  const catalogQ = useQuery({ queryKey: ['catalog'], queryFn: () => api.getCatalog() });
   const [cls, setCls] = useState<Cls | 'all'>('all');
   const [view, setView] = useState<'all' | 'flagged'>('flagged');
   const [tab, setTab] = useState('');
@@ -38,6 +42,17 @@ export function DefectPreviewPage() {
   const active = tables.find((t) => t.entity === tab) ?? tables.find((t) => t.rows.some((r) => Object.keys(r.flags).length || r.rowFlags.length)) ?? tables[0];
   const findings = (data?.findings ?? []).filter((f) => cls === 'all' || f.class === cls);
   const total = data ? data.counts.bad + data.counts.anomaly + data.counts.boundary_valid : 0;
+  const budget = useMemo(() => resolveBudget(scenario, catalogQ.data), [scenario, catalogQ.data]);
+  const recon = useMemo<ReconcileRow[]>(() => {
+    const want = requestedByEntity(budget);
+    return schema.entities.map((e) => {
+      const t = data?.tables.find((x) => x.entity === e.name);
+      const rows = t ? t.rows.filter((r) => Object.keys(r.flags).length > 0 || r.rowFlags.length > 0).length : 0;
+      const extra = (data?.findings ?? []).filter((f) => f.entity === e.name).length;
+      return { entity: e.name, requested: want[e.name] ?? 0, injected: rows + extra, detected: null, missed: null, unexplained: null };
+    });
+  }, [budget, data, schema]);
+  const why = useMemo(() => capacityWarnings(budget, catalogQ.data, draft.mode ?? undefined, schema).map((w) => w.text), [budget, catalogQ.data, draft.mode, schema]);
 
   return (
     <StepFrame
@@ -66,6 +81,11 @@ export function DefectPreviewPage() {
           </div>
 
           {total === 0 && <EmptyState title="No defects planned">The scenario plants nothing, so every record stays valid. Go back to the scenario to add defect rules or raise a percentage.</EmptyState>}
+
+          <ReconcileTable rows={recon} why={why}
+            note={data.source === 'fixture'
+              ? 'Fixture mode: "Requested" is your scenario. "Injected" is what the organizer sample pack contains for that entity, so it can be lower than requested even when the live engine could plant more. Detection is shown only after an independent validation has run (step 8).'
+              : '"Requested" is your scenario; "Injected" is counted from this preview. Detection is shown only after the independent validator has run (step 8).'} />
 
           <PanelCard title="Records" aside={<ClassLegend classes={['bad', 'anomaly', 'boundary_valid']} />}>
             <div className="mb-3 grid gap-3 sm:grid-cols-2 sm:max-w-md">

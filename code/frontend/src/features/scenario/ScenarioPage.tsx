@@ -9,6 +9,7 @@ import { preflight, resolveBudget, MIX_KEY, type MixClass } from '@/lib/budget';
 import { validateScenario } from '@/lib/validation';
 import { useDraft } from '@/state/draft';
 import { useEnsureScenario } from '@/state/useScenario';
+import { capacityWarnings } from '@/lib/capacity';
 import { defectsFor } from '@/lib/defectCompat';
 import { DefectRules } from './DefectRules';
 
@@ -19,6 +20,7 @@ const FORMATS = [
 const CLS: { id: MixClass; label: string; key: 'badPct' | 'anomalyPct' | 'boundaryPct' }[] = [
   { id: 'bad', label: 'Bad (must fail)', key: 'badPct' }, { id: 'anomaly', label: 'Anomaly (valid, flagged)', key: 'anomalyPct' }, { id: 'boundary_valid', label: 'Boundary (valid, must pass)', key: 'boundaryPct' },
 ];
+const pctText = (n: number) => (Number.isFinite(n) ? `${n}%` : 'set below');
 const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
 const show = (n: number) => (Number.isNaN(n) ? '' : String(n));
 
@@ -30,8 +32,9 @@ export function ScenarioPage() {
   const profilesQ = useQuery({ queryKey: ['profiles'], queryFn: () => api.getProfiles() });
   const catalog = catalogQ.data;
   const issues = useMemo(() => validateScenario(scenario, schema), [scenario, schema]);
-  const warnings = useMemo(() => (scenario ? preflight(scenario, catalog, schema.entities) : []), [scenario, catalog, schema]);
   const budget = useMemo(() => (scenario ? resolveBudget(scenario, catalog) : []), [scenario, catalog]);
+  const capacity = useMemo(() => capacityWarnings(budget, catalog, draft.mode ?? undefined, schema), [budget, catalog, draft.mode, schema]);
+  const warnings = useMemo(() => (scenario ? [...preflight(scenario, catalog, schema.entities), ...capacity] : []), [scenario, catalog, schema, capacity]);
   const errors = [...issues.map((i) => i.message), ...warnings.filter((w) => w.severity === 'error').map((w) => w.text)];
   const set = (patch: Partial<Scenario>) => scenario && dispatch({ type: 'setScenario', scenario: { ...scenario, ...patch } });
   const setMix = (entity: string, key: 'badPct' | 'anomalyPct' | 'boundaryPct', v: number | undefined) => {
@@ -66,10 +69,10 @@ export function ScenarioPage() {
                   const pct = (v: unknown) => (typeof v === 'string' ? Number(v.replace('%', '')) : Number(v ?? 0));
                   const on = scenario.profileId === p.profile_id;
                   return (
-                    <button key={p.profile_id} role="radio" aria-checked={on} onClick={() => set({ profileId: p.profile_id, badPct: pct(mix.bad_pct), anomalyPct: pct(mix.anomaly_pct), boundaryPct: pct(mix.boundary_valid_pct) })}
+                    <button key={p.profile_id} role="radio" aria-checked={on} onClick={() => set({ profileId: p.profile_id, badPct: pct(mix.bad_pct) || 0, anomalyPct: pct(mix.anomaly_pct) || 0, boundaryPct: pct(mix.boundary_valid_pct) || 0 })}
                       className={`rounded-md border p-2 text-left text-sm ${on ? 'border-brand bg-surface-2' : 'border-line hover:bg-surface-2'}`}>
                       <span className="font-medium">{p.title ?? p.profile_id}</span>
-                      <span className="mt-0.5 block text-xs text-muted">bad {pct(mix.bad_pct)}% · anomaly {pct(mix.anomaly_pct)}% · boundary {pct(mix.boundary_valid_pct)}%</span>
+                      <span className="mt-0.5 block text-xs text-muted">bad {pctText(pct(mix.bad_pct))} · anomaly {pctText(pct(mix.anomaly_pct))} · boundary {pctText(pct(mix.boundary_valid_pct))}</span>
                     </button>
                   );
                 })}

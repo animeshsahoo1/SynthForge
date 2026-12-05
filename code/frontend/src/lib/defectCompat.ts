@@ -86,25 +86,28 @@ const protectedFields = (s: CanonicalSchema, entity: string): Set<string> => {
 const derivedTargets = (s: CanonicalSchema, entity: string) =>
   new Set(s.rules.filter((r) => r.entity === entity && (r.type === 'derived_product' || r.type === 'derived_sum')).map((r) => String(r['target'])));
 
-export function fieldFits(d: DefectSpec, f: Field, e: Entity, s: CanonicalSchema): boolean {
-  if (!targetsField(d)) return false;
+/** Why a defect cannot be planted on this field, in the backend's terms (planner/eligibility.py), or null when it fits. */
+export function fieldMisfit(d: DefectSpec, f: Field, e: Entity, s: CanonicalSchema): string | null {
+  if (!targetsField(d)) return 'acts on a whole record, not a field';
   const id = d.defect_id;
   const t = text(d).replace(/\(.*?\)/g, ' ');
-  if (TYPES[id] ? !TYPES[id]!.includes(f.type) : !t.split(',').some((clause) => clauseFits(clause, f, e, s))) return false;
-  if (REQUIRED_ONLY.has(id) && !f.required) return false;
-  if (id !== 'BROKEN_FOREIGN_KEY' && protectedFields(s, e.name).has(f.name)) return false;
-  if ((id === 'VALUE_OUTLIER' || id === 'BOUNDARY_VALUE') && (e.primary_key?.includes(f.name) || derivedTargets(s, e.name).has(f.name))) return false;
-  if (id === 'BROKEN_FOREIGN_KEY' && summedChildKeys(s, e.name).has(f.name)) return false;
-  if (id === 'ILLEGAL_CHARACTERS' && !f.pattern) return false;
-  if (id === 'EXCESSIVE_LENGTH' && f.max_length === undefined) return false;
-  if (id === 'ARRAY_DUPLICATE_ITEMS' && !f['unique_items']) return false;
-  if (id === 'INVALID_ENUM' && !(f.enum?.length || (f.items as { enum?: unknown[] } | undefined)?.enum?.length)) return false;
+  if (TYPES[id] ? !TYPES[id]!.includes(f.type) : !t.split(',').some((clause) => clauseFits(clause, f, e, s))) return `type ${f.type} not supported`;
+  if (REQUIRED_ONLY.has(id) && !f.required) return 'optional, so no check would fail';
+  if (id !== 'BROKEN_FOREIGN_KEY' && protectedFields(s, e.name).has(f.name)) return 'a key other tables rely on, changing it would cascade';
+  if ((id === 'VALUE_OUTLIER' || id === 'BOUNDARY_VALUE') && e.primary_key?.includes(f.name)) return 'primary key';
+  if ((id === 'VALUE_OUTLIER' || id === 'BOUNDARY_VALUE') && derivedTargets(s, e.name).has(f.name)) return 'derived from other fields, would be recalculated';
+  if (id === 'BROKEN_FOREIGN_KEY' && summedChildKeys(s, e.name).has(f.name)) return 'links a summed total, the parent total would break too';
+  if (id === 'ILLEGAL_CHARACTERS' && !f.pattern) return 'no pattern';
+  if (id === 'EXCESSIVE_LENGTH' && f.max_length === undefined) return 'no max_length';
+  if (id === 'ARRAY_DUPLICATE_ITEMS' && !f['unique_items']) return 'array does not require unique items';
+  if (id === 'INVALID_ENUM' && !(f.enum?.length || (f.items as { enum?: unknown[] } | undefined)?.enum?.length)) return 'no enumeration';
   if (id === 'OUT_OF_RANGE') {
     const bounded = f.type === 'array' ? f.min_items !== undefined || f.max_items !== undefined : f.min !== undefined || f.max !== undefined;
-    if (!bounded) return false;
+    if (!bounded) return 'no limits';
   }
-  return true;
+  return null;
 }
+export const fieldFits = (d: DefectSpec, f: Field, e: Entity, s: CanonicalSchema) => fieldMisfit(d, f, e, s) === null;
 
 export function entityFits(d: DefectSpec, e: Entity, s: CanonicalSchema): boolean {
   const id = d.defect_id;
@@ -126,4 +129,23 @@ export function defectsFor(catalog: Catalog | undefined, mode: ModeKey | undefin
 /** "entity.field" names a defect can land on in this schema, for display. */
 export function applicableFields(d: DefectSpec, schema: CanonicalSchema): string[] {
   return schema.entities.flatMap((e) => (targetsField(d) ? fieldsFor(d, e, schema).map((f) => `${e.name}.${f.name}`) : entityFits(d, e, schema) ? [e.name] : []));
+}
+
+/**
+ * Why no defect of this class can be planted on this entity (so the rows requested for it will be a shortfall),
+ * or null when at least one fits. Mirrors the backend's "never applies" reasons.
+ */
+export function explainNoFit(catalog: Catalog | undefined, mode: ModeKey | undefined, schema: CanonicalSchema, entity: string, cls: string): string | null {
+  const e = schema.entities.find((x) => x.name === entity);
+  if (!catalog || !e) return null;
+  const candidates = catalog.defects.filter((d) => d.class === cls && (!mode || modesOf(d).includes(mode)));
+  if (candidates.length === 0) return `the catalog has no ${cls} defect for this mode`;
+  if (candidates.some((d) => entityFits(d, e, schema))) return null;
+  return candidates.map((d) => {
+    if (!targetsField(d)) return `${d.defect_id}: needs ${d.defect_id === 'INCONSISTENT_FIELD_COMBINATION' ? 'a schema rule on' : d.defect_id === 'DUPLICATE_KEY' ? 'a primary key on' : 'a relationship for'} ${entity}`;
+    const reasons = e.fields.map((f) => ({ f, why: fieldMisfit(d, f, e, schema) ?? '' }));
+    const real = reasons.filter((x) => !x.why.startsWith('type '));
+    if (real.length === 0) return `${d.defect_id}: no field of ${e.name} has a supported type (${String(d.compatible_types)})`;
+    return `${d.defect_id}: ${real.slice(0, 5).map((x) => `${x.f.name} (${x.why})`).join('; ')}${real.length > 5 ? `; +${real.length - 5} more` : ''}; other fields have an unsupported type`;
+  }).join(' | ');
 }
