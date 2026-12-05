@@ -15,6 +15,14 @@ def iqr_fence(values, k) -> Decimal:
     return Decimal(str(q3 + k * (q3 - q1)))
 
 
+MULTIBYTE = "Zoé Ünal 東京 "  # two and three byte characters, to show that lengths count characters
+
+
+def multibyte(length: int) -> str:
+    text = (MULTIBYTE * (length // len(MULTIBYTE) + 1))[:length]
+    return text[:-1] + "é" if text.endswith(" ") else text
+
+
 def still_valid(ctx, entity, row, name, value) -> bool:
     """Would the row pass its field and rule checks with row[name] = value, after recalculation?"""
     trial = {**row, name: value}
@@ -131,6 +139,8 @@ class BoundaryValue(ValueDefect):
             length = f.min_length if side == "min_length" else f.max_length
             if not length:
                 return SKIP
+            if planned.params.get("text") == "multibyte":
+                return multibyte(length) if f.type in ("string", "text") else SKIP
             text = fit(current, length, f)
             return SKIP if text is None else text
         if side in ("min_items", "max_items"):
@@ -172,4 +182,5 @@ class BoundaryValue(ValueDefect):
             return f"{planned.rule} edge{case.get(planned.params.get('case'), '')}; must pass"
         if side == "value":
             return f"value = {planned.params.get('value')}; must pass"
-        return f"{side} = {getattr(f, side)}; must pass"
+        wide = " in multi-byte characters" if planned.params.get("text") == "multibyte" else ""
+        return f"{side} = {getattr(f, side)}{wide}; must pass"

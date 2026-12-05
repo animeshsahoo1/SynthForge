@@ -7,7 +7,7 @@ from . import apply
 from .defects import get, record, registered, relationship, rule, value  # noqa: F401  (subpackages register)
 from .defects.base import Context
 from .ledger.positions import finalise, retag
-from .planner import autotarget, pairs
+from .planner import autotarget, inputs, pairs
 from .planner.profile import clean as clean_profile
 from .planner.allocate import Shortfall, allocate
 from .planner.select import Plan, select
@@ -45,6 +45,10 @@ def make_plan(schema, config, catalog: dict, rows: dict, profile: dict) -> Plan:
         else:
             config, extra, paired = pairs.expand(ctx, profile, how)
         ctx.config = config
+    chosen, tried = None, inputs.mode(config)
+    if tried != "off":
+        config, missed, chosen = inputs.expand(ctx, config, profile, tried)
+        ctx.config, extra = config, extra + missed
     allocation = allocate(schema, config, profile, catalog, ctx.rows)
     allocation.shortfalls += extra
     unsupported = [a for a in allocation.allocations
@@ -56,7 +60,7 @@ def make_plan(schema, config, catalog: dict, rows: dict, profile: dict) -> Plan:
     usable = copy.copy(allocation)
     usable.allocations = [a for a in allocation.allocations if a not in unsupported]
     plan = select(ctx, usable, _eligible, _claim)
-    plan.allocation, plan.config, plan.pairs = allocation, config, paired
+    plan.allocation, plan.config, plan.pairs, plan.inputs = allocation, config, paired, chosen
     return plan
 
 
@@ -69,6 +73,9 @@ def inject(schema, config, catalog: dict, rows: dict, plan: Plan, pack_id: str |
     report = _report(ctx, plan, ledger)
     if plan.pairs:
         report["pairs"] = pairs.table(plan.pairs, ledger)
+    if plan.inputs is not None:
+        inputs.link(plan.inputs, ledger)
+        report["bad_inputs"] = inputs.table(plan.inputs, ledger)
     retag(ctx.rows)
     return Result(ctx.rows, ledger, report)
 

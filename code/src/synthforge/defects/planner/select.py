@@ -14,6 +14,7 @@ class Plan:
     shortfalls: list
     config: object = None  # the config actually planned (auto-targeted rules included)
     pairs: tuple = ()  # boundary pairs, when planned as pairs
+    inputs: list | None = None  # (rule id, style) of the form-style inputs; None when not asked for
 
 
 def _planned(allocation, index=None, sequence=0) -> Planned:
