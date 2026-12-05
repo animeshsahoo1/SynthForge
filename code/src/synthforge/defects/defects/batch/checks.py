@@ -7,8 +7,7 @@ the median of the batch means, a quiet stretch longer than ``max_gap_minutes``.
 from ...fields import parse_timestamp, value_at
 from ...planner.allocate import Shortfall
 
-# The pipeline validator runs the config's outlier check (N1 of docs/defect_engine/req_for_pipeline.md); placement keeps
-# outliers on checked fields and off shifted batches.
+# The pipeline validator runs the config's outlier check; placement keeps outliers on checked fields and off shifted batches.
 OUTLIERS_VALIDATED = True
 
 DEFAULTS = {
