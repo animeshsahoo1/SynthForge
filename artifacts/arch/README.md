@@ -7,7 +7,10 @@ The system follows a modular architecture consisting of five modules, a REST API
 
 ## Architecture Diagram
 
-![SynthForge System Architecture](./architecture.webp)
+<h2>Architecture Diagram</h2>
+
+<img width="100%" alt="SynthForge System Architecture"
+src="https://github.com/user-attachments/assets/7c8f58b2-55e0-4d10-9d6a-f04538002f5f" />
 
 ## System Components
 
