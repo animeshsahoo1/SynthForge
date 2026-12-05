@@ -5,13 +5,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "code" / "src"))
 
-from defect_engine import engine  # noqa: E402
-from defect_engine.adapters import api_rows, events, packs, schema as schemas  # noqa: E402
-from defect_engine.catalog import load_catalog  # noqa: E402
-from defect_engine.ledger import write_ledger  # noqa: E402
-from defect_engine.providers import api, pipeline  # noqa: E402
+from synthforge.defects import engine  # noqa: E402
+from synthforge.defects.adapters import api_rows, events, packs, schema as schemas  # noqa: E402
+from synthforge.defects.catalog import load_catalog  # noqa: E402
+from synthforge.defects.ledger import write_ledger  # noqa: E402
+from synthforge.defects.providers import api, pipeline  # noqa: E402
 
 
 def write_json(path: Path, content) -> None:

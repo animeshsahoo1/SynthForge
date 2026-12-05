@@ -1,8 +1,8 @@
 import pytest
 
-from defect_engine import defects
-from defect_engine.defects import value as _value  # noqa: F401  (registers)
-from defect_engine.defects.base import Planned
+from synthforge.defects import defects
+from synthforge.defects.defects import value as _value  # noqa: F401  (registers)
+from synthforge.defects.defects.base import Planned
 from helpers import context
 from oracle import findings, outliers
 from packs_util import P02, P05, pack_config

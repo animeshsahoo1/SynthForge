@@ -1,11 +1,11 @@
 import copy
 
-from defect_engine.adapters.config import parse_config
-from defect_engine.catalog import load_catalog
-from defect_engine.defects.base import Context
-from defect_engine.planner.allocate import allocate
-from defect_engine.planner.eligibility import structural
-from defect_engine.planner.select import select
+from synthforge.defects.adapters.config import parse_config
+from synthforge.defects.catalog import load_catalog
+from synthforge.defects.defects.base import Context
+from synthforge.defects.planner.allocate import allocate
+from synthforge.defects.planner.eligibility import structural
+from synthforge.defects.planner.select import select
 from packs_util import P02, SAMPLE, clean_rows, pack_config, pack_schema, profile
 
 

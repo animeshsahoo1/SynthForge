@@ -2,10 +2,10 @@ import json
 
 import pytest
 
-from defect_engine.adapters.config import parse_config
-from defect_engine.catalog import load_catalog
-from defect_engine.planner.allocate import allocate, share
-from defect_engine.planner.precedence import budget, resolve
+from synthforge.defects.adapters.config import parse_config
+from synthforge.defects.catalog import load_catalog
+from synthforge.defects.planner.allocate import allocate, share
+from synthforge.defects.planner.precedence import budget, resolve
 from packs_util import P01, P02, P03, P04, P05, SAMPLE, clean_rows, pack_config, pack_dir, pack_schema, profile
 
 

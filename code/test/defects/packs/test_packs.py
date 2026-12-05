@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 
-from run_pack import run  # noqa: E402
+from run_defect_pack import run  # noqa: E402
 
-from defect_engine.ledger import read_ledger  # noqa: E402
+from synthforge.defects.ledger import read_ledger  # noqa: E402
 from oracle import findings, outliers  # noqa: E402
 from packs_util import P01, P02, P05, clean_rows, pack_dir, pack_schema  # noqa: E402
 

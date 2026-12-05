@@ -1,8 +1,8 @@
 import copy
 
-from defect_engine.adapters.config import parse_config
-from defect_engine.catalog import load_catalog
-from defect_engine.defects.base import Context
+from synthforge.defects.adapters.config import parse_config
+from synthforge.defects.catalog import load_catalog
+from synthforge.defects.defects.base import Context
 from packs_util import SAMPLE, clean_rows, pack_config, pack_schema
 
 

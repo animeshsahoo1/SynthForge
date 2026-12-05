@@ -6,7 +6,7 @@ from . import config, rows, schema
 
 SAMPLE = Path(os.environ.get(
     "SYNTHFORGE_SAMPLE_DIR",
-    Path(__file__).resolve().parents[4].parent / "UC08_SynthForge_Sample_Data" / "SynthForge_Sample_Data",
+    Path(__file__).resolve().parents[5] / "docs" / "Data and FAQs" / "UC08_SynthForge_Sample_Data" / "SynthForge_Sample_Data",
 ))
 P01 = "P01_retail_orders_valid"
 P02 = "P02_retail_orders_mixed_quality"

@@ -8,7 +8,7 @@ import statistics
 from datetime import date, datetime
 from decimal import Decimal
 
-from defect_engine.adapters import rules
+from synthforge.defects.adapters import rules
 
 
 def field_check(value, f):

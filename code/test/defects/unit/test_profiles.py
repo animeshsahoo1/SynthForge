@@ -3,8 +3,8 @@ from collections import Counter
 
 import pytest
 
-from defect_engine import engine
-from defect_engine.adapters.config import parse_config
+from synthforge.defects import engine
+from synthforge.defects.adapters.config import parse_config
 from helpers import catalog
 from oracle import findings
 from packs_util import P01, P05, SAMPLE, clean_rows, pack_schema, profile

@@ -1,8 +1,8 @@
-from defect_engine import defects
-from defect_engine.defects import record as _record, relationship as _relationship  # noqa: F401  (registers)
-from defect_engine.defects.base import Planned
-from defect_engine.ledger.positions import finalise
-from defect_engine.planner.allocate import allocate
+from synthforge.defects import defects
+from synthforge.defects.defects import record as _record, relationship as _relationship  # noqa: F401  (registers)
+from synthforge.defects.defects.base import Planned
+from synthforge.defects.ledger.positions import finalise
+from synthforge.defects.planner.allocate import allocate
 from helpers import context
 from oracle import findings
 from packs_util import P02, profile

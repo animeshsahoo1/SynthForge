@@ -2,10 +2,10 @@ from decimal import Decimal
 
 import pytest
 
-from defect_engine.adapters.schema import Entity, Field
-from defect_engine.catalog import load_catalog
-from defect_engine.defects import Defect, get, register
-from defect_engine.ledger import format_value, read_ledger, record_ref, write_ledger
+from synthforge.defects.adapters.schema import Entity, Field
+from synthforge.defects.catalog import load_catalog
+from synthforge.defects.defects import Defect, get, register
+from synthforge.defects.ledger import format_value, read_ledger, record_ref, write_ledger
 from packs_util import P01, P02, P03, P04, P05, SAMPLE, pack_dir
 
 

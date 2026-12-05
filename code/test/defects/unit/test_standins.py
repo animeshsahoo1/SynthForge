@@ -1,4 +1,4 @@
-from defect_engine.adapters.rng import stream
+from synthforge.defects.adapters.rng import stream
 from packs_util import P01, P02, P03, P04, P05, SAMPLE, clean_rows, pack_config, pack_schema, profile
 
 

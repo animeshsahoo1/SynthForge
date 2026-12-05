@@ -3,9 +3,9 @@ from collections import Counter
 
 import pytest
 
-from defect_engine.adapters.api_rows import read_api_pack
-from defect_engine.ledger import read_ledger, write_ledger
-from defect_engine.providers import api
+from synthforge.defects.adapters.api_rows import read_api_pack
+from synthforge.defects.ledger import read_ledger, write_ledger
+from synthforge.defects.providers import api
 from helpers import catalog
 from oracle import findings
 from packs_util import P04, pack_config, pack_dir, pack_schema, profile

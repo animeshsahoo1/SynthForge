@@ -2,11 +2,11 @@ from collections import Counter
 
 import pytest
 
-from defect_engine.adapters.config import parse_config
-from defect_engine.adapters.events import EventFactory
-from defect_engine.adapters.schema import load_schema
-from defect_engine.ledger import read_ledger, write_ledger
-from defect_engine.providers import pipeline
+from synthforge.defects.adapters.config import parse_config
+from synthforge.defects.adapters.events import EventFactory
+from synthforge.defects.adapters.schema import load_schema
+from synthforge.defects.ledger import read_ledger, write_ledger
+from synthforge.defects.providers import pipeline
 from helpers import catalog
 from stream_oracle import expected, findings
 from packs_util import P03, SAMPLE, pack_config, pack_dir, pack_schema, profile
