@@ -13,7 +13,7 @@ import type { CleanPreview, ConfigImportResult, ConfigSummary, ConfigVersionInfo
 /** One place for every endpoint path. */
 export const routes = {
   sampleSchema: (mode: string) => `/samples/${mode}/schema`,
-  sampleScenario: (mode: string) => `/samples/${mode}/scenario`,
+  sampleScenario: (mode: string, size = 'small') => `/samples/${mode}/scenario${size === 'big' ? '?size=big' : ''}`,
   catalog: () => '/catalog',
   importSchema: () => '/schemas/import',
   previewClean: () => '/preview/clean',
@@ -80,7 +80,7 @@ export const liveApi: SynthForgeApi = {
   source: 'live',
   listModes: async () => MODES,
   getSampleSchema: (mode) => json('GET', routes.sampleSchema(mode), undefined, CanonicalSchemaZ),
-  getDefaultScenario: (mode) => json('GET', routes.sampleScenario(mode)),
+  getDefaultScenario: (mode, size) => json('GET', routes.sampleScenario(mode, size)),
   getCatalog: () => json('GET', routes.catalog(), undefined, CatalogZ),
   getProfiles: async () => (await json('GET', routes.catalog(), undefined, z.looseObject({ profiles: z.array(ProfileZ) }))).profiles,
   importSchema: async (req) => {

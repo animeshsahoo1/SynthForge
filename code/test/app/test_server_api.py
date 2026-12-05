@@ -54,6 +54,26 @@ def test_every_mode_has_a_sample_schema_and_scenario(client, mode):
     assert {"profileId", "seed", "badPct", "defects", "dateFrom", "dateTo"} <= set(scenario)
 
 
+@pytest.mark.parametrize("mode", ["etl", "pipeline", "api", "form"])
+def test_the_large_sample_has_the_same_schema_and_a_bigger_scenario(client, mode):
+    small = client.get(f"/api/samples/{mode}/scenario").json()
+    big = client.get(f"/api/samples/{mode}/scenario?size=big").json()
+    assert sum(big["volume"].values()) > 10 * sum(small["volume"].values())
+    assert big["seed"] != small["seed"]
+    assert client.get(f"/api/samples/{mode}/scenario?size=huge").status_code == 404
+
+
+@pytest.mark.parametrize("mode", ["api", "pipeline"])   # the other two take about a minute each
+def test_the_large_sample_runs_and_passes(client, mode):
+    body = {**payload(client, mode), "scenario": client.get(f"/api/samples/{mode}/scenario?size=big").json()}
+    run = client.post("/api/runs", json=body).json()
+    status = wait(client, run["runId"])
+    assert status["state"] == "succeeded"
+    report = client.get(f"/api/runs/{run['runId']}/report").json()
+    assert report["summary"]["status"] == "PASS", report["problems"]
+    assert report["summary"]["total_records"] > 2000, report["problems"]
+
+
 def test_unknown_mode_is_a_404_with_the_error_envelope(client):
     r = client.get("/api/samples/nope/schema")
     assert r.status_code == 404 and r.json()["error"]["code"] == "sample-missing"

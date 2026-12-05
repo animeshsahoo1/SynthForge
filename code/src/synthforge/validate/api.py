@@ -220,7 +220,7 @@ def _check_responses(schema, request_entity, response_entity, bodies, refs, erro
                             f"expected {status}")
         elif status == 422:
             listed = _error_names(_dict(response.get("body", response)).get("errors"))
-            if listed != errors[case]:
+            if _by_rule(listed) != _by_rule(errors[case]):
                 problems.append(f"{case}: response errors {sorted(listed)}, "
                                 f"found {sorted(errors[case])}")
 
@@ -265,6 +265,11 @@ def _check_responses(schema, request_entity, response_entity, bodies, refs, erro
                 problems.append(f"{case}: 201 body does not echo {name}")
 
 
+def _by_rule(errors):
+    """A broken rule involves several fields (check_in, check_out), so only the rule is compared, as in reconcile."""
+    return {e[e.index("rule:"):] if "rule:" in e else e for e in errors}
+
+
 def _check_outcomes(outcomes, errors, contract_cases, problems):
     listed = set()
     for row in outcomes:
@@ -279,7 +284,7 @@ def _check_outcomes(outcomes, errors, contract_cases, problems):
         else:
             status = str(expected_status(errors[case]))
         expected = set(filter(None, (row.get("expected_errors") or "").split(";")))
-        if (row.get("expected_status") != status or expected != errors[case]
+        if (row.get("expected_status") != status or _by_rule(expected) != _by_rule(errors[case])
                 or row.get("case_class") != ("invalid" if failed else "valid")):
             problems.append(f"{case}: outcome sheet disagrees with validation")
     problems.extend(f"{case}: missing from the outcome sheet"

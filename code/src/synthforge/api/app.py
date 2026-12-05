@@ -168,9 +168,9 @@ def create_app(store_dir: Path | None = None) -> FastAPI:
         return {"status": "ok"}
 
     # -- samples and catalog ----------------------------------------------------------------------
-    def _sample(mode: str):
+    def _sample(mode: str, size: str = "small"):
         try:
-            return base_config(mode), sample_schema(mode)
+            return base_config(mode, size), sample_schema(mode)
         except SampleMissing as exc:
             raise ApiProblem(404, "sample-missing", str(exc))
 
@@ -179,8 +179,8 @@ def create_app(store_dir: Path | None = None) -> FastAPI:
         return _sample(mode)[1]
 
     @api.get("/samples/{mode}/scenario")
-    def sample_scenario(mode: str):
-        config, schema = _sample(mode)
+    def sample_scenario(mode: str, size: str = "small"):
+        config, schema = _sample(mode, size)
         return _run_guard(scenario_from_config, config, schema)
 
     @api.get("/catalog")

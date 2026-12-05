@@ -200,7 +200,8 @@ async function build(mode: ModeId, pack: string, ledger: LedgerRow[], opts: { on
 
 const PCT = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' && /^\d+(\.\d+)?$/.test(v) ? Number(v) : 0);
 
-async function defaultScenario(mode: ModeId): Promise<Scenario> {
+async function defaultScenario(mode: ModeId, size: 'small' | 'big' = 'small'): Promise<Scenario> {
+  if (size === 'big') throw new ApiError('validation', 'The large samples need the backend; demo mode only has the small ones.', 'needs-backend');
   const { pack } = PACKS[mode];
   type Cfg = {
     seed: number | string; profile: string;

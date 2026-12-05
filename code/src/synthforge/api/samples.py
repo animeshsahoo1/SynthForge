@@ -34,8 +34,11 @@ def _load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def base_config(mode: str) -> dict:
-    path = folder(mode) / CONFIG_NAMES.get(mode, "config.json")
+def base_config(mode: str, size: str = "small") -> dict:
+    """The mode's sample config. ``size="big"`` is the large-volume variant (``config_big.json``, same schema)."""
+    if size not in ("small", "big"):
+        raise SampleMissing(f"unknown sample size {size!r}; choose small or big")
+    path = folder(mode) / ("config_big.json" if size == "big" else CONFIG_NAMES.get(mode, "config.json"))
     if not path.is_file():
         raise SampleMissing(f"no sample config for mode {mode!r} ({path.relative_to(ROOT) if path.is_relative_to(ROOT) else path})")
     return json.loads(json.dumps(_load(path)))  # a copy: callers change it

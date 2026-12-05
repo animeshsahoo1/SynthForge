@@ -7,6 +7,7 @@ import { StepFrame } from '@/app/StepFrame';
 import { api, type ModeId, type ModeInfo } from '@/lib/api';
 import { useDraft } from '@/state/draft';
 import { ConfigsPanel } from './configs/ConfigsPanel';
+import { LargeSample } from './LargeSample';
 
 const ICON: Record<ModeId, React.ReactNode> = { etl: <IconDatabase size={22} />, pipeline: <IconStream size={22} />, api: <IconApi size={22} />, form: <IconForm size={22} /> };
 
@@ -40,6 +41,7 @@ export function StartPage() {
           })}
         </div>
       )}
+      {draft.mode && api.source === 'live' && <LargeSample mode={draft.mode} />}
       <ConfigsPanel />
       <Dialog open={!!pending} onClose={() => setPending(null)} title="Change mode?" footer={<><Button onClick={() => setPending(null)}>Keep current mode</Button><Button variant="danger" onClick={() => { dispatch({ type: 'setMode', mode: pending! }); setPending(null); }}>Change and reset</Button></>}>
         Your schema, scenario and run belong to the current mode. Changing the mode clears them.

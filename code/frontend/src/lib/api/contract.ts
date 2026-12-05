@@ -200,7 +200,8 @@ export interface SynthForgeApi {
   readonly source: DataSource;
   listModes(): Promise<ModeInfo[]>;
   getSampleSchema(mode: ModeId): Promise<CanonicalSchema>;
-  getDefaultScenario(mode: ModeId): Promise<Scenario>;
+  /** The mode's sample scenario; ``big`` is the large-volume variant (live server only). */
+  getDefaultScenario(mode: ModeId, size?: 'small' | 'big'): Promise<Scenario>;
   getCatalog(): Promise<Catalog>;
   getProfiles(): Promise<Profile[]>;
   importSchema(req: ImportRequest): Promise<ImportResult>;
