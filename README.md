@@ -81,7 +81,7 @@ docker run --rm --network=none synthforge python -m pytest -q -p no:cacheprovide
 ```
 
 Saved configurations and run packs are kept in the `/data` volume. The app listens on `APP_PORT` (8080 by default);
-`GET /health` answers `{"status": "ok"}`. The image runs as a non-root user.
+`GET /health` answers `{"status": "ok"}`. The image runs as a non-root user. If `/data` cannot be written (a host folder mounted with the wrong owner), the app logs a warning and uses a temporary folder instead, so it still works, but nothing is kept after the container stops.
 
 **Without Docker:**
 
