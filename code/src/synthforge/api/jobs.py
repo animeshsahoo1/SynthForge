@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import tempfile
 import threading
 import time
 import uuid
@@ -15,11 +13,12 @@ from synthforge.planner import default_stages
 from synthforge.runner import run
 from synthforge.validate import validate
 
+from .paths import data_dir
 from .samples import load_drift_schema
 
 STAGES = [("import", "Import schema"), ("generate", "Generate clean data"), ("inject", "Plant defects"),
           ("write", "Write files"), ("validate", "Validate")]
-RUNS_DIR = Path(os.environ.get("SYNTHFORGE_RUNS_DIR") or Path(tempfile.gettempdir()) / "synthforge_runs")
+RUNS_DIR = data_dir("SYNTHFORGE_RUNS_DIR", "synthforge_runs")
 
 
 class Cancelled(Exception):

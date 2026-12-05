@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import copy
 import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -26,12 +24,13 @@ from synthforge.store import FILE_FORMAT, ConfigStore, StoreError
 from . import previews
 from .report import ui_report
 from .jobs import Jobs
+from .paths import data_dir
 from .results import file_table, mime, output_dir, read_ledger, results
 from .samples import MODES, SampleMissing, base_config, sample_schema
 from .scenario import build_config, catalog, main_entity, profiles, scenario_from_config, volumes
 
 STATIC = Path(__file__).parent / "static"
-STORE_DIR = Path(os.environ.get("SYNTHFORGE_STORE_DIR") or Path(tempfile.gettempdir()) / "synthforge_configs")
+STORE_DIR = data_dir("SYNTHFORGE_STORE_DIR", "synthforge_configs")
 MODE_OF = {"etl": "dataset", "form": "dataset", "pipeline": "pipeline", "api": "api"}
 BLOCK_ORDER = {"credential": 0, "label": 1, "size_limit": 2, "encoding": 3}  # the clearest reason first
 RULE_OF_CHECK = {"credential": "no-credentials", "label": "no-confidential-labels", "size_limit": "upload-size-limit",
