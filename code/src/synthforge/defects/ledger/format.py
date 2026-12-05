@@ -1,5 +1,6 @@
 """Text form of values in the ledger, following the sample conventions."""
 import json
+from datetime import datetime, timezone
 from decimal import Decimal
 
 NULL = "<null>"
@@ -14,6 +15,9 @@ def format_value(value, f=None) -> str:
         return NULL
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, datetime):
+        utc = value.astimezone(timezone.utc) if value.tzinfo else value
+        return utc.strftime("%Y-%m-%dT%H:%M:%SZ")
     if isinstance(value, Decimal) and f is not None and f.scale is not None:
         return f"{value:.{f.scale}f}"
     if isinstance(value, (list, dict)):

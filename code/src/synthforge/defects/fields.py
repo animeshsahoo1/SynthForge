@@ -1,6 +1,6 @@
 """Small helpers about field values: parsing dates, and whether a value satisfies its field."""
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 TEXT_TYPES = {"string", "text", "category", "email", "url", "uuid"}
@@ -13,6 +13,11 @@ _URL = re.compile(r"https?://[^\s]+\Z")
 
 
 def parse_date(text):
+    """A date from ISO text, or from a real date or datetime (the generator's rows carry real ones)."""
+    if isinstance(text, datetime):
+        return text.date()
+    if isinstance(text, date):
+        return text
     if not isinstance(text, str) or not _DATE.match(text):
         return None
     try:
@@ -22,6 +27,9 @@ def parse_date(text):
 
 
 def parse_timestamp(text):
+    """A UTC timestamp (naive, as strptime gives) from ISO text ending in Z, or from a real datetime."""
+    if isinstance(text, datetime):
+        return text if text.tzinfo is None else text.astimezone(timezone.utc).replace(tzinfo=None)
     if not isinstance(text, str) or not _TS.match(text):
         return None
     try:

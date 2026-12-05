@@ -41,26 +41,35 @@ class OutOfRange(ValueDefect):
             if f.type == "array":
                 value = self._array(ctx, f, self.current(row, planned), side, far)
             else:
-                value = self._scalar(f, side, far, rng)
+                value = self._scalar(f, side, far, rng, self._apart(ctx, planned, f))
             if value is not SKIP and problem(value, f) in ("range", "array_size"):
                 return value
         return SKIP
 
-    def _scalar(self, f, side, far, rng):
+    @staticmethod
+    def _apart(ctx, planned, f) -> int:
+        """Extra distance that keeps rows apart. A unique or key field must not get the same bad value twice
+        (two rows breaking the range would also break uniqueness, a second cause for one ledger row)."""
+        entity = ctx.schema.entity(planned.entity)
+        unique = f.unique or entity.primary_key == [planned.field]
+        return planned.index + 1 if unique and planned.index is not None else 0
+
+    def _scalar(self, f, side, far, rng, apart=0):
         limit = f.max if side == "above" else f.min
         if limit is None:
             return SKIP
         sign = 1 if side == "above" else -1
         if f.type in ("date", "timestamp"):
             delta = timedelta(days=rng.randint(200, 500)) if far else step(f.type)
-            return format_temporal(parse_temporal(limit, f.type) + sign * delta, f.type)
+            return format_temporal(parse_temporal(limit, f.type) + sign * (delta + apart * step(f.type)), f.type)
         limit = Decimal(str(limit))
         if far:
             span = Decimal(str(f.max)) - Decimal(str(f.min)) if None not in (f.min, f.max) else abs(limit)
             delta = max(span / 4, Decimal(10)) * Decimal(rng.randint(100, 120)) / 100
         else:
             delta = Decimal(1) if f.type == "integer" else Decimal(1).scaleb(-(f.scale if f.scale is not None else 2))
-        return quantize(limit + sign * delta, f)
+        unit = Decimal(1) if f.type == "integer" else Decimal(1).scaleb(-(f.scale if f.scale is not None else 2))
+        return quantize(limit + sign * (delta + apart * unit), f)
 
     def _array(self, ctx, f, items, side, far):
         items = list(items or [])
