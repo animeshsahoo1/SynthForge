@@ -22,7 +22,7 @@ export function SchemaPage() {
   };
   return (
     <StepFrame id="schema">
-      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <ImportPanel mode={mode} onSchema={(s, source) => dispatch({ type: 'setSchema', schema: s, source })} />
         <div className="min-w-0 space-y-4">
           {!schema ? (

@@ -97,3 +97,9 @@ body {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
   .sf-skeleton { animation: none; }
 }
+
+/* Absolutely positioned screen-reader-only text must not escape a scroll container and widen the page. */
+.overflow-x-auto,
+.overflow-auto {
+  position: relative;
+}

@@ -17,19 +17,19 @@ export function Stepper({ current, status, blockedReason, onNavigate }: StepperP
   const cur = STEPS.find((s) => s.id === current)!;
   return (
     <nav aria-label="Journey progress" className="border-b border-line bg-surface">
-      <div className="px-3 py-2 md:hidden">
+      <div className="px-3 py-2 lg:hidden">
         <p className="text-sm font-medium">Step {cur.n} of {STEPS.length}: {cur.label}</p>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-surface-2" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={cur.n} aria-label="Journey step">
           <div className="h-full bg-brand" style={{ width: `${(cur.n / STEPS.length) * 100}%` }} />
         </div>
       </div>
-      <ol className="hidden items-stretch md:flex">
+      <ol className="hidden items-stretch lg:flex">
         {STEPS.map((s, i) => {
           const st = status[s.id];
           const blocked = st === 'blocked';
           const reason = blockedReason?.[s.id];
           return (
-            <li key={s.id} className="relative flex-1">
+            <li key={s.id} className="relative min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => !blocked && onNavigate(s.id)}

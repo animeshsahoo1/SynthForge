@@ -54,7 +54,7 @@ export function ScenarioPage() {
       {(isLoading || (!scenario && !error)) && <div aria-busy="true" className="space-y-2"><Skeleton className="h-24" label="Loading scenario" /><Skeleton className="h-64" /></div>}
       {error && <ErrorState error={error} onRetry={retry} />}
       {scenario && (
-        <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-4">
             <PanelCard title="Profile">
               {profilesQ.isPending && <Skeleton className="h-16" label="Loading profiles" />}
