@@ -576,3 +576,12 @@ def test_a_batch_chosen_in_the_ui_is_where_the_pipeline_defect_lands(client):
     ledger = client.get(f"/api/runs/{run}").json()["ledger"]
     assert len(ledger) == 1 and ledger[0]["record_ref"] == "CP-000208", ledger   # the sample's checkpoints start at 201
     assert client.get(f"/api/runs/{run}/report").json()["summary"]["status"] == "PASS"
+
+
+def test_the_built_web_app_is_served_and_talks_to_the_backend(client):
+    """The Docker image has no Node: the UI served at / is the committed build, in live mode (it calls /api/runs)."""
+    import re
+    page = client.get("/").text
+    bundle = re.search(r'assets/index-[\w-]+\.js', page).group(0)
+    script = client.get("/" + bundle)
+    assert script.status_code == 200 and "runs/" in script.text and "Test at a large volume" in script.text
