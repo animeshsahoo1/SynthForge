@@ -20,6 +20,8 @@ from .sql_insert import entity_order, write_sql
 from .sql_checks import run_sqlite_checks, write_sql_checks
 from .tables import write_postgres, write_sqlite
 from .text_formats import write_csv, write_json, write_jsonl
+from .xlsx import write_xlsx
+from .xml_format import write_xml
 
 EntityWriter = Callable[[Path, Mapping[str, Any], Iterable[Mapping[str, Any]]], FileInfo]
 
@@ -27,8 +29,11 @@ ENTITY_WRITERS: dict[str, EntityWriter] = {
     "csv": write_csv,
     "json": write_json,
     "jsonl": write_jsonl,
+    "xlsx": write_xlsx,
+    "xml": write_xml,
 }
-EXTENSIONS = {"csv": "csv", "json": "json", "jsonl": "jsonl", "sql": "sql", "sqlite": "sqlite", "postgres": "sql"}
+EXTENSIONS = {"csv": "csv", "json": "json", "jsonl": "jsonl", "sql": "sql", "sqlite": "sqlite", "postgres": "sql",
+              "xlsx": "xlsx", "xml": "xml"}
 SCHEMA_WRITERS = {"sql": write_sql, "sqlite": write_sqlite, "postgres": write_postgres}
 SUPPORTED_FORMATS = tuple(ENTITY_WRITERS) + tuple(SCHEMA_WRITERS)
 CHECK_PACK_FORMATS = ("sqlite", "postgres")   # these also get output/data/<fmt>/<schema_id>.checks.sql

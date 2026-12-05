@@ -7,7 +7,7 @@
 - **Runner** (`runner.run`): plan → generate → inject → write → manifest → validate, streaming rows to disk.
   Entities up to 200,000 rows are generated once for all formats; larger ones are regenerated from the seed per
   format, so memory stays flat and the output is identical.
-- **Writers**: CSV, JSON, JSON Lines, SQL INSERT (parents first). API files (requests, responses, expected outcomes,
+- **Writers**: CSV, JSON, JSON Lines, SQL INSERT (parents first), XLSX and XML (standard library only). API files (requests, responses, expected outcomes,
   batch, contract cases) and pipeline files (hourly partitions, checkpoint log).
   Conventions follow the organisers' samples: dotted columns for nested objects, `|`-joined arrays, empty cell for
   null, absent key for a missing field (JSON), fixed decimal scale in text, UTC timestamps with `Z`, UTF-8, `\n`.
@@ -38,8 +38,11 @@
 
 ## Limits
 
-- XLSX, XML and Parquet writers are not built yet; requested formats that are not supported are listed in the
-  manifest as `skipped_formats`.
+- Parquet is not built (it needs the `pyarrow` package); requested formats that are not supported are listed in
+  the manifest as `skipped_formats`.
+- XLSX: decimals are numbers shown at their own scale; integers of 15+ digits and longer decimals are text (Excel
+  numbers would round them); dates and timestamps are ISO text, as in CSV; text is never a formula. Control
+  characters that XML cannot hold use Excel's `_xHHHH_` escape in XLSX and XML.
 - Flat formats (CSV, SQL) have no column for fields outside the schema; such keys are reported in `unknown_keys`.
 - SQLite does not check column types, so a bad value is kept; PostgreSQL refuses it. SQLite stores decimals as
   exact text (its numbers would lose the scale); an integer beyond 64 bits becomes approximate in SQLite.
