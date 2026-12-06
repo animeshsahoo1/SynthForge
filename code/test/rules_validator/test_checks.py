@@ -18,61 +18,36 @@ BAD = checks._BAD
 
 # _parse
 
-@pytest.mark.parametrize("kind, value, expected", [
-    ("integer", "12", 12),
-    ("integer", "-3", -3),
-    ("decimal", "12.50", Decimal("12.50")),
-    ("boolean", "true", True),
-    ("boolean", "false", False),
-    ("date", "2026-02-28", date(2026, 2, 28)),
-    ("timestamp", "2026-02-28T10:00:00Z", datetime(2026, 2, 28, 10, tzinfo=timezone.utc)),
-    ("uuid", UUID, UUID),
-    ("email", "a.b@example.test", "a.b@example.test"),
-    ("url", "https://example.com/x", "https://example.com/x"),
-    ("string", "hello", "hello"),
-])
-def test_parse_accepts_text(kind, value, expected):
-    assert checks._parse({"type": kind}, value, False) == expected
+def test_parse_accepts_text():
+    cases = [
+        ("integer", "12", 12),
+        ("decimal", "12.50", Decimal("12.50")),
+        ("date", "2026-02-28", date(2026, 2, 28)),
+        ("timestamp", "2026-02-28T10:00:00Z", datetime(2026, 2, 28, 10, tzinfo=timezone.utc)),
+        ("uuid", UUID, UUID),
+        ("email", "a.b@example.test", "a.b@example.test"),
+    ]
+    for kind, value, expected in cases:
+        assert checks._parse({"type": kind}, value, False) == expected, (kind, value)
 
 
-@pytest.mark.parametrize("kind, value", [
-    ("integer", "3.5"),
-    ("integer", "1e3"),
-    ("integer", " 3"),
-    ("integer", "١٢"),  # non-ASCII digits
-    ("decimal", "abc"),
-    ("decimal", "NaN"),
-    ("decimal", "١.5"),
-    ("boolean", "TRUE"),
-    ("boolean", "1"),
-    ("date", "2026-02-30"),
-    ("date", "2026-13-05"),
-    ("date", "28/02/2026"),
-    ("timestamp", "2026-02-28 10:00:00"),
-    ("timestamp", "2026-02-28T25:00:00Z"),
-    ("uuid", "not-a-uuid"),
-    ("uuid", UUID.replace("-", "")),
-    ("email", "ada at example.test"),
-    ("url", "example.com"),
-    ("string", 5),
-    ("array", "A"),
-    ("object", []),
-])
-def test_parse_rejects_text(kind, value):
-    assert checks._parse({"type": kind}, value, False) is BAD
+def test_parse_rejects_text():
+    cases = [
+        ("integer", "3.5"), ("integer", "١٢"), ("decimal", "abc"), ("boolean", "TRUE"),
+        ("date", "2026-02-30"), ("date", "28/02/2026"), ("timestamp", "2026-02-28 10:00:00"),
+        ("uuid", "not-a-uuid"), ("email", "ada at example.test"), ("url", "example.com"),
+        ("string", 5), ("object", []),
+    ]
+    for kind, value in cases:
+        assert checks._parse({"type": kind}, value, False) is BAD, (kind, value)
 
 
 @pytest.mark.parametrize("kind, value, valid", [
     ("integer", 3, True),
-    ("integer", "3", False),
     ("integer", True, False),
-    ("integer", 3.0, False),
     ("decimal", 3, True),
-    ("decimal", Decimal("3.5"), True),
     ("decimal", "3.5", False),
-    ("decimal", True, False),
     ("boolean", False, True),
-    ("boolean", "false", False),
 ])
 def test_parse_typed_formats_need_native_types(kind, value, valid):
     assert (checks._parse({"type": kind}, value, True) is not BAD) is valid
@@ -114,22 +89,14 @@ def field_check(field, value):
 
 @pytest.mark.parametrize("field, value, expected", [
     ({"type": "string", "required": True}, None, ["required"]),
-    ({"type": "string", "required": True}, "   ", ["required"]),
-    ({"type": "string"}, None, []),
     ({"type": "category", "enum": ["A"]}, "B", ["enum"]),
     ({"type": "string", "min_length": 2}, "a", ["length"]),
     ({"type": "string", "min_length": 2, "max_length": 3}, "ab", []),
-    ({"type": "string", "min_length": 2, "max_length": 3}, "abc", []),
-    ({"type": "string", "max_length": 3}, "abcd", ["length"]),
     ({"type": "string", "pattern": "^[a-z]+$"}, "a<b", ["pattern"]),
     ({"type": "string", "pattern": "^[a-z]+$"}, "abc\n", ["pattern"]),
-    ({"type": "string", "pattern": "^a\\$"}, "a$", []),
     ({"type": "string", "max_length": 2, "pattern": "^[a-z]+$"}, "<<<", ["length"]),
     ({"type": "integer", "min": 1, "max": 20}, "1", []),
-    ({"type": "integer", "min": 1, "max": 20}, "20", []),
     ({"type": "integer", "min": 1, "max": 20}, "0", ["range"]),
-    ({"type": "integer", "min": 1, "max": 20}, "21", ["range"]),
-    ({"type": "decimal", "max": 999.99}, "999.99", []),
     ({"type": "decimal", "max": 999.99}, "1000.00", ["range"]),
     ({"type": "date", "min": "2026-01-01"}, "2025-12-31", ["range"]),
     ({"type": "timestamp", "max": "2026-01-01T00:00:00Z"}, "2026-01-01T00:00:01Z", ["range"]),

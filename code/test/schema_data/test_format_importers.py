@@ -53,17 +53,18 @@ def same_model(imported, canonical, rename=None, ignore=()):
 
 # ---- JSON Schema -------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("version", ["v1", "v2"])
-def test_json_schema_matches_canonical(version):
-    imported = import_schema(sample(f"shipment_event.{version}.schema.json")).schema
-    canonical = import_schema(sample(f"shipment_event.{version}.canonical.json")).schema
-    same_model(imported, canonical, rename={"shipment_event": "shipment_events"})
-    assert imported.schema_version == canonical.schema_version
-    entity = imported.entities[0]
-    assert entity.primary_key == canonical.entities[0].primary_key == ["event_id"]
-    assert entity.stream.model_dump() == canonical.entities[0].stream.model_dump()
-    assert [r.model_dump(exclude={"description", "entity"}) for r in imported.rules] == \
-           [r.model_dump(exclude={"description", "entity"}) for r in canonical.rules]
+def test_json_schema_matches_canonical():
+    """Both versions of the JSON Schema import to the same model as their canonical JSON."""
+    for version in ("v1", "v2"):
+        imported = import_schema(sample(f"shipment_event.{version}.schema.json")).schema
+        canonical = import_schema(sample(f"shipment_event.{version}.canonical.json")).schema
+        same_model(imported, canonical, rename={"shipment_event": "shipment_events"})
+        assert imported.schema_version == canonical.schema_version, version
+        entity = imported.entities[0]
+        assert entity.primary_key == canonical.entities[0].primary_key == ["event_id"]
+        assert entity.stream.model_dump() == canonical.entities[0].stream.model_dump()
+        assert [r.model_dump(exclude={"description", "entity"}) for r in imported.rules] == \
+               [r.model_dump(exclude={"description", "entity"}) for r in canonical.rules]
 
 
 def test_json_schema_entity_name_can_be_given():
@@ -103,13 +104,10 @@ def test_openapi_data_generated_from_import_is_correct():
     assert check_rows(imported, data, cfg) == []
 
 
-def test_openapi_report_says_what_it_left_out():
+def test_openapi_report_says_what_it_left_out_and_json_form_is_read():
     report = import_schema(sample("appointments.openapi.yaml")).report
     assert any("validation_error" in s and "batch_result" in s for s in report.skipped)
     assert any("no date range" in g for g in report.guesses)
-
-
-def test_openapi_json_form_is_read_too():
     import yaml
     text = json.dumps(yaml.safe_load(sample("appointments.openapi.yaml").read_text(encoding="utf-8")))
     assert detect_format(text) == "openapi"
@@ -165,15 +163,12 @@ def test_template_data_generates():
 
 # ---- detection and clear errors ------------------------------------------------------------------
 
-@pytest.mark.parametrize("name,kind", [
-    ("retail_orders.sql", "sql_ddl"), ("retail_orders.canonical.json", "canonical_json"),
-    ("shipment_event.v1.schema.json", "json_schema"), ("appointments.openapi.yaml", "openapi"),
-    ("event_registration.data_dictionary.csv", "csv_dictionary"), ("event_registration.template.csv", "csv_template")])
-def test_format_is_detected_from_content(name, kind):
-    assert detect_format(sample(name).read_text(encoding="utf-8")) == kind
-
-
-def test_text_input_works_without_a_file():
+def test_format_is_detected_from_content_and_text_input_works():
+    for name, kind in [("retail_orders.sql", "sql_ddl"), ("retail_orders.canonical.json", "canonical_json"),
+                       ("shipment_event.v1.schema.json", "json_schema"), ("appointments.openapi.yaml", "openapi"),
+                       ("event_registration.data_dictionary.csv", "csv_dictionary"),
+                       ("event_registration.template.csv", "csv_template")]:
+        assert detect_format(sample(name).read_text(encoding="utf-8")) == kind, name
     text = sample("shipment_event.v1.schema.json").read_text(encoding="utf-8")
     assert import_schema(text).schema.entities[0].name == "shipment_event"
 
@@ -188,26 +183,18 @@ def fails(text, match):
         import_schema(text)
 
 
-def test_swagger_2_is_refused_clearly():
-    fails("swagger: '2.0'\ninfo: {title: x, version: '1'}\npaths: {}\n", "Swagger 2.0")
-
-
-def test_broken_yaml_gives_a_line():
-    fails("openapi: 3.0.3\ninfo: [unclosed\n", r"\(yaml\)")
-
-
-def test_external_ref_is_refused():
-    fails(json.dumps({"$schema": "x", "type": "object", "properties": {"a": {"$ref": "other.json#/x"}}}), "outside this file")
-
-
-def test_recursive_schema_is_refused():
-    doc = {"type": "object", "properties": {"child": {"$ref": "#/$defs/node"}},
-           "$defs": {"node": {"type": "object", "properties": {"child": {"$ref": "#/$defs/node"}}}}}
-    fails(json.dumps(doc), "recursive")
-
-
-def test_object_without_properties_is_refused():
-    fails(json.dumps({"type": "object", "properties": {"blob": {"type": "object"}}}), "no 'properties'")
+def test_unsupported_documents_are_refused_clearly():
+    """Swagger 2, broken YAML, external or recursive refs and property-less objects each give a clear error."""
+    recursive = {"type": "object", "properties": {"child": {"$ref": "#/$defs/node"}},
+                 "$defs": {"node": {"type": "object", "properties": {"child": {"$ref": "#/$defs/node"}}}}}
+    for text, match in [
+        ("swagger: '2.0'\ninfo: {title: x, version: '1'}\npaths: {}\n", "Swagger 2.0"),
+        ("openapi: 3.0.3\ninfo: [unclosed\n", r"\(yaml\)"),
+        (json.dumps({"$schema": "x", "type": "object", "properties": {"a": {"$ref": "other.json#/x"}}}), "outside this file"),
+        (json.dumps(recursive), "recursive"),
+        (json.dumps({"type": "object", "properties": {"blob": {"type": "object"}}}), "no 'properties'"),
+    ]:
+        fails(text, match)
 
 
 def test_json_schema_details():
@@ -235,18 +222,18 @@ def test_defs_become_entities():
     assert any("relationships" in s for s in result.report.skipped)
 
 
-@pytest.mark.parametrize("text,match", [
-    ("field_name,data_type\n,string\n", "field_name is empty"),
-    ("field_name,data_type\na,string\na,string\n", "appears twice"),
-    ("field_name,data_type\na,blob\n", "not one of"),
-    ("field_name,data_type\na,category\n", "needs allowed_values"),
-    ("field_name,data_type,min_value\na,integer,abc\n", "not a number"),
-    ("field_name,data_type,required\na,string,maybe\n", "not true or false"),
-    ("field_name,data_type,min_length\na,string,-1\n", "not a whole number"),
-    ("field_name,data_type\na,object\n", "nested fields"),
-])
-def test_data_dictionary_errors_name_the_row(text, match):
-    fails(text, match)
+def test_data_dictionary_errors_name_the_row():
+    for text, match in [
+        ("field_name,data_type\n,string\n", "field_name is empty"),
+        ("field_name,data_type\na,string\na,string\n", "appears twice"),
+        ("field_name,data_type\na,blob\n", "not one of"),
+        ("field_name,data_type\na,category\n", "needs allowed_values"),
+        ("field_name,data_type,min_value\na,integer,abc\n", "not a number"),
+        ("field_name,data_type,required\na,string,maybe\n", "not true or false"),
+        ("field_name,data_type,min_length\na,string,-1\n", "not a whole number"),
+        ("field_name,data_type\na,object\n", "nested fields"),
+    ]:
+        fails(text, match)
 
 
 def test_data_dictionary_lists_every_problem_at_once():

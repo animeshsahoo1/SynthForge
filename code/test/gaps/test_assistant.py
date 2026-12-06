@@ -115,13 +115,14 @@ SCHEMAS = sorted(glob.glob(str(ROOT / "samples" / "**" / "*.canonical.json"), re
                                  / "*.canonical.json"), recursive=True))
 
 
-@pytest.mark.parametrize("path", SCHEMAS, ids=lambda p: Path(p).name)
-def test_every_known_schema_gets_safe_suggestions(path):
-    schema = json.loads(Path(path).read_text())
-    found = suggest(schema)
-    new = apply(schema, found)
-    Schema.model_validate(new)                                            # still a valid schema
-    assert len(new.get("rules", [])) >= len(schema.get("rules", []))
+def test_every_known_schema_gets_safe_suggestions():
+    assert SCHEMAS
+    for path in SCHEMAS:
+        schema = json.loads(Path(path).read_text())
+        found = suggest(schema)
+        new = apply(schema, found)
+        Schema.model_validate(new)                                        # still a valid schema
+        assert len(new.get("rules", [])) >= len(schema.get("rules", [])), Path(path).name
 
 
 def test_cli(tmp_path, capsys):

@@ -40,22 +40,22 @@ def pack(tmp_path, cfg):
     return out, result.manifest["results"]["summary"]
 
 
-@pytest.mark.parametrize("defect_id,rule,check,status", CASES)
-def test_defect_is_planted_with_its_check_and_status(defect_id, rule, check, status):
-    result = make_api_plan(SCHEMA, config_with(defect_id, rule))
-    assert [e.defect_id for e in result.ledger] == [defect_id] and result.ledger[0].expected_check == check
-    assert result.shortfalls == []
-    if defect_id == "BATCH_SIZE_VIOLATION":
-        assert result.batches[0]["expected_status"] == status and len(result.batches[0]["items"]) == 26
-    else:
-        assert [c["expected_status"] for c in result.cases if c["case_class"] == "invalid"] == [status]
+def test_every_defect_is_planted_with_its_check_and_status():
+    for defect_id, rule, check, status in CASES:
+        result = make_api_plan(SCHEMA, config_with(defect_id, rule))
+        assert [e.defect_id for e in result.ledger] == [defect_id] and result.ledger[0].expected_check == check, defect_id
+        assert result.shortfalls == [], defect_id
+        if defect_id == "BATCH_SIZE_VIOLATION":
+            assert result.batches[0]["expected_status"] == status and len(result.batches[0]["items"]) == 26
+        else:
+            assert [c["expected_status"] for c in result.cases if c["case_class"] == "invalid"] == [status], defect_id
 
 
-@pytest.mark.parametrize("defect_id,rule,check,status", CASES)
-def test_written_pack_passes_the_validator(tmp_path, defect_id, rule, check, status):
-    _, summary = pack(tmp_path, config_with(defect_id, rule))
-    assert summary["status"] == "PASS" and summary["missed_defects"] == 0 and summary["unexplained_findings"] == 0
-    assert summary["ledger_entries"] == 1
+def test_written_pack_passes_the_validator(tmp_path):
+    for defect_id, rule, *_ in CASES:
+        _, summary = pack(tmp_path / defect_id, config_with(defect_id, rule))
+        assert summary["status"] == "PASS" and summary["missed_defects"] == 0, defect_id
+        assert summary["unexplained_findings"] == 0 and summary["ledger_entries"] == 1, defect_id
 
 
 def test_response_contract_break_both_variants(tmp_path):
@@ -84,12 +84,12 @@ def test_malformed_body_is_text_that_is_not_json(tmp_path):
         json.loads(bodies[0])
 
 
-@pytest.mark.parametrize("variant", ["trailing_comma", "truncated", "single_quotes", "unquoted_key"])
-def test_every_malformed_variant_is_really_broken(variant):
+def test_every_malformed_variant_is_really_broken():
     from synthforge.runner.modes import malform
 
-    with pytest.raises(ValueError):
-        json.loads(malform({"a": 1, "b": "x", "c": [1, 2]}, variant))
+    for variant in ("trailing_comma", "truncated", "single_quotes", "unquoted_key"):
+        with pytest.raises(ValueError):
+            json.loads(malform({"a": 1, "b": "x", "c": [1, 2]}, variant))
 
 
 def test_replay_repeats_the_key_and_body(tmp_path):

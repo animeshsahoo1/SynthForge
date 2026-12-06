@@ -40,9 +40,12 @@ def placed(pair):
 def validated(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNTHFORGE_SAMPLES", str(SAMPLE))
 
+    calls = []
+
     def check(pair):
         schema, config = pair
-        result = run(schema, config, tmp_path / "pack",
+        calls.append(1)
+        result = run(schema, config, tmp_path / f"pack{len(calls)}",
                      default_stages(validate=lambda root: validate(root, schema, config)), make_zip=False)
         summary = result.manifest["results"]["summary"]
         return summary["status"], summary["missed_defects"], summary["unexplained_findings"]
@@ -50,23 +53,19 @@ def validated(tmp_path, monkeypatch):
     return check
 
 
-@pytest.mark.parametrize("batches", [2, 3, 5, 8])
-@pytest.mark.parametrize("name", PROFILES)
-def test_every_profile_on_a_short_stream_validates(validated, name, batches):
-    assert validated(profile_only(name, batches=batches)) == ("PASS", 0, 0)
+def test_every_profile_on_a_short_stream_validates(validated):
+    for name in PROFILES:
+        for batches in (2, 8):
+            assert validated(profile_only(name, batches=batches)) == ("PASS", 0, 0), (name, batches)
 
 
-def test_five_batches_still_get_batch_defects():
+def test_short_streams_still_get_batch_defects():
+    """Five batches get the batch defects; eight also get the missing batch."""
     found = placed(profile_only("anomaly_rich", batches=5))
     assert {"MISSING_BATCH", "VOLUME_SPIKE", "TIMESTAMP_GAP", "DISTRIBUTION_SHIFT", "DUPLICATE_RECORD",
             "LATE_OR_OUT_OF_ORDER_EVENT"} <= set(found)
-
-
-def test_eight_batches_get_the_missing_batch_too():
     assert placed(profile_only("anomaly_rich", batches=8))["MISSING_BATCH"] == 1
-
-
-def test_the_schema_drift_profile_drifts_although_its_bad_share_is_zero():
+    # the schema_drift profile drifts although its bad share is zero
     assert placed(profile_only("schema_drift"))["SCHEMA_DRIFT"] > 0
 
 

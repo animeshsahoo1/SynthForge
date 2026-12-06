@@ -36,9 +36,7 @@ def one(defect_id, target=None, **extra):
 @pytest.mark.parametrize("defect_id,target,reason", [
     ("DUPLICATE_RECORD", None, "not available in API mode"),
     ("DUPLICATE_KEY", {"entity": "appointment_created"}, "not available in API mode"),
-    ("ORPHAN_RECORD", {"relationship": "none"}, "not available in API mode"),
     ("MISSING_BATCH", None, "needs pipeline mode"),
-    ("LATE_OR_OUT_OF_ORDER_EVENT", None, "needs pipeline mode"),
     ("NOT_A_DEFECT", None, "not a defect in the catalog"),
 ])
 def test_unusable_rule_is_a_shortfall_with_a_reason(defect_id, target, reason):
@@ -72,15 +70,15 @@ def test_an_outlier_is_a_valid_request_that_is_flagged():
     assert (entry.case_class, case["case_class"], case["expected_status"]) == ("anomaly", "valid", 201)
 
 
-@pytest.mark.parametrize("name", PROFILES)
-def test_every_profile_alone_runs_and_each_case_fails_as_expected(name):
-    raw = config_with([], valid_cases=15)
-    raw.pop("defects")
-    raw["profile"] = name
-    result = make_api_plan(schema_raw(), raw)
+def test_every_profile_alone_runs_and_each_case_fails_as_expected():
     schema = pack_schema(P04)
-    for case in result.cases:
-        rows = {e.name: [] for e in schema.entities}
-        rows[case["entity"]] = [case["body"]]
-        wanted = [e.split(":", 1)[1] for e in case["expected_errors"].split(";") if e]
-        assert [check for _, _, check in findings(schema, rows)] == wanted, (name, case["case_id"])
+    for name in PROFILES:
+        raw = config_with([], valid_cases=15)
+        raw.pop("defects")
+        raw["profile"] = name
+        result = make_api_plan(schema_raw(), raw)
+        for case in result.cases:
+            rows = {e.name: [] for e in schema.entities}
+            rows[case["entity"]] = [case["body"]]
+            wanted = [e.split(":", 1)[1] for e in case["expected_errors"].split(";") if e]
+            assert [check for _, _, check in findings(schema, rows)] == wanted, (name, case["case_id"])

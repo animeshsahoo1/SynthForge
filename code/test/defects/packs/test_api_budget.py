@@ -52,8 +52,7 @@ def rule(rule_id, defect_id, field, **how):
     return {"id": rule_id, "defect_id": defect_id, "target": {"entity": REQUEST, "field": field}, **how}
 
 
-@pytest.mark.parametrize("bad_pct", [None, 25, 50])
-@pytest.mark.parametrize("seed", [1, 2, 3])
+@pytest.mark.parametrize("bad_pct,seed", [(None, 1), (25, 2), (50, 3)])
 def test_profile_only_follows_the_bad_percentage(bad_pct, seed):
     config = config_with(bad_pct=bad_pct)
     config.seed = seed

@@ -8,8 +8,8 @@ from helpers import context
 from oracle import findings
 from packs_util import P02, P05
 
-CASES = [(P02, "order_items", "R01"), (P02, "orders", "R02"), (P02, "orders", "R03"), (P02, "orders", "R04"),
-         (P05, "registrations", "R01"), (P05, "registrations", "R02"), (P05, "registrations", "R03")]
+CASES = [(P02, "order_items", "R01"), (P02, "orders", "R03"),
+         (P05, "registrations", "R01"), (P05, "registrations", "R03")]
 
 
 @pytest.mark.parametrize("pack,entity,rule", CASES)

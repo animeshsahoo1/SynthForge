@@ -55,13 +55,14 @@ def test_event_data_with_object_and_array_passes_every_check(events):
     check_config(events, cfg)
     data = generate_all(events, cfg)
     assert check_rows(events, data, cfg, counts=resolve_volumes(events, cfg)) == []
-
-
-def test_nested_object_has_every_subfield_in_range(events):
-    """location has city, country_code, lat and lon, with 4 decimals and in geographic range."""
-    row = generate_all(events, events_config(50))["shipment_events"][0]
+    row = data["shipment_events"][0]
     assert set(row["location"]) == {"city", "country_code", "lat", "lon"}
     assert -90 <= row["location"]["lat"] <= 90 and row["location"]["lat"].as_tuple().exponent == -4
+    for r in data["shipment_events"]:   # a shipment is never tagged with the same label twice
+        assert len(r["tags"]) == len(set(r["tags"]))
+        assert set(r["tags"]) <= {"FRAGILE", "PRIORITY", "RETURN", "OVERSIZE"}
+
+
 
 
 def test_array_length_follows_the_count_distribution(events):
@@ -70,13 +71,6 @@ def test_array_length_follows_the_count_distribution(events):
     share = {n: c / len(rows) for n, c in Counter(len(r["tags"]) for r in rows if r["tags"] is not None).items()}
     assert set(share) <= {0, 1, 2}
     assert all(abs(share[n] - w) < 0.05 for n, w in {0: 0.5, 1: 0.35, 2: 0.15}.items())
-
-
-def test_tags_are_distinct_labels_from_the_enum(events):
-    """A shipment is never tagged with the same label twice."""
-    for row in generate_all(events, events_config(300))["shipment_events"]:
-        assert len(row["tags"]) == len(set(row["tags"]))
-        assert set(row["tags"]) <= {"FRAGILE", "PRIORITY", "RETURN", "OVERSIZE"}
 
 
 def test_default_array_length_without_a_distribution(events):
@@ -103,10 +97,7 @@ def test_count_distribution_must_stay_inside_the_array_limits(events):
         check_config(events, events_config(10, **{"tags.count": {"type": "weighted", "weights": {"1": 1, "9": 1}}}))
     with pytest.raises(ConfigError, match="no such field"):
         check_config(events, events_config(10, **{"weight_kg.count": {"type": "uniform", "min": 0, "max": 1}}))
-
-
-def test_distribution_on_a_whole_container_is_refused(events):
-    """A distribution cannot be put on location or tags themselves, only on what is inside."""
+    # a distribution cannot be put on location or tags themselves, only on what is inside
     with pytest.raises(ConfigError, match="cannot have a distribution"):
         check_config(events, events_config(10, tags={"type": "weighted", "weights": {"A": 1}}))
 
@@ -125,11 +116,12 @@ FAULTS = [
 ]
 
 
-@pytest.mark.parametrize("name,fault,expected", FAULTS, ids=[f[0] for f in FAULTS])
-def test_checker_notices_container_faults(events, name, fault, expected):
+def test_checker_notices_container_faults(events):
     """Break one thing inside an array or object; the check must report it."""
     cfg = events_config(30)
-    data = copy.deepcopy(generate_all(events, cfg))
-    fault(data["shipment_events"][0])
-    problems = check_rows(events, data, cfg)
-    assert any(expected in p for p in problems), (name, problems[:3])
+    base = generate_all(events, cfg)
+    for name, fault, expected in FAULTS:
+        data = copy.deepcopy(base)
+        fault(data["shipment_events"][0])
+        problems = check_rows(events, data, cfg)
+        assert any(expected in p for p in problems), (name, problems[:3])

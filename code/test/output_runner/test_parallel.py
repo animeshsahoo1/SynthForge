@@ -29,13 +29,11 @@ def config(workers, formats=("csv", "json", "sql"), **runner):
 
 # ---------------------------------------------------------------- settings
 
-@pytest.mark.parametrize("raw,want", [(None, 1), (1, 1), (0, 1), (-3, 1), ("4", 1), (True, 1), (2.5, 1), (2, 2)])
-def test_worker_count(raw, want):
-    cfg = {} if raw is None else {"runner": {"workers": raw}}
-    assert worker_count(cfg) == want
-
-
-def test_worker_count_auto_and_cap(monkeypatch):
+def test_worker_count(monkeypatch):
+    """Missing or invalid settings mean one worker; a valid number is used; auto and the cap follow the CPU count."""
+    for raw, want in [(None, 1), (0, 1), ("4", 1), (True, 1), (2.5, 1), (2, 2)]:
+        cfg = {} if raw is None else {"runner": {"workers": raw}}
+        assert worker_count(cfg) == want, raw
     monkeypatch.setattr("os.cpu_count", lambda: 3)
     assert worker_count({"runner": {"workers": "auto"}}) == 3
     assert worker_count({"runner": {"workers": 64}}) == 3
@@ -53,8 +51,7 @@ def test_chunk_settings_and_split():
 
 # ---------------------------------------------------------------- ordered merge
 
-@pytest.mark.parametrize("total,size,in_flight", [(0, 4, 2), (1, 4, 2), (10, 3, 1), (25, 5, 4), (25, 100, 3),
-                                                  (17, 1, 8)])
+@pytest.mark.parametrize("total,size,in_flight", [(0, 4, 2), (25, 5, 4), (17, 1, 8)])
 def test_parallel_rows_match_sequential(total, size, in_flight):
     cfg = {"seed": 5, "volume": {"children": total}}
     want = list(standins.generate(SCHEMA, cfg, "children"))

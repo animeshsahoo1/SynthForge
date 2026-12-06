@@ -39,13 +39,10 @@ def make(path, out):
     return run(schema, cfg, out, stages, drift_schema=drift), cfg, schema
 
 
-def test_four_configs_one_per_use_case():
+def test_four_configs_one_per_use_case_and_copies_match_originals():
     modes = {load(p)[0].get("mode", "dataset") for p in CONFIGS}
     assert len(CONFIGS) == 4 and modes == {"dataset", "pipeline", "api"}
     assert {p.name.split("_")[0] for p in CONFIGS} == {"etl", "pipeline", "api", "form"}
-
-
-def test_copies_match_their_originals():
     for copy, original in (("etl_library_loans.json", "etl/config_defects.json"),
                            ("api_hotel_bookings.json", "api/api_hotel_bookings_negative.json"),
                            ("api_hotel_bookings.json", "api/config.json"),
@@ -54,17 +51,17 @@ def test_copies_match_their_originals():
         assert (ROOT / "samples/configs" / copy).read_text() == (ROOT / "samples" / original).read_text(), copy
 
 
-@pytest.mark.parametrize("path", CONFIGS, ids=lambda p: p.stem)
-def test_definitions_are_fictional_and_preflight_clean(path):
-    cfg, schema, drift = load(path)
-    for label, data in (("config", cfg), ("schema", schema), ("drift", drift)):
-        if data is not None:
-            gate = privacy.check_upload(json.dumps(data), f"{label}.json")
-            assert gate.ok, (label, gate.issues)
-    if cfg.get("mode", "dataset") == "dataset":
-        report = preflight(schema, cfg)
-        assert report["ok"] and report["problems"] == [], report
-        assert not [w for w in report["warnings"] if "can place" in w["reason"]], report["warnings"]
+def test_definitions_are_fictional_and_preflight_clean():
+    for path in CONFIGS:
+        cfg, schema, drift = load(path)
+        for label, data in (("config", cfg), ("schema", schema), ("drift", drift)):
+            if data is not None:
+                gate = privacy.check_upload(json.dumps(data), f"{label}.json")
+                assert gate.ok, (path.stem, label, gate.issues)
+        if cfg.get("mode", "dataset") == "dataset":
+            report = preflight(schema, cfg)
+            assert report["ok"] and report["problems"] == [], (path.stem, report)
+            assert not [w for w in report["warnings"] if "can place" in w["reason"]], report["warnings"]
 
 
 @pytest.mark.parametrize("path", CONFIGS, ids=lambda p: p.stem)
@@ -122,15 +119,12 @@ ORDER = {"schema_id": "o", "schema_version": "1", "relationships": [], "entities
          "cases": [{"in": ["DONE"], "required": ["done_at"]}, {"in": ["OPEN"], "empty": ["done_at"]}]}]}
 
 
-def test_rule_order_presence_then_chained_compares():
+def test_rule_order_presence_then_chained_compares_and_cycles_do_not_crash():
     cfg = {"schema": {"path": "o"}, "seed": 4, "volume": {"t": 300}}
     rows = list(generate(ORDER, cfg, "t"))
     for r in ORDER["rules"]:
         assert all(rules.check(r, row) for row in rows), r["rule_id"]
     assert {row["status"] for row in rows} == {"OPEN", "DONE"}
-
-
-def test_compare_cycle_keeps_schema_order_without_crashing():
     cyc = json.loads(json.dumps(ORDER))
     cyc["rules"] = [{"rule_id": "C1", "entity": "t", "type": "compare", "left": "sent_at", "operator": ">=", "right": "done_at"},
                     {"rule_id": "C2", "entity": "t", "type": "compare", "left": "done_at", "operator": ">=", "right": "sent_at"}]
@@ -138,9 +132,13 @@ def test_compare_cycle_keeps_schema_order_without_crashing():
     assert len(rows) == 20
 
 
-@pytest.mark.parametrize("mode", ["etl", "pipeline", "api", "form"])
-def test_big_sample_is_the_same_use_case_at_a_large_volume(mode):
+def test_big_sample_is_the_same_use_case_at_a_large_volume():
     """samples/<mode>/config_big.json is written by scripts/make_big_samples.py; it keeps the schema and defect types."""
+    for mode in ("etl", "pipeline", "api", "form"):
+        _check_big(mode)
+
+
+def _check_big(mode):
     small = json.loads((ROOT / "samples" / mode / ("config_defects.json" if mode == "etl" else "config.json")).read_text(encoding="utf-8"))
     big = json.loads((ROOT / "samples" / mode / "config_big.json").read_text(encoding="utf-8"))
     assert big["schema"] == small["schema"] and big["config_id"] == small["config_id"] + "-big"

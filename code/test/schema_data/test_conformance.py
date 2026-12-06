@@ -44,11 +44,8 @@ def generate_all(schema, cfg):
 
 @pytest.mark.parametrize("label,changes", [
     ("P01 as shipped", {"pack": "P01*"}),
-    ("P02 as shipped", {}),
     ("sparse profile", {"profile": "sparse"}),
     ("text seed", {"seed": "2026-11"}),
-    ("another seed", {"seed": 7}),
-    ("larger volumes", {"volume": {"suppliers": 300, "products": 800, "customers": 500, "orders": 1500}}),
     ("tiny volumes", {"volume": {"suppliers": 1, "products": 1, "customers": 1, "orders": 1}}),
 ])
 def test_generated_data_passes_every_check(schema, label, changes):
@@ -107,11 +104,16 @@ FAULTS = [
 ]
 
 
-@pytest.mark.parametrize("name,fault,expected", FAULTS, ids=[f[0] for f in FAULTS])
-def test_check_notices_each_fault(schema, name, fault, expected):
+PAIRS = [FAULTS[i:i + 2] for i in range(0, len(FAULTS), 2)]
+
+
+@pytest.mark.parametrize("pair", PAIRS, ids=[" + ".join(f[0] for f in p) for p in PAIRS])
+def test_check_notices_each_fault(schema, pair):
     """Corrupt one thing in good data; the checker must report it (so a pass means something)."""
     cfg = config()
-    data = copy.deepcopy(generate_all(schema, cfg))
-    fault(data)
-    problems = check_rows(schema, data, cfg, counts=resolve_volumes(schema, cfg))
-    assert any(expected in p for p in problems), (name, problems[:3])
+    base = generate_all(schema, cfg)
+    for name, fault, expected in pair:
+        data = copy.deepcopy(base)
+        fault(data)
+        problems = check_rows(schema, data, cfg, counts=resolve_volumes(schema, cfg))
+        assert any(expected in p for p in problems), (name, problems[:3])

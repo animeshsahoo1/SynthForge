@@ -78,7 +78,7 @@ def query(db: Path, sql: str, *args):
 
 # ---------------------------------------------------------------- table definitions
 
-def test_specs_order_keys_and_not_null():
+def test_specs_order_keys_not_null_and_column_types():
     specs, notes = table_specs(SCHEMA)
     assert notes == []
     assert [s.name for s in specs] == ["customers", "orders"]           # parents first
@@ -89,10 +89,6 @@ def test_specs_order_keys_and_not_null():
     assert orders.primary_key == ["order_id"]
     assert [(f.name, f.columns, f.parent) for f in orders.foreign_keys] == [("fk_REL1", ["customer_id"], "customers")]
     assert specs[0].uniques == [["email"]]
-
-
-def test_column_types_per_dialect():
-    specs, _ = table_specs(SCHEMA)
     types = {c.column.name: (column_type(c, "sqlite"), column_type(c, "postgres")) for c in specs[1].columns}
     assert types["qty"] == ("INTEGER", "BIGINT")
     assert types["amount"] == ("TEXT", "NUMERIC(38, 2)")
@@ -174,12 +170,8 @@ def test_sqlite_keeps_defects_and_records_refusals(tmp_path):
     assert query(db, 'SELECT "ship.city" FROM orders WHERE order_id=\'O6\'') == [("not-an-object",)]
     assert query(db, "SELECT paid FROM orders WHERE order_id='O7'") == [(None,)]
     assert query(db, "PRAGMA foreign_key_check(orders)")[0][0] == "orders"
-
-
-def test_sqlite_unique_field_refuses_duplicate(tmp_path):
-    db = tmp_path / "u.sqlite"
-    cust = CUSTOMERS + [{"customer_id": "C3", "email": "a@example.test"}]
-    info = write_sqlite(db, SCHEMA, {"customers": cust, "orders": []})
+    cust = CUSTOMERS + [{"customer_id": "C3", "email": "a@example.test"}]      # unique email refuses the duplicate
+    info = write_sqlite(tmp_path / "u.sqlite", SCHEMA, {"customers": cust, "orders": []})
     assert info["load"]["customers"] == {"inserted": 2, "rejected": 1}
     assert info["load"]["orders"] == {"inserted": 0, "rejected": 0}
 
@@ -273,10 +265,6 @@ def test_postgres_notes_long_names_and_nul(tmp_path):
     assert "-- NOTE:" in text and "'a\\0b'" in text and "\x00" not in text and "'nan'" in text
 
 
-def test_writers_registered():
-    assert SCHEMA_WRITERS["sqlite"] is write_sqlite and SCHEMA_WRITERS["postgres"] is write_postgres
-
-
 # ---------------------------------------------------------------- runner and pack
 
 def test_runner_writes_tables_into_pack(tmp_path):
@@ -294,8 +282,9 @@ def test_runner_writes_tables_into_pack(tmp_path):
     assert again.manifest["fingerprint"] == res.manifest["fingerprint"]
 
 
-def test_schema_file_name_is_made_safe(tmp_path):
+def test_schema_file_name_is_made_safe_and_writers_registered(tmp_path):
     from synthforge.pack import PackLayout
+    assert SCHEMA_WRITERS["sqlite"] is write_sqlite and SCHEMA_WRITERS["postgres"] is write_postgres
     lay = PackLayout(tmp_path)
     assert lay.schema_file("sqlite", "../../etc/x y").parent == tmp_path / "output/data/sqlite"
     assert lay.schema_file("sqlite", "../../etc/x y").name == "_.._etc_x_y.sqlite"
@@ -342,16 +331,17 @@ def generated_run(schema_file, schema, n, formats, out):
         return run(schema, dict(config, volume={e["name"]: n for e in schema["entities"]}), out)
 
 
-@pytest.mark.parametrize("schema_file", SCHEMA_FILES, ids=lambda p: Path(p).name)
-def test_every_known_schema_builds_tables(tmp_path, schema_file):
-    schema = json.loads(Path(schema_file).read_text())
-    config = {"seed": 1, "volume": {e["name"]: 30 for e in schema["entities"]},
-              "outputs": {"formats": ["sqlite", "postgres"]}}
-    res = run(schema, config, tmp_path / "p")
-    db = next(Path(f["path"]) for f in res.files if f["format"] == "sqlite")
-    assert "notes" not in next(f for f in res.files if f["format"] == "sqlite")
-    tables = {r[0] for r in query(db, "SELECT name FROM sqlite_master WHERE type='table'")}
-    assert tables == {e["name"] for e in schema["entities"]} | {REJECTED_TABLE}
+def test_every_known_schema_builds_tables(tmp_path):
+    for schema_file in SCHEMA_FILES:
+        name = Path(schema_file).name
+        schema = json.loads(Path(schema_file).read_text())
+        config = {"seed": 1, "volume": {e["name"]: 30 for e in schema["entities"]},
+                  "outputs": {"formats": ["sqlite", "postgres"]}}
+        res = run(schema, config, tmp_path / name)
+        db = next(Path(f["path"]) for f in res.files if f["format"] == "sqlite")
+        assert "notes" not in next(f for f in res.files if f["format"] == "sqlite"), name
+        tables = {r[0] for r in query(db, "SELECT name FROM sqlite_master WHERE type='table'")}
+        assert tables == {e["name"] for e in schema["entities"]} | {REJECTED_TABLE}, name
 
 
 # ---------------------------------------------------------------- real PostgreSQL (skipped if not installed)
@@ -421,15 +411,15 @@ def test_postgres_script_loads_in_real_postgres(pg, tmp_path):
     assert bad.returncode != 0 and "foreign key" in bad.stderr      # new orphans are refused
 
 
-@pytest.mark.parametrize("schema_file", SCHEMA_FILES, ids=lambda p: Path(p).name)
-def test_every_known_schema_loads_in_real_postgres(pg, tmp_path, schema_file):
-    schema = json.loads(Path(schema_file).read_text())
-    name = "s_" + "".join(ch if ch.isalnum() else "_" for ch in Path(schema_file).stem).lower()
-    psql(pg, "-c", f"CREATE DATABASE {name}")
-    res = generated_run(schema_file, schema, 30, ["postgres"], tmp_path / "p")
-    script = next(Path(f["path"]) for f in res.files if f["format"] == "postgres")
-    out = psql(pg, "-v", "ON_ERROR_STOP=0", "-f", str(script), db=name)
-    assert out.returncode == 0 and out.stderr == "", out.stderr      # clean generated data: no row refused
-    for e in schema["entities"]:
-        want = str(res.manifest["record_counts"][e["name"]])
-        assert scalar(pg, name, f'SELECT count(*) FROM "{e["name"]}"') == want
+def test_every_known_schema_loads_in_real_postgres(pg, tmp_path):
+    for schema_file in SCHEMA_FILES:
+        schema = json.loads(Path(schema_file).read_text())
+        name = "s_" + "".join(ch if ch.isalnum() else "_" for ch in Path(schema_file).stem).lower()
+        psql(pg, "-c", f"CREATE DATABASE {name}")
+        res = generated_run(schema_file, schema, 30, ["postgres"], tmp_path / name)
+        script = next(Path(f["path"]) for f in res.files if f["format"] == "postgres")
+        out = psql(pg, "-v", "ON_ERROR_STOP=0", "-f", str(script), db=name)
+        assert out.returncode == 0 and out.stderr == "", (name, out.stderr)   # clean data: no row refused
+        for e in schema["entities"]:
+            want = str(res.manifest["record_counts"][e["name"]])
+            assert scalar(pg, name, f'SELECT count(*) FROM "{e["name"]}"') == want, (name, e["name"])

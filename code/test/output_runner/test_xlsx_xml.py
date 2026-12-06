@@ -55,7 +55,10 @@ def test_xml_text_escapes_and_round_trips():
     assert xml_text('q"\n', attribute=True) == "q&quot;&#10;"
 
 
-def test_names_letters_and_sheet_names():
+def test_names_letters_sheet_and_workbook_names():
+    assert workbook_name({"schema_id": "retail_orders", "entities": [{"name": "a"}, {"name": "b"}]}) == "retail_orders"
+    assert workbook_name({"schema_id": "event_registration", "entities": [{"name": "registrations"}]}) == "registrations"
+    assert workbook_name({"entities": []}) == "data"
     assert [column_letter(i) for i in (0, 25, 26, 51, 52, 701, 702, 16383)] == \
         ["A", "Z", "AA", "AZ", "BA", "ZZ", "AAA", "XFD"]
     assert sheet_name("a/b:c*d?[e]\\f") == "a_b_c_d__e__f"
@@ -198,13 +201,10 @@ def test_xlsx_empty_rollover_and_long_names(tmp_path, monkeypatch):
     assert len(set(names)) == 2 and all(len(n) <= 31 for n in names)
 
 
-def test_xlsx_long_cell_kept_and_noted(tmp_path):
+def test_xlsx_long_cell_kept_and_noted_and_deterministic(tmp_path):
     info = write_xlsx(tmp_path / "l.xlsx", SCHEMA, book([row(1, note="x" * 40_000)]))
     assert "32767" in info["notes"][0] and "J2" in info["notes"][0]
     assert len(read_sheet(tmp_path / "l.xlsx")[1]["J2"][2]) == 40_000
-
-
-def test_xlsx_deterministic(tmp_path):
     a = write_xlsx(tmp_path / "a.xlsx", SCHEMA, book([row(i) for i in range(30)]))
     b = write_xlsx(tmp_path / "b.xlsx", SCHEMA, book([row(i) for i in range(30)]))
     assert a["sha256"] == b["sha256"]
@@ -212,12 +212,6 @@ def test_xlsx_deterministic(tmp_path):
         assert {i.date_time for i in zf.infolist()} == {(2026, 1, 1, 0, 0, 0)}
         assert zf.testzip() is None
     assert not (tmp_path / "a.xlsx.tmp").exists()
-
-
-def test_workbook_names():
-    assert workbook_name({"schema_id": "retail_orders", "entities": [{"name": "a"}, {"name": "b"}]}) == "retail_orders"
-    assert workbook_name({"schema_id": "event_registration", "entities": [{"name": "registrations"}]}) == "registrations"
-    assert workbook_name({"entities": []}) == "data"
 
 
 # ---------------------------------------------------------------- XML
@@ -267,16 +261,13 @@ def test_xml_defects_and_odd_keys(tmp_path):
     assert unescape_office(r5.findtext("note")) == "<b>&amp; \x00 \r ☃ 😀 _x0041_"
 
 
-def test_xml_empty_and_deterministic(tmp_path):
+def test_xml_empty_deterministic_and_escaped_entity_name(tmp_path):
     info = write_xml(tmp_path / "e.xml", ENTITY, [])
     assert info["records"] == 0 and len(parse(tmp_path / "e.xml")) == 0
     assert parse(tmp_path / "e.xml").get("records") == "0"
     a = write_xml(tmp_path / "a.xml", ENTITY, [row(i) for i in range(20)])
     b = write_xml(tmp_path / "b.xml", ENTITY, [row(i) for i in range(20)])
     assert a["sha256"] == b["sha256"] and a["bytes"] == (tmp_path / "a.xml").stat().st_size
-
-
-def test_entity_name_needing_escape(tmp_path):
     ent = dict(ENTITY, name='a"b<c')
     write_xml(tmp_path / "n.xml", ent, [row(1)])
     assert parse(tmp_path / "n.xml").get("entity") == 'a"b<c'
@@ -287,12 +278,9 @@ def test_entity_name_needing_escape(tmp_path):
 
 # ---------------------------------------------------------------- registry, runner, all schemas
 
-def test_registered_and_dispatch(tmp_path):
+def test_registered_dispatch_and_runner_writes_xlsx_and_xml(tmp_path):
     assert SCHEMA_WRITERS["xlsx"] is write_xlsx and ENTITY_WRITERS["xml"] is write_xml and "xlsx" not in ENTITY_WRITERS
     assert write_entity("xml", tmp_path / "x.xml", ENTITY, [row()])["records"] == 1
-
-
-def test_runner_writes_xlsx_and_xml(tmp_path):
     schema = {"schema_id": "s", "entities": [ENTITY], "relationships": []}
     res = run(schema, {"seed": 2, "volume": {"events": 25}, "outputs": {"formats": ["xlsx", "xml"]}}, tmp_path / "p")
     data = res.pack_root / "output/data"
@@ -302,16 +290,17 @@ def test_runner_writes_xlsx_and_xml(tmp_path):
     assert again.manifest["fingerprint"] == res.manifest["fingerprint"]
 
 
-@pytest.mark.parametrize("schema_file", SCHEMA_FILES, ids=lambda p: Path(p).name)
-def test_every_known_schema_xlsx_xml(tmp_path, schema_file):
-    schema = json.loads(Path(schema_file).read_text())
-    res = run(schema, {"seed": 1, "volume": {e["name"]: 15 for e in schema["entities"]},
-                       "outputs": {"formats": ["xlsx", "xml"]}}, tmp_path / "p")
-    for f in res.files:
-        if f["format"] == "xml":
-            assert len(parse(Path(f["path"]))) == 15
-        elif f["format"] == "xlsx":
-            n = len(schema["entities"])
-            assert all(len(read_sheet(Path(f["path"]), i)) == 16 for i in range(1, n + 1))
-            openpyxl = pytest.importorskip("openpyxl")
-            assert [ws.max_row for ws in openpyxl.load_workbook(f["path"]).worksheets] == [16] * n
+def test_every_known_schema_xlsx_xml(tmp_path):
+    for schema_file in SCHEMA_FILES:
+        name = Path(schema_file).name
+        schema = json.loads(Path(schema_file).read_text())
+        res = run(schema, {"seed": 1, "volume": {e["name"]: 15 for e in schema["entities"]},
+                           "outputs": {"formats": ["xlsx", "xml"]}}, tmp_path / name)
+        for f in res.files:
+            if f["format"] == "xml":
+                assert len(parse(Path(f["path"]))) == 15, name
+            elif f["format"] == "xlsx":
+                n = len(schema["entities"])
+                assert all(len(read_sheet(Path(f["path"]), i)) == 16 for i in range(1, n + 1)), name
+                openpyxl = pytest.importorskip("openpyxl")
+                assert [ws.max_row for ws in openpyxl.load_workbook(f["path"]).worksheets] == [16] * n, name

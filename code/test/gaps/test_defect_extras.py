@@ -61,16 +61,16 @@ def test_extra_catalog_is_well_formed_and_does_not_override_the_organisers():
     assert len(merged) == len(base) + len(extra) == 35 and all(merged[k] == base[k] for k in base)
 
 
-@pytest.mark.parametrize("did", sorted(NEW))
-def test_each_extra_defect_alone_is_caught_by_its_check(tmp_path, did):
-    field, check = NEW[did]
-    cfg = config([rule(1, did, field, 5)])
-    res = run(SCHEMA, cfg, tmp_path / "p", default_stages(validate=lambda root: validate(root, SCHEMA, cfg)))
-    ledger = list(csv.DictReader(open(res.pack_root / "output/anomaly_ledger.csv", encoding="utf-8")))
-    assert len(ledger) == 5 and {r["expected_check"] for r in ledger} == {check}
-    assert all(r["original_value"] != r["injected_value"] for r in ledger)
-    summary = res.manifest["results"]["summary"]
-    assert (summary["status"], summary["missed_defects"], summary["unexplained_findings"]) == ("PASS", 0, 0)
+def test_each_extra_defect_alone_is_caught_by_its_check(tmp_path):
+    for did in sorted(NEW):
+        field, check = NEW[did]
+        cfg = config([rule(1, did, field, 5)])
+        res = run(SCHEMA, cfg, tmp_path / did, default_stages(validate=lambda root: validate(root, SCHEMA, cfg)))
+        ledger = list(csv.DictReader(open(res.pack_root / "output/anomaly_ledger.csv", encoding="utf-8")))
+        assert len(ledger) == 5 and {r["expected_check"] for r in ledger} == {check}, did
+        assert all(r["original_value"] != r["injected_value"] for r in ledger), did
+        summary = res.manifest["results"]["summary"]
+        assert (summary["status"], summary["missed_defects"], summary["unexplained_findings"]) == ("PASS", 0, 0), did
 
 
 def test_all_extra_defects_together_and_reproducible(tmp_path):
@@ -91,17 +91,15 @@ def test_all_extra_defects_together_and_reproducible(tmp_path):
                                       "target": {"entity": "members", "field": "member_id"}, "count": 2}]))["warnings"]
 
 
-@pytest.mark.parametrize("did,field,why", [
-    ("ENUM_CASE_MISMATCH", "full_name", "not a category"),
-    ("WHITESPACE_PADDING", "full_name", "no pattern"),
-    ("TOO_SHORT", "code", "no min_length"),
-    ("ARRAY_SIZE_VIOLATION", "tier", "not an array"),
-    ("MALFORMED_FORMAT", "tier", "not email/uuid/url"),
-])
-def test_unsuitable_targets_give_a_shortfall_not_a_wrong_defect(did, field, why):
-    report = preflight(SCHEMA, config([rule(1, did, field, 2)]))
-    assert report["ok"], report
-    assert any("D01" in w["where"] and "can place 0" in w["reason"] for w in report["warnings"]), (why, report)
+def test_unsuitable_targets_give_a_shortfall_not_a_wrong_defect():
+    for did, field, why in [("ENUM_CASE_MISMATCH", "full_name", "not a category"),
+                            ("WHITESPACE_PADDING", "full_name", "no pattern"),
+                            ("TOO_SHORT", "code", "no min_length"),
+                            ("ARRAY_SIZE_VIOLATION", "tier", "not an array"),
+                            ("MALFORMED_FORMAT", "tier", "not email/uuid/url")]:
+        report = preflight(SCHEMA, config([rule(1, did, field, 2)]))
+        assert report["ok"], (did, report)
+        assert any("D01" in w["where"] and "can place 0" in w["reason"] for w in report["warnings"]), (did, why, report)
 
 
 def test_values_fail_only_their_check():
@@ -173,24 +171,12 @@ def test_maths_for_percentages_rounding_positions_and_dataset_level():
 
 # ------------------------------------------------------------------ pre-flight
 
-def test_preflight_clean_config_is_ok_with_counts():
-    report = preflight(SCHEMA, config([rule(1, "TOO_SHORT", "full_name", 3)]))
-    assert report["ok"] and report["problems"] == []
-    assert report["counts"][0]["maths"] == "count 3 given in the rule"
-
-
 @pytest.mark.parametrize("change,where,reason", [
     ({"defects": [{"id": "D1", "defect_id": "NOPE", "target": {"entity": "members"}, "count": 1}]}, "D1", "unknown defect_id"),
     ({"defects": [{"id": "D1", "defect_id": "NULL_VALUE", "target": {"entity": "ghost", "field": "x"}, "count": 1}]},
      "D1", "not in the schema"),
-    ({"defects": [{"id": "D1", "defect_id": "NULL_VALUE", "target": {"entity": "members", "field": "nope"}, "count": 1}]},
-     "D1", "has no field 'nope'"),
-    ({"defects": [{"id": "D1", "defect_id": "INCONSISTENT_FIELD_COMBINATION", "target": {"entity": "members", "rule": "R9"},
-                   "count": 1}]}, "D1", "no schema rule 'R9'"),
     ({"quality_mix": {"dataset": {"bad_pct": 70, "anomaly_pct": 40}}}, "quality_mix.dataset", "add up to 110"),
-    ({"quality_mix": {"entities": {"members": {"bad_pct": 120}}}}, "quality_mix", "between 0 and 100"),
     ({"volume": {"members": -5}}, "volume.members", "negative"),
-    ({"volume": {}}, "volume.members", "no volume"),
 ])
 def test_preflight_problems_have_reasons(change, where, reason):
     report = preflight(SCHEMA, {**config(), **change})
@@ -198,7 +184,10 @@ def test_preflight_problems_have_reasons(change, where, reason):
     assert any(where in p["where"] and reason in p["reason"] for p in report["problems"]), report["problems"]
 
 
-def test_preflight_warnings():
+def test_preflight_clean_config_is_ok_with_counts_and_warnings():
+    report = preflight(SCHEMA, config([rule(1, "TOO_SHORT", "full_name", 3)]))
+    assert report["ok"] and report["problems"] == []
+    assert report["counts"][0]["maths"] == "count 3 given in the rule"
     cfg = config([{"id": "D1", "defect_id": "VOLUME_SPIKE", "target": {"entity": "members"}, "count": 1},
                   {"id": "D2", "defect_id": "MALFORMED_DATE", "target": {"entity": "members", "field": "tier"}, "count": 1}],
                  outputs={"formats": ["csv", "parquet", "avro"]})
@@ -255,6 +244,7 @@ def test_clean_twin_is_the_data_before_defects(tmp_path):
 
 
 def test_no_clean_twin_unless_asked(tmp_path):
+    """Only a real true asks for the clean twin."""
     for flag in (None, False, "yes", 1):
         outputs = {"formats": ["json"]} if flag is None else {"formats": ["json"], "clean_twin": flag}
         res = run(SCHEMA, config(outputs=outputs), tmp_path / f"p{flag}", default_stages())

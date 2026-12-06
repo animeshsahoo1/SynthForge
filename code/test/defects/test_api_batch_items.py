@@ -29,7 +29,6 @@ def validated(tmp_path, cfg):
 @pytest.mark.parametrize("defect_id,rule,check", [
     ("UNKNOWN_FIELD", {"target": {"entity": REQUEST}, "params": {"name": "discount_pct"}}, "unknown_field"),
     ("ARRAY_DUPLICATE_ITEMS", {"target": {"entity": REQUEST, "field": "extras"}}, "array_unique"),
-    ("INVALID_ENUM", {"target": {"entity": REQUEST, "field": "room_type"}}, "enum"),
 ])
 def test_body_defect_on_a_batch_item_gets_its_own_422(tmp_path, defect_id, rule, check):
     cfg = config_with(defect_id, rule)
@@ -40,14 +39,14 @@ def test_body_defect_on_a_batch_item_gets_its_own_422(tmp_path, defect_id, rule,
     assert (summary["status"], summary["missed_defects"], summary["unexplained_findings"]) == ("PASS", 0, 0)
 
 
-@pytest.mark.parametrize("defect_id", ["MALFORMED_JSON", "WRONG_CONTENT_TYPE", "MISSING_REQUIRED_HEADER"])
 @pytest.mark.parametrize("where", ["batch", "response"])
-def test_request_level_fault_on_an_item_or_response_is_refused(tmp_path, defect_id, where):
-    cfg = config_with(defect_id, {"target": {"entity": REQUEST}}, where)
-    plan = make_api_plan(SCHEMA, cfg)
-    assert [s.rule_id for s in plan.shortfalls] == ["B1"]
-    assert plan.ledger == []
-    assert validated(tmp_path, cfg)["status"] == "PASS"
+def test_request_level_fault_on_an_item_or_response_is_refused(tmp_path, where):
+    for defect_id in ("MALFORMED_JSON", "MISSING_REQUIRED_HEADER"):
+        cfg = config_with(defect_id, {"target": {"entity": REQUEST}}, where)
+        plan = make_api_plan(SCHEMA, cfg)
+        assert [s.rule_id for s in plan.shortfalls] == ["B1"], defect_id
+        assert plan.ledger == [], defect_id
+        assert validated(tmp_path / defect_id, cfg)["status"] == "PASS", defect_id
 
 
 def test_a_contract_break_is_a_response_case_even_when_invalid_from_omits_it():

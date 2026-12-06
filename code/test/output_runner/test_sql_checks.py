@@ -127,14 +127,11 @@ def test_duplicates_count_extra_copies_and_ignore_null_keys(tmp_path):
     assert v == {("t", "primary_key_duplicate", "a,b"): 2, ("t", "primary_key_null", "a,b"): 2}
 
 
-def test_refused_rows_are_reported(tmp_path):
+def test_refused_rows_and_required_nulls_are_reported(tmp_path):
     db = tmp_path / "f.sqlite"
     write_sqlite(db, SCHEMA, {"teams": TEAMS, "players": [player(1), player(1), player(2, team_id="T-77")]})
     assert violations(run_sqlite_checks(db, SCHEMA)) == {("players", "refused_at_load", ""): 1,
                                                          ("players", "foreign_key_orphan:teams", "team_id"): 1}
-
-
-def test_required_null_in_raw_table(tmp_path):
     db = raw_db(tmp_path / "n.sqlite", SCHEMA, {"teams": [{"team_id": "T-03", "label": None}]})
     assert violations(run_sqlite_checks(db, SCHEMA)) == {("teams", "required_null", "label"): 1}
 
@@ -177,25 +174,22 @@ def test_runner_writes_check_packs(tmp_path):
     assert not (data / "csv/club.checks.sql").exists()
     fmts = sorted(o["format"] for o in res.manifest["outputs"])
     assert "sqlite_checks" in fmts and "postgres_checks" in fmts
-
-
-def test_check_pack_never_overwrites_a_schema_called_checks(tmp_path):
-    schema = dict(SCHEMA, schema_id="checks")
-    res = run(schema, {"seed": 1, "volume": {"teams": 2, "players": 2}, "outputs": {"formats": ["postgres"]}},
-              tmp_path / "p")
+    # a schema called "checks" never has its tables file overwritten by the check pack
+    res = run(dict(SCHEMA, schema_id="checks"),
+              {"seed": 1, "volume": {"teams": 2, "players": 2}, "outputs": {"formats": ["postgres"]}}, tmp_path / "q")
     names = sorted(Path(f["path"]).name for f in res.files if f["format"].startswith("postgres"))
     assert names == ["checks.checks.sql", "checks.sql"]
 
 
-@pytest.mark.parametrize("schema_file", SCHEMA_FILES, ids=lambda p: Path(p).name)
-def test_every_known_schema_checks_run_in_sqlite(tmp_path, schema_file):
-    schema = json.loads(Path(schema_file).read_text())
-    res = run(schema, {"seed": 1, "volume": {e["name"]: 20 for e in schema["entities"]},
-                       "outputs": {"formats": ["sqlite"]}}, tmp_path / "p")
-    db = next(Path(f["path"]) for f in res.files if f["format"] == "sqlite")
-    results = run_sqlite_checks(db, schema)
-    assert len(results) >= len(schema["entities"])
-    assert all(isinstance(r["violations"], int) for r in results)
+def test_every_known_schema_checks_run_in_sqlite(tmp_path):
+    for i, schema_file in enumerate(SCHEMA_FILES):
+        schema = json.loads(Path(schema_file).read_text())
+        res = run(schema, {"seed": 1, "volume": {e["name"]: 20 for e in schema["entities"]},
+                           "outputs": {"formats": ["sqlite"]}}, tmp_path / f"p{i}")
+        db = next(Path(f["path"]) for f in res.files if f["format"] == "sqlite")
+        results = run_sqlite_checks(db, schema)
+        assert len(results) >= len(schema["entities"]), schema_file
+        assert all(isinstance(r["violations"], int) for r in results), schema_file
 
 
 # ---------------------------------------------------------------- real PostgreSQL
@@ -222,14 +216,14 @@ def test_postgres_check_pack_counts(pg, tmp_path):
                    ("players", "max", "joined"): 1}
 
 
-@pytest.mark.parametrize("schema_file", SCHEMA_FILES, ids=lambda p: Path(p).name)
-def test_every_known_schema_checks_run_in_postgres(pg, tmp_path, schema_file):
-    schema = json.loads(Path(schema_file).read_text())
-    name = "k_" + "".join(ch if ch.isalnum() else "_" for ch in Path(schema_file).stem).lower()
-    psql(pg, "-c", f"CREATE DATABASE {name}")
-    res = generated_run(schema_file, schema, 20, ["postgres"], tmp_path / "p")
-    script = next(Path(f["path"]) for f in res.files if f["format"] == "postgres")
-    checks = next(Path(f["path"]) for f in res.files if f["format"] == "postgres_checks")
-    assert psql(pg, "-f", str(script), db=name).stderr == ""
-    _, n = pg_checks(pg, name, checks)          # every query (patterns included) is valid PostgreSQL
-    assert n == len(sql_checks(schema, "postgres"))
+def test_every_known_schema_checks_run_in_postgres(pg, tmp_path):
+    for i, schema_file in enumerate(SCHEMA_FILES):
+        schema = json.loads(Path(schema_file).read_text())
+        name = "k_" + "".join(ch if ch.isalnum() else "_" for ch in Path(schema_file).stem).lower()
+        psql(pg, "-c", f"CREATE DATABASE {name}")
+        res = generated_run(schema_file, schema, 20, ["postgres"], tmp_path / f"p{i}")
+        script = next(Path(f["path"]) for f in res.files if f["format"] == "postgres")
+        checks = next(Path(f["path"]) for f in res.files if f["format"] == "postgres_checks")
+        assert psql(pg, "-f", str(script), db=name).stderr == "", schema_file
+        _, n = pg_checks(pg, name, checks)          # every query (patterns included) is valid PostgreSQL
+        assert n == len(sql_checks(schema, "postgres")), schema_file

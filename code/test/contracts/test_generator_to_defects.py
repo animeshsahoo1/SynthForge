@@ -38,14 +38,8 @@ def plan(schema, config):
 
 # ---- every requested defect is applied, and the ledger says where --------------------------------------------
 
-def test_every_requested_defect_is_applied_with_no_shortfall(plan, config):
-    """All 15 rules of the demo config appear in the ledger, and nothing was left undelivered."""
-    assert plan.shortfalls == []
-    assert {entry["config_rule_id"] for entry in plan.ledger} == {d["id"] for d in config["defects"]}
-
-
-def test_ledger_rows_have_the_organisers_columns_and_real_positions(plan):
-    """Each ledger row names an entity, a position inside that entity's delivered rows, and one expected check."""
+def test_ledger_rows_have_the_organisers_columns_and_real_positions(plan, config):
+    """All 15 rules are in the ledger without shortfall. Each ledger row names an entity, a position inside that entity's delivered rows, and one expected check."""
     columns = ["ledger_id", "pack_id", "config_rule_id", "case_class", "defect_id", "entity", "record_ref",
                "record_position", "field", "original_value", "injected_value", "expected_check", "notes"]
     for row in plan.ledger:
@@ -53,10 +47,9 @@ def test_ledger_rows_have_the_organisers_columns_and_real_positions(plan):
         assert 1 <= int(row["record_position"]) <= len(plan.rows[row["entity"]])
         assert row["expected_check"] and row["case_class"] in ("bad", "anomaly", "boundary_valid")
     assert len({row["ledger_id"] for row in plan.ledger}) == len(plan.ledger)
-
-
-def test_requested_against_generated_matches_the_quality_mix(plan):
-    """The report's bad and anomaly rows per table equal what the ledger lists (one defect per row)."""
+    assert plan.shortfalls == []
+    assert {entry["config_rule_id"] for entry in plan.ledger} == {d["id"] for d in config["defects"]}
+    # the report's bad rows per table equal what the ledger lists (one defect per row)
     for mix in plan.report["quality_mix"]:
         bad = {r["record_position"] for r in plan.ledger if r["entity"] == mix["entity"] and r["case_class"] == "bad"}
         assert mix["bad_rows"] == len(bad)
@@ -100,7 +93,7 @@ def test_recalculated_totals_stay_correct_after_anomalies(plan):
 
 
 def test_generator_values_keep_their_native_types(plan):
-    """Dates, decimals, booleans and None stay real Python values in untouched rows."""
+    """Dates, decimals and ints stay real Python values in untouched rows."""
     from datetime import date
     from decimal import Decimal
     touched = {(r["entity"], int(r["record_position"])) for r in plan.ledger}
@@ -126,14 +119,10 @@ def test_no_defect_leaks_into_a_row_the_ledger_does_not_name(plan, schema, confi
 
 # ---- reproducibility, and the runner's call shape ------------------------------------------------------------
 
-def test_same_config_same_rows_and_ledger(schema, config, plan):
-    """Running again gives identical rows and an identical ledger."""
+def test_same_config_same_rows_and_ledger_with_typed_models_too(schema, config, plan):
+    """Running again gives identical rows and ledger; the stage accepts the typed models with the same outcome."""
     again = make_plan(schema, config)
     assert again.rows == plan.rows and again.ledger == plan.ledger
-
-
-def test_typed_models_and_plain_dicts_give_the_same_result(schema, config, plan):
-    """The stage accepts the typed models too, and the outcome does not change."""
     assert make_plan(Schema.model_validate(schema), Config.model_validate(config)).ledger == plan.ledger
 
 
@@ -146,16 +135,13 @@ def test_inject_returns_one_entity_at_a_time(plan, schema, config):
         inject(schema, config, plan, "ghosts", iter(()))
 
 
-def test_a_config_without_defects_changes_nothing(schema, config):
+def test_a_config_without_defects_changes_nothing_and_other_modes_are_refused(schema, config):
     """No defects, no anomalies: injection returns the clean rows and an empty ledger."""
     clean = dict(config, profile="valid", quality_mix={"dataset": {"bad_pct": 0, "anomaly_pct": 0}}, defects=[], anomaly_checks=[])
     result = make_plan(schema, clean)
     assert result.ledger == []
     assert {k: len(v) for k, v in result.rows.items()} == {k: len(v) for k, v in result.clean_rows.items()}
-
-
-def test_api_and_pipeline_configs_are_pointed_to_their_providers(schema, config):
-    """The runner stage is dataset mode only and says where the other modes live."""
+    # the runner stage is dataset mode only and says where the other modes live
     with pytest.raises(NotImplementedError, match="providers"):
         make_plan(schema, dict(config, mode="pipeline"))
 

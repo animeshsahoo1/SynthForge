@@ -78,7 +78,7 @@ def test_json_keeps_missing_absent_and_null_null(tmp_path: Path):
     assert list(data[0]) == [f["name"] for f in ENTITY["fields"]]
 
 
-def test_json_layout_matches_standard_indent(tmp_path: Path):
+def test_json_layout_jsonl_and_empty_files(tmp_path: Path):
     plain = [{"a": 1, "b": [1, 2], "c": {"d": "x"}}, {"a": 2, "b": [], "c": {}}]
     entity = {"name": "t", "fields": [{"name": n} for n in "abc"]}
     write_entity("json", tmp_path / "t.json", entity, plain)
@@ -100,7 +100,9 @@ def test_unicode_and_csv_special_characters(tmp_path: Path):
     assert back[1][0] == tricky["event_id"] and back[1][8] == "=1+2"
 
 
-def test_unknown_keys_reported_for_flat_formats(tmp_path: Path):
+def test_unknown_keys_reported_and_unknown_format_refused(tmp_path: Path):
+    with pytest.raises(ValueError, match="unknown per-entity format"):
+        write_entity("docx", tmp_path / "x", ENTITY, [])
     info = write_entity("csv", tmp_path / "e.csv", ENTITY, [dict(ROW, surprise=1)])
     assert info["unknown_keys"] == ["surprise"]
     write_entity("json", tmp_path / "e.json", ENTITY, [dict(ROW, surprise=1)])
@@ -113,10 +115,7 @@ def test_same_input_same_bytes_and_hash_matches_file(tmp_path: Path):
         b = write_entity(fmt, tmp_path / "b" / f"e.{fmt}", ENTITY, rows())
         assert a["sha256"] == b["sha256"] == sha256_file(Path(a["path"]))
         assert a["bytes"] == Path(a["path"]).stat().st_size
-
-
-def test_streaming_does_not_need_a_list(tmp_path: Path):
-    def many():
+    def many():   # streaming needs no list
         for i in range(5000):
             yield {"event_id": f"E{i}", "amount": Decimal("1.00")}
     assert write_entity("csv", tmp_path / "m.csv", ENTITY, many())["records"] == 5000
@@ -178,24 +177,17 @@ def test_sql_layout_like_the_samples(tmp_path: Path):
     assert not list(tmp_path.glob(".*.part"))                         # spool files cleaned up
 
 
-def test_entity_order_keeps_a_valid_schema_order():
+def test_entity_order_keeps_valid_order_and_survives_cycles():
     schema = {"entities": [{"name": n} for n in ("suppliers", "products", "customers", "orders")],
               "relationships": [{"parent": "suppliers", "child": "products"},
                                 {"parent": "customers", "child": "orders"}]}
     assert entity_order(schema) == ["suppliers", "products", "customers", "orders"]
     swapped = dict(schema, entities=[{"name": n} for n in ("orders", "products", "suppliers", "customers")])
     assert entity_order(swapped) == ["suppliers", "products", "customers", "orders"]
-
-
-def test_sql_cycle_falls_back_to_schema_order():
+    # a cycle falls back to schema order
     cyclic = {"entities": [{"name": "a"}, {"name": "b"}],
               "relationships": [{"parent": "a", "child": "b"}, {"parent": "b", "child": "a"}]}
     assert entity_order(cyclic) == ["a", "b"]
-
-
-def test_unknown_format_is_a_clear_error(tmp_path: Path):
-    with pytest.raises(ValueError, match="unknown per-entity format"):
-        write_entity("docx", tmp_path / "x", ENTITY, [])
 
 
 # --- Matches the organisers' sample pack byte for byte (runs once fixtures are copied) ---
@@ -212,10 +204,9 @@ def _p02_output() -> Path | None:
 
 
 @pytest.mark.skipif(_p02_output() is None, reason="sample pack P02 not copied into code/test/fixtures yet")
-@pytest.mark.parametrize("fmt", ["csv", "json"])
-def test_rewriting_p02_reproduces_its_files(tmp_path: Path, fmt: str):
+def test_rewriting_p02_reproduces_its_files(tmp_path: Path):
     out = _p02_output()
-    for src in sorted((out / "data" / fmt).glob(f"*.{fmt}")):
+    for fmt, src in [(f, s) for f in ("csv", "json") for s in sorted((out / "data" / f).glob(f"*.{f}"))]:
         if fmt == "csv":
             with open(src, newline="", encoding="utf-8") as fh:
                 reader = csv.DictReader(fh)
@@ -225,5 +216,5 @@ def test_rewriting_p02_reproduces_its_files(tmp_path: Path, fmt: str):
             records = json.loads(src.read_text(encoding="utf-8"), parse_float=Decimal)
             names = list(dict.fromkeys(k for r in records for k in r))
             entity = {"name": src.stem, "fields": [{"name": n} for n in names]}
-        info = write_entity(fmt, tmp_path / src.name, entity, records)
+        info = write_entity(fmt, tmp_path / fmt / src.name, entity, records)
         assert info["sha256"] == sha256_file(src), f"{src.name} differs from the sample pack"

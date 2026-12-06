@@ -73,24 +73,25 @@ def test_delete_removes_every_version(store):
         store.get(a["id"])
 
 
-@pytest.mark.parametrize("args,message", [
-    (("", "etl", SCHEMA, SCENARIO), "Give the configuration a name"),
-    (("x" * 81, "etl", SCHEMA, SCENARIO), "longer than 80"),
-    (("x", "nope", SCHEMA, SCENARIO), "mode must be"),
-    (("x", "etl", None, SCENARIO), "needs a schema and a scenario"),
-    (("x", "etl", SCHEMA, None), "needs a schema and a scenario"),
-])
-def test_bad_saves_are_refused_with_a_reason(store, args, message):
-    with pytest.raises(StoreError, match=message):
-        store.save(*args)
+def test_bad_saves_are_refused_with_a_reason(store):
+    cases = [
+        (("", "etl", SCHEMA, SCENARIO), "Give the configuration a name"),
+        (("x" * 81, "etl", SCHEMA, SCENARIO), "longer than 80"),
+        (("x", "nope", SCHEMA, SCENARIO), "mode must be"),
+        (("x", "etl", None, SCENARIO), "needs a schema and a scenario"),
+        (("x", "etl", SCHEMA, None), "needs a schema and a scenario"),
+    ]
+    for args, message in cases:
+        with pytest.raises(StoreError, match=message):
+            store.save(*args)
     assert store.list() == []
 
 
-@pytest.mark.parametrize("bad", ["cfg-nope", "../etc", "cfg-12345678", ""])
-def test_unknown_or_unsafe_ids_are_not_found(store, bad):
-    with pytest.raises(StoreError) as caught:
-        store.get(bad)
-    assert caught.value.code == "config-not-found"
+def test_unknown_or_unsafe_ids_are_not_found(store):
+    for bad in ["cfg-nope", "../etc", "cfg-12345678", ""]:
+        with pytest.raises(StoreError) as caught:
+            store.get(bad)
+        assert caught.value.code == "config-not-found", bad
 
 
 def test_a_version_that_does_not_exist_is_not_found(store):

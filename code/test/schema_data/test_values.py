@@ -51,21 +51,13 @@ def test_category_picks_from_enum():
     assert set(draws({"type": "category", "enum": ["A", "B"]})) == {"A", "B"}
 
 
-def test_string_pattern_is_matched():
-    """A string with a pattern fully matches it."""
+def test_strings_obey_pattern_and_length():
+    """Pattern strings fully match, semantic names respect pattern and max_length, plain strings respect length."""
     vals = draws({"type": "string", "pattern": "^SUP-[0-9]{3}$"})
     assert all(re.fullmatch(r"SUP-[0-9]{3}", v) for v in vals)
-
-
-def test_person_name_satisfies_pattern_and_length():
-    """A semantic name respects the field's pattern and max_length."""
     spec = {"type": "string", "min_length": 1, "max_length": 80,
             "pattern": "^[A-Za-z][A-Za-z .'-]*$", "semantic_type": "person.full_name"}
     assert all(re.fullmatch(spec["pattern"], v) and len(v) <= 80 for v in draws(spec))
-
-
-def test_plain_string_respects_length():
-    """With no pattern or hint, a string is within min_length and max_length."""
     assert all(3 <= len(v) <= 5 for v in draws({"type": "string", "min_length": 3, "max_length": 5}))
 
 
@@ -104,8 +96,8 @@ def test_containers_are_not_built_by_make_value():
         make_value(spec, stream(1))
 
 
-@pytest.mark.parametrize("pattern", [r"^CP-[0-9]{6}$", r"^[A-Z0-9]{2,8}$", r"^\+1-555-01[0-9]{2}$", r"^(AB|CD)x?$"])
-def test_pattern_generator_matches(pattern):
+def test_pattern_generator_matches():
     """Sample-pack patterns, plus an alternation, always match their own regex."""
     rng = stream(1, "pattern")
-    assert all(re.fullmatch(pattern, generate_from_pattern(pattern, rng)) for _ in range(100))
+    for pattern in [r"^CP-[0-9]{6}$", r"^[A-Z0-9]{2,8}$", r"^\+1-555-01[0-9]{2}$", r"^(AB|CD)x?$"]:
+        assert all(re.fullmatch(pattern, generate_from_pattern(pattern, rng)) for _ in range(100)), pattern

@@ -50,9 +50,11 @@ def reasons(result):
 def validated(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNTHFORGE_SAMPLES", str(SAMPLE))
 
+    count = itertools.count()
+
     def check(defects):
         schema, config = p03(defects)
-        result = run(schema, config, tmp_path / "pack",
+        result = run(schema, config, tmp_path / f"pack{next(count)}",
                      default_stages(validate=lambda root: validate(root, schema, config)), make_zip=False)
         summary = result.manifest["results"]["summary"]
         return summary["status"], summary["missed_defects"], summary["unexplained_findings"]
@@ -60,17 +62,14 @@ def validated(tmp_path, monkeypatch):
     return check
 
 
-@pytest.mark.parametrize("first,second", list(itertools.combinations_with_replacement(KINDS, 2)))
-def test_any_two_batch_defects_on_one_batch_give_a_pack_that_validates(validated, first, second):
-    assert validated([rule("A", first, 6), rule("B", second, 6)]) == ("PASS", 0, 0)
+def test_any_two_batch_defects_on_one_or_neighbouring_batches_give_a_pack_that_validates(validated):
+    for first, second in itertools.combinations_with_replacement(KINDS, 2):
+        assert validated([rule("A", first, 6), rule("B", second, 6)]) == ("PASS", 0, 0), (first, second)
+    for first, second in itertools.permutations(KINDS, 2):
+        assert validated([rule("A", first, 6), rule("B", second, 7)]) == ("PASS", 0, 0), (first, second)
 
 
-@pytest.mark.parametrize("first,second", list(itertools.permutations(KINDS, 2)))
-def test_any_two_batch_defects_on_neighbouring_batches_validate(validated, first, second):
-    assert validated([rule("A", first, 6), rule("B", second, 7)]) == ("PASS", 0, 0)
-
-
-@pytest.mark.parametrize("bad,text", [
+CASES = [
     ({"defect_id": "NOT_A_DEFECT", "target": {}}, "not a defect in the catalog"),
     ({"defect_id": "MISSING_BATCH", "target": {"batch": 40}}, "not a batch of this stream (0..11)"),
     ({"defect_id": "VOLUME_SPIKE", "target": {"batch": -1}}, "not a batch of this stream"),
@@ -80,12 +79,13 @@ def test_any_two_batch_defects_on_neighbouring_batches_validate(validated, first
     ({"defect_id": "DUPLICATE_RECORD", "target": {"to_batch": 4, "from_batches": [-3, 99]}}, "names no batch"),
     ({"defect_id": "INVALID_ENUM", "target": {"field": "event_type", "batches": [50]}}, "names no batch"),
     ({"defect_id": "DUPLICATE_KEY", "target": {"field": "event_id"}}, "not supported in a stream"),
-])
-def test_a_rule_that_cannot_be_applied_says_why(bad, text):
-    result = plan([{"id": "X1", "count": 1, **bad}])
-    assert text in reasons(result)["X1"]
-    assert result.ledger == []  # the profile does not step in for a rule that was named and refused
-    assert len(result.checkpoints) == 12
+]
+def test_a_rule_that_cannot_be_applied_says_why():
+    for bad, text in CASES:
+        result = plan([{"id": "X1", "count": 1, **bad}])
+        assert text in reasons(result)["X1"], bad
+        assert result.ledger == []  # the profile does not step in for a rule that was named and refused
+        assert len(result.checkpoints) == 12
 
 
 def test_the_missing_batch_wins_whatever_the_order():
@@ -95,13 +95,13 @@ def test_the_missing_batch_wins_whatever_the_order():
         assert [e.config_rule_id for e in result.ledger] == ["M"]
 
 
-@pytest.mark.parametrize("defect_id", ["DUPLICATE_RECORD", "LATE_OR_OUT_OF_ORDER_EVENT"])
-def test_delivery_without_to_batch_gets_a_later_batch(validated, defect_id):
-    defects = [rule("M", "MISSING_BATCH", 5), {"id": "D", "defect_id": defect_id, "target": {}, "count": 4}]
-    result = plan(defects)
-    assert result.shortfalls == []
-    assert sum(e.config_rule_id == "D" for e in result.ledger) == 4
-    assert validated(defects) == ("PASS", 0, 0)
+def test_delivery_without_to_batch_gets_a_later_batch(validated):
+    for defect_id in ["DUPLICATE_RECORD", "LATE_OR_OUT_OF_ORDER_EVENT"]:
+        defects = [rule("M", "MISSING_BATCH", 5), {"id": "D", "defect_id": defect_id, "target": {}, "count": 4}]
+        result = plan(defects)
+        assert result.shortfalls == []
+        assert sum(e.config_rule_id == "D" for e in result.ledger) == 4
+        assert validated(defects) == ("PASS", 0, 0)
 
 
 def test_a_chosen_batch_comes_after_the_named_sources():

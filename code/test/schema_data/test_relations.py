@@ -64,6 +64,9 @@ def test_no_broken_foreign_keys(data):
     assert all(r["order_id"] in ids["order_id"] for r in data["order_items"])
     assert all(r["sku"] in ids["sku"] for r in data["order_items"])
     assert all(r["supplier_id"] is None or r["supplier_id"] in ids["supplier_id"] for r in data["products"])
+    # one-to-one: each customer has at most one loyalty account; about 60 % of customers have one
+    owners = Counter(r["customer_id"] for r in data["loyalty_accounts"])
+    assert max(owners.values()) == 1 and 10 <= len(owners) <= 38
 
 
 def test_primary_keys_and_unique_fields_have_no_duplicates(data):
@@ -75,13 +78,6 @@ def test_primary_keys_and_unique_fields_have_no_duplicates(data):
         assert len(keys) == len(set(keys)), (entity, cols)
 
 
-def test_one_to_one_never_doubled(data):
-    """Each customer has at most one loyalty account; about 60 % of customers have one."""
-    owners = Counter(r["customer_id"] for r in data["loyalty_accounts"])
-    assert max(owners.values()) == 1
-    assert 10 <= len(owners) <= 38
-
-
 def test_line_numbers_restart_at_one_per_order(data):
     """order_items.line_no counts 1, 2, 3... inside each order and every order has 1 to 4 lines."""
     by_order = {}
@@ -91,15 +87,11 @@ def test_line_numbers_restart_at_one_per_order(data):
     assert all(lines == list(range(1, len(lines) + 1)) and 1 <= len(lines) <= 4 for lines in by_order.values())
 
 
-def test_sequential_and_meta_fields(data):
-    """customer_no follows the sequential distribution; rows carry 1-based _position and _row_id."""
+def test_sequential_meta_fields_and_config_date_range(data):
+    """customer_no is sequential; rows carry 1-based _position and _row_id; order_date obeys the config's date_range."""
     assert [r["customer_no"] for r in data["customers"][:3]] == [100001, 100002, 100003]
     assert [r["_position"] for r in data["orders"][:2]] == [1, 2]
     assert data["orders"][0]["_row_id"] == "orders:1"
-
-
-def test_config_date_range_applies(data):
-    """orders.order_date stays inside the config's date_range (2026-06-01 to 2026-11-20)."""
     assert all("2026-06-01" <= r["order_date"].isoformat() <= "2026-11-20" for r in data["orders"])
 
 
@@ -120,14 +112,10 @@ def test_optional_parent_null_rate_and_weights_at_scale(schema):
     assert 0.41 < sum(r["status"] == "DELIVERED" for r in orders) / len(orders) < 0.49
 
 
-def test_pattern_with_too_few_values_fails_clearly(schema):
-    """2000 suppliers cannot all get distinct SUP-### ids; the error names the field."""
-    with pytest.raises(ValueError, match="suppliers.supplier_id"):
-        list(generate(schema, make_config(suppliers=2000), "suppliers"))
-
-
 def test_missing_volume_and_cycles_are_clear_errors(schema):
-    """A config without a volume, or a schema with a cycle, is rejected with a message."""
+    """A config without a volume, a schema with a cycle, or too few pattern values is rejected with a message."""
+    with pytest.raises(ValueError, match="suppliers.supplier_id"):   # 2000 suppliers cannot all get distinct SUP-### ids
+        list(generate(schema, make_config(suppliers=2000), "suppliers"))
     cfg = make_config()
     del cfg.volume["suppliers"]
     with pytest.raises(ValueError, match="no volume"):

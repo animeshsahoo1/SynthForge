@@ -31,6 +31,8 @@ def test_no_distribution_falls_back_to_uniform_values():
     """With no distribution, the field is still generated within its own limits."""
     vals = draws(spec(type="integer", min=1, max=3), None, 200)
     assert set(vals) == {1, 2, 3}
+    # a distribution's own min/max narrow the schema's range
+    assert set(draws(spec(type="integer", min=0, max=1000), dist(type="uniform", min=5, max=7), 200)) == {5, 6, 7}
 
 
 def test_weighted_matches_weights():
@@ -55,12 +57,9 @@ def test_normal_centres_on_mean_and_stays_in_range():
                  dist(type="normal", mean=45, stddev=30, min=1.5, max=180))
     assert all(isinstance(v, Decimal) and Decimal("1.5") <= v <= Decimal("180") for v in vals)
     assert 40 < statistics.mean(float(v) for v in vals) < 55  # clipping at the low end lifts it a little
-
-
-def test_normal_with_impossible_range_clamps_instead_of_hanging():
-    """A mean far outside [min, max] still returns an in-range value."""
-    vals = draws(spec(type="integer"), dist(type="normal", mean=1000, stddev=1, min=0, max=10), 20)
-    assert all(0 <= v <= 10 for v in vals)
+    # a mean far outside [min, max] still returns an in-range value
+    far = draws(spec(type="integer"), dist(type="normal", mean=1000, stddev=1, min=0, max=10), 20)
+    assert all(0 <= v <= 10 for v in far)
 
 
 def test_sequential_is_exact_and_needs_no_randomness():
@@ -75,6 +74,8 @@ def test_skewed_prefers_small_values():
     c = Counter(draws(spec(type="integer"), dist(type="skewed", min=1, max=4, decay=0.55)))
     assert c[1] > c[2] > c[3] > c[4] > 0
     assert 0.45 < c[2] / c[1] < 0.65
+    s, d = spec(type="integer"), dist(type="skewed", min=1, max=4, decay=0.55)   # reproducible for a fixed seed
+    assert draws(s, d, 50) == draws(s, d, 50)
 
 
 def test_uniform_time_grid():
@@ -83,18 +84,6 @@ def test_uniform_time_grid():
     vals = draws(spec(type="timestamp"), d, 300)
     lo, hi = datetime(2026, 12, 1, 8, tzinfo=timezone.utc), datetime(2026, 12, 20, 16, tzinfo=timezone.utc)
     assert all(lo <= v <= hi and (v - lo) % timedelta(minutes=30) == timedelta(0) for v in vals)
-
-
-def test_uniform_min_max_override_the_schema():
-    """A distribution's own min/max narrow the schema's range."""
-    vals = draws(spec(type="integer", min=0, max=1000), dist(type="uniform", min=5, max=7), 200)
-    assert set(vals) == {5, 6, 7}
-
-
-def test_same_stream_same_draws():
-    """Distributions are reproducible for a fixed seed."""
-    s, d = spec(type="integer"), dist(type="skewed", min=1, max=4, decay=0.55)
-    assert draws(s, d, 50) == draws(s, d, 50)
 
 
 def test_optional_parent_is_not_a_value_distribution():
@@ -115,13 +104,9 @@ def test_distribution_never_goes_outside_the_fields_limits():
     assert set(draws(fractional, dist(type="normal", mean=0, stddev=5), 500)) <= {2, 3}
 
 
-def test_weighted_option_outside_the_enum_is_an_error():
-    """A weight for a value the field does not allow is reported, not generated."""
+def test_invalid_distribution_setups_are_errors():
+    """A weight outside the enum, or a range missing the field's range, is reported with a message."""
     with pytest.raises(ValueError, match="allowed values"):
         draws(spec(type="category", enum=["A", "B"]), dist(type="weighted", weights={"A": 1, "C": 1}), 200)
-
-
-def test_distribution_range_that_misses_the_field_range_is_an_error():
-    """A distribution whose range does not overlap the field's range is rejected with a message."""
     with pytest.raises(ValueError, match="does not overlap"):
         draws(spec(type="integer", min=1, max=5), dist(type="uniform", min=10, max=20), 5)

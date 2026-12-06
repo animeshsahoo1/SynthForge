@@ -44,17 +44,17 @@ def config(**changes):
 
 # ---- H6: seed -----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("bad", [True, 1.5, "", "   "])
-def test_seed_rejects_booleans_decimals_and_blanks(bad):
+def test_seed_rejects_booleans_decimals_and_blanks():
     """A seed is a whole number or non-empty text; anything else is refused with a message."""
-    with pytest.raises(ValidationError, match="seed"):
-        Config.model_validate({"schema": {}, "seed": bad})
+    for bad in (True, 1.5, "", "   "):
+        with pytest.raises(ValidationError, match="seed"):
+            Config.model_validate({"schema": {}, "seed": bad})
 
 
-@pytest.mark.parametrize("good", [20261125, 0, -5, "2026-11", "20261125"])
-def test_seed_accepts_numbers_and_text(good):
+def test_seed_accepts_numbers_and_text():
     """Whole numbers (also zero and negative) and text seeds are valid."""
-    assert Config.model_validate({"schema": {}, "seed": good}).seed == good
+    for good in (20261125, 0, -5, "2026-11", "20261125"):
+        assert Config.model_validate({"schema": {}, "seed": good}).seed == good
 
 
 # ---- H1: config checked against the schema ------------------------------------------------------

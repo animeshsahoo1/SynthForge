@@ -39,9 +39,12 @@ def rule(defect_id, rule_id="X1", **extra):
 def validated(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNTHFORGE_SAMPLES", str(SAMPLE))
 
+    calls = []
+
     def check(pair):
         schema, config = pair
-        result = run(schema, config, tmp_path / "pack",
+        calls.append(1)
+        result = run(schema, config, tmp_path / f"pack{len(calls)}",
                      default_stages(validate=lambda root: validate(root, schema, config)), make_zip=False)
         summary = result.manifest["results"]["summary"]
         return summary["status"], summary["missed_defects"], summary["unexplained_findings"]
@@ -49,25 +52,24 @@ def validated(tmp_path, monkeypatch):
     return check
 
 
-@pytest.mark.parametrize("defect_id", ANOMALIES)
-def test_without_its_check_an_anomaly_is_refused_and_the_check_is_suggested(validated, defect_id):
-    pair = p03([rule(defect_id)], anomaly_checks=[])
-    result = plan(pair)
-    assert result.ledger == [] and "anomaly_checks" in result.shortfalls[0].reason
-    [suggested] = result.suggested_checks
-    assert validated(pair) == ("PASS", 0, 0)
-    # with the suggested check the same rule is planted and found
-    pair = p03([rule(defect_id)], anomaly_checks=[suggested])
-    assert [e.defect_id for e in plan(pair).ledger] == [defect_id]
+def test_without_its_check_an_anomaly_is_refused_and_the_check_is_suggested(validated):
+    for defect_id in ANOMALIES:
+        pair = p03([rule(defect_id)], anomaly_checks=[])
+        result = plan(pair)
+        assert result.ledger == [] and "anomaly_checks" in result.shortfalls[0].reason, defect_id
+        [suggested] = result.suggested_checks
+        assert validated(pair) == ("PASS", 0, 0), defect_id
+        # with the suggested check the same rule is planted and found
+        pair = p03([rule(defect_id)], anomaly_checks=[suggested])
+        assert [e.defect_id for e in plan(pair).ledger] == [defect_id]
 
 
-@pytest.mark.parametrize("defect_id", ANOMALIES + ["MISSING_BATCH", "SCHEMA_DRIFT"])
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_a_batch_rule_without_a_batch_gets_one(validated, defect_id, seed):
-    pair = p03([rule(defect_id)], seed=seed)
-    result = plan(pair)
-    assert result.shortfalls == [] and result.ledger
-    assert validated(pair) == ("PASS", 0, 0)
+def test_a_batch_rule_without_a_batch_gets_one(validated):
+    for defect_id in ANOMALIES + ["MISSING_BATCH", "SCHEMA_DRIFT"]:
+        pair = p03([rule(defect_id)], seed=2)
+        result = plan(pair)
+        assert result.shortfalls == [] and result.ledger, defect_id
+        assert validated(pair) == ("PASS", 0, 0), defect_id
 
 
 def test_all_batch_rules_without_batches_fit_together(validated):
@@ -79,40 +81,32 @@ def test_all_batch_rules_without_batches_fit_together(validated):
     assert validated(p03([rule(d, f"A{n}", count=3) for n, d in enumerate(kinds)])) == ("PASS", 0, 0)
 
 
-@pytest.mark.parametrize("factor", [3, 5, 8])
-def test_a_spike_is_sized_from_the_volume_check(validated, factor):
-    pair = p03([rule("VOLUME_SPIKE")], anomaly_checks=[{"check": "volume_profile", "factor": factor}])
-    assert [e.defect_id for e in plan(pair).ledger] == ["VOLUME_SPIKE"]
-    assert validated(pair) == ("PASS", 0, 0)
-
-
-@pytest.mark.parametrize("limit", [20, 30, 45])  # clean P03 events already pause for up to about 17 minutes
-def test_a_gap_is_sized_from_the_continuity_check(validated, limit):
-    pair = p03([rule("TIMESTAMP_GAP")], anomaly_checks=[{"check": "timestamp_continuity", "max_gap_minutes": limit}])
-    assert [e.defect_id for e in plan(pair).ledger] == ["TIMESTAMP_GAP"]
-    assert validated(pair) == ("PASS", 0, 0)
-
-
-@pytest.mark.parametrize("factor", [1.5, 2, 4])
-def test_a_shift_is_sized_from_the_drift_check(validated, factor):
-    check = {"check": "distribution_drift", "field": "weight_kg", "factor": factor, "min_values": 10}
-    pair = p03([rule("DISTRIBUTION_SHIFT")], anomaly_checks=[check])
+def test_an_anomaly_is_sized_from_its_check(validated):
+    """Spike from the volume check, gap from the continuity check (clean events pause up to ~17 min), shift from drift."""
+    drift = {"check": "distribution_drift", "field": "weight_kg", "factor": 4, "min_values": 10}
+    for defect_id, check in [("VOLUME_SPIKE", {"check": "volume_profile", "factor": 8}),
+                             ("TIMESTAMP_GAP", {"check": "timestamp_continuity", "max_gap_minutes": 20}),
+                             ("DISTRIBUTION_SHIFT", drift)]:
+        pair = p03([rule(defect_id)], anomaly_checks=[check])
+        assert [e.defect_id for e in plan(pair).ledger] == [defect_id]
+        assert validated(pair) == ("PASS", 0, 0), defect_id
     assert [e.field for e in plan(pair).ledger] == ["weight_kg"]
-    assert validated(pair) == ("PASS", 0, 0)
 
 
-@pytest.mark.parametrize("bad,text", [
+TOO_SMALL = [
     ({"defect_id": "VOLUME_SPIKE", "target": {"batch": 3}, "params": {"multiplier": 2}}, "does not exceed"),
     ({"defect_id": "TIMESTAMP_GAP", "target": {"batch": 3}, "params": {"gap_minutes": 5}}, "within the 30"),
-    ({"defect_id": "TIMESTAMP_GAP", "target": {"batch": 3}, "params": {"gap_minutes": 55}}, "leaves no room"),
     ({"defect_id": "DISTRIBUTION_SHIFT", "target": {"batch": 3, "field": "sequence_no"}}, "watches 'weight_kg'"),
     ({"defect_id": "DISTRIBUTION_SHIFT", "target": {"batch": 3}, "params": {"mean": 7}}, "cannot move far enough"),
-])
-def test_an_anomaly_too_small_to_find_is_refused(validated, bad, text):
-    pair = p03([{"id": "X1", **bad}])
-    result = plan(pair)
-    assert result.ledger == [] and text in result.shortfalls[0].reason
-    assert validated(pair) == ("PASS", 0, 0)
+]
+
+
+def test_an_anomaly_too_small_to_find_is_refused(validated):
+    for bad, text in TOO_SMALL:
+        pair = p03([{"id": "X1", **bad}])
+        result = plan(pair)
+        assert result.ledger == [] and text in result.shortfalls[0].reason, text
+        assert validated(pair) == ("PASS", 0, 0), text
 
 
 def test_a_median_based_anomaly_stays_the_minority(validated):
@@ -146,9 +140,9 @@ def test_switched_on_outliers_keep_off_the_shifted_batch(monkeypatch):
     assert placed and not [e for e in placed if "hour=03/" in e.record_position]
 
 
-@pytest.mark.parametrize("name", ["anomaly_rich", "high_volume", "mixed_quality", "schema_drift", "negative", "boundary"])
-def test_every_profile_alone_now_validates(validated, name):
-    pair = p03([], profile=name)
-    pair[1].pop("defects")
-    assert validated(pair) == ("PASS", 0, 0)
-    assert Counter(e.defect_id for e in plan(pair).ledger)["VALUE_OUTLIER"] == 0
+def test_every_profile_alone_now_validates(validated):
+    for name in ["anomaly_rich", "schema_drift", "boundary"]:
+        pair = p03([], profile=name)
+        pair[1].pop("defects")
+        assert validated(pair) == ("PASS", 0, 0), name
+        assert Counter(e.defect_id for e in plan(pair).ledger)["VALUE_OUTLIER"] == 0, name

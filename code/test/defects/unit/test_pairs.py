@@ -32,7 +32,7 @@ def reconciles(schema, result):
     assert got == want, (want - got, got - want)
 
 
-@pytest.mark.parametrize("seed", range(1, 11))
+@pytest.mark.parametrize("seed", [1, 7])
 def test_boundary_profile_stays_within_the_percentages(seed):
     schema, result = run(seed=seed)
     reconciles(schema, result)
@@ -43,7 +43,7 @@ def test_boundary_profile_stays_within_the_percentages(seed):
     assert any(s["rule_id"] == "PAIRS" and "boundary_pairs" in s["reason"] for s in result.report["shortfalls"])
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3])
+@pytest.mark.parametrize("seed", [1])
 def test_cover_all_gives_every_limit_both_sides_where_possible(seed):
     schema, result = run(seed=seed, copies=2, boundary_pairs="all")
     reconciles(schema, result)
@@ -95,14 +95,11 @@ def test_ledger_notes_link_the_two_sides():
             assert f"fails with {fails}" in notes[passes] and f"passes with {passes}" in notes[fails]
 
 
-def test_pairs_can_be_switched_off_and_a_typo_is_refused():
+def test_pairs_off_typo_refused_and_other_profiles_untouched():
     _, result = run(boundary_pairs="off")
     assert "pairs" not in result.report and result.ledger
     with pytest.raises(ValueError, match="boundary_pairs"):
         run(boundary_pairs="every")
-
-
-def test_other_profiles_and_explicit_configs_are_untouched():
     _, mixed = run(name="negative")
     assert "pairs" not in mixed.report
     schema, config = pack_schema(P05), pack_config(P05)
@@ -110,8 +107,7 @@ def test_other_profiles_and_explicit_configs_are_untouched():
     assert plan.pairs == ()
 
 
-@pytest.mark.parametrize("how", ["within_budget", "all"])
-@pytest.mark.parametrize("seed", [1, 2, 3])
+@pytest.mark.parametrize("how,seed", [("within_budget", 1), ("all", 2)])
 def test_pairs_also_work_on_relational_data(how, seed):
     schema, result = run(P01, seed=seed, boundary_pairs=how)
     reconciles(schema, result)

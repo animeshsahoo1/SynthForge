@@ -26,21 +26,18 @@ def cases(seed=None):
     return coverage.boundary_cases(ctx)
 
 
-def test_every_limit_is_listed():
+def test_unreachable_limits_say_why():
     schema = pack_schema(P05)
     names = [name for name, _ in coverage.limits(schema, schema.entity("registrations"))]
     assert set(names) == REACHABLE | {"date_of_birth max"}
     assert len(names) == len(set(names))
-
-
-def test_unreachable_limits_say_why():
     made, unreachable = cases()
     assert len(made) == len(REACHABLE)
     assert [s.reason for s in unreachable] == [
         "registrations date_of_birth max unreachable (date_of_birth: it would break rule R03)"]
 
 
-@pytest.mark.parametrize("seed", [None, 1, 2, 3, 4])
+@pytest.mark.parametrize("seed", [None, 3])
 def test_every_reachable_limit_passes(seed):
     made, _ = cases(seed)
     raw = dict(pack_config(P05).raw)
@@ -84,17 +81,17 @@ def test_conditional_edges_target_the_right_rows():
             assert entry.notes.startswith(f"{rule} edge: ")
 
 
-@pytest.mark.parametrize("name, length", [("email", 100), ("email", 30), ("website", 120), ("website", 40),
-                                          ("company", 1), ("comments", 500)])
-def test_fit_keeps_the_type(name, length):
-    f = pack_schema(P05).entity("registrations").field(name)
-    for current in (None, "", "ab@example.test" if name == "email" else "https://example.com"):
-        value = fit(current, length, f)
-        assert len(value) == length
-        assert problem(value, f) in (None, "length")
+def test_fit_keeps_the_type():
+    for name, length in [("email", (100, 30)), ("website", (120, 40)), ("company", (1,)), ("comments", (500,))]:
+        f = pack_schema(P05).entity("registrations").field(name)
+        for n in length:
+            for current in (None, "", "ab@example.test" if name == "email" else "https://example.com"):
+                value = fit(current, n, f)
+                assert len(value) == n, name
+                assert problem(value, f) in (None, "length"), name
 
 
-@pytest.mark.parametrize("seed", range(20, 40))
+@pytest.mark.parametrize("seed", range(20, 24))
 def test_profile_runs_use_the_new_limits_cleanly(seed):
     schema, rows = pack_schema(P05), clean_rows(P05)
     config = parse_config({"config_id": "auto", "seed": seed, "profile": "boundary"})

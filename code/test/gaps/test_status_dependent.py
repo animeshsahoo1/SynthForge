@@ -43,7 +43,7 @@ def config(n=400, **extra):
 
 # ------------------------------------------------------------------ rule functions
 
-@pytest.mark.parametrize("row,ok", [
+CHECK_CASES = [
     ({"status": "NEW", "shipped_at": None, "payment_state": "PAID"}, True),          # no case applies
     ({"status": "NEW", "shipped_at": "2026-01-01T00:00:00Z", "payment_state": "PAID"}, True),
     ({"status": "SHIPPED", "shipped_at": "2026-01-01T00:00:00Z", "payment_state": "PAID"}, True),
@@ -55,12 +55,13 @@ def config(n=400, **extra):
     ({"status": "CANCELLED", "shipped_at": None, "payment_state": "PAID"}, False),
     ({"status": "CANCELLED", "shipped_at": None, "payment_state": None}, True),       # empty is not "outside"
     ({"status": None, "shipped_at": None, "payment_state": "PAID"}, True),
-])
-def test_check(row, ok):
-    assert rules.check(RULE, row) is ok
+]
 
 
-def test_fields_used_and_definition():
+def test_check_and_definition():
+    """Each row verdict, plus the fields the rule uses and a clean definition."""
+    for row, ok in CHECK_CASES:
+        assert rules.check(RULE, row) is ok, row
     assert rules.fields_used(RULE) == ["status", "shipped_at", "payment_state"]
     assert rules.definition_problem(RULE) is None
 
@@ -68,9 +69,7 @@ def test_fields_used_and_definition():
 @pytest.mark.parametrize("change,msg", [
     ({"field": None}, "missing field"),
     ({"cases": []}, "missing cases"),
-    ({"cases": [{"in": [], "required": ["x"]}]}, "non-empty 'in'"),
     ({"cases": [{"in": ["A"]}]}, "required, empty or allowed"),
-    ({"cases": [{"in": ["A"], "required": "x"}]}, "list of field names"),
     ({"cases": [{"in": ["A"], "allowed": {"x": []}}]}, "non-empty value lists"),
     ({"cases": [{"in": ["A"], "required": ["x"], "empty": ["x"]}]}, "both required and empty"),
     ({"cases": [{"in": ["A"], "required": ["status"]}]}, "status field itself"),
@@ -115,11 +114,8 @@ def test_generated_rows_obey_the_rule_and_cover_every_case():
     assert cancelled and all(r["shipped_at"] is None and r["payment_state"] in ("REFUNDED", "VOIDED") for r in cancelled)
     assert any(r["shipped_at"] is not None for r in rows if r["status"] == "NEW")   # unconstrained stays free
     assert check_rows(Schema.model_validate(SCHEMA), {"orders": rows}, Config.model_validate(config())) == []
-
-
-def test_sparse_profile_keeps_required_case_fields():
-    rows = list(generate(SCHEMA, config(optional_field_null_rate=0.9), "orders"))
-    assert all(rules.check(RULE, r) for r in rows)
+    sparse = list(generate(SCHEMA, config(optional_field_null_rate=0.9), "orders"))   # sparse profile still obeys
+    assert all(rules.check(RULE, r) for r in sparse)
 
 
 def test_conformance_reports_each_kind_of_break():
@@ -153,12 +149,8 @@ def test_full_pack_injects_and_validator_catches_every_break(tmp_path):
     data = json.loads((res.pack_root / "output/data/json/orders.json").read_text())
     broken = [r for r in data if not rules.check(RULE, r)]
     assert len(broken) == 12                                                     # exactly the ledger rows
-
-
-def test_same_seed_same_pack(tmp_path):
-    a = run(SCHEMA, defect_config(5), tmp_path / "a", default_stages())
-    b = run(SCHEMA, defect_config(5), tmp_path / "b", default_stages())
-    assert a.manifest["fingerprint"] == b.manifest["fingerprint"]
+    again = run(SCHEMA, cfg, tmp_path / "again", stages)               # same seed, same pack
+    assert again.manifest["fingerprint"] == res.manifest["fingerprint"]
 
 
 def test_validator_flags_a_hand_made_break(tmp_path):

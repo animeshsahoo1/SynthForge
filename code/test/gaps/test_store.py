@@ -45,7 +45,7 @@ def test_save_versions_and_no_duplicates(store, cfg):
     assert files == ["index.json", "v1.json", "v1.schema.json", "v2.json", "v2.schema.json", "v3.json", "v3.schema.json"]
 
 
-@pytest.mark.parametrize("bad,msg", [
+BAD_CONFIGS = [
     ({"config_id": "../etc", "seed": 1, "schema": {}}, "config_id"),
     ({"config_id": "", "seed": 1, "schema": {}}, "config_id"),
     ({"seed": 1, "schema": {}}, "config_id"),
@@ -53,18 +53,25 @@ def test_save_versions_and_no_duplicates(store, cfg):
     ({"config_id": "ok", "seed": 1, "schema": {}, "note": "password=hunter2secret token=ghp_abcdefghijklmnopqrstuvwxyz0123456789"},
      "privacy"),
     ("not a dict", "JSON object"),
-])
-def test_save_refuses_with_a_reason(store, bad, msg):
-    with pytest.raises(StoreError, match=msg):
-        store.save(bad)
+]
 
 
-def test_missing_config_and_version(store, cfg):
+def test_save_refuses_with_a_reason(store):
+    for bad, msg in BAD_CONFIGS:
+        with pytest.raises(StoreError, match=msg):
+            store.save(bad)
+
+
+def test_missing_config_version_and_schema(tmp_path, store, cfg):
     with pytest.raises(StoreError, match="no saved config"):
         store.get("nope")
     store.save(cfg, SCHEMA)
     with pytest.raises(StoreError, match="no version 7"):
         store.get(cfg["config_id"], 7)
+    other = ConfigStore(tmp_path / "noschema")
+    other.save(cfg)
+    with pytest.raises(StoreError, match="without its schema"):
+        other.rerun(cfg["config_id"], tmp_path / "x")
 
 
 def test_clone_with_changes_and_lineage(store, cfg):
@@ -78,7 +85,8 @@ def test_clone_with_changes_and_lineage(store, cfg):
         store.clone(cfg["config_id"], "my-copy")
 
 
-def test_diff_function():
+def check_pure_diff():
+    """Pure diff of two configs (run from the store diff test)."""
     a = {"seed": 1, "volume": {"x": 5}, "defects": [{"id": "D1", "count": 2}, {"id": "D2", "count": 1}], "f": [1, 2]}
     b = {"seed": 2, "volume": {"x": 5, "y": 3}, "defects": [{"id": "D2", "count": 4}, {"id": "D1", "count": 2}],
          "f": [1], "new": True}
@@ -90,6 +98,7 @@ def test_diff_function():
 
 
 def test_store_diff_and_set_path(store, cfg):
+    check_pure_diff()
     store.save(cfg, SCHEMA)
     store.save({**cfg, "seed": 99})
     assert store.diff((cfg["config_id"], 1), (cfg["config_id"], 2)) == [
@@ -124,12 +133,6 @@ def test_rerun_is_identical_and_variation_is_recorded(tmp_path, store, cfg):
     assert store.get(cfg["config_id"], 2)["derived_from"] == {"config_id": cfg["config_id"], "version": 1}
     old, _ = store.rerun(cfg["config_id"], tmp_path / "d", version=1)     # an old version still reruns exactly
     assert old.manifest["fingerprint"] == a.manifest["fingerprint"]
-
-
-def test_rerun_needs_a_schema(tmp_path, store, cfg):
-    store.save(cfg)
-    with pytest.raises(StoreError, match="without its schema"):
-        store.rerun(cfg["config_id"], tmp_path / "x")
 
 
 def test_cli(tmp_path, cfg, capsys):

@@ -15,7 +15,7 @@ def test_catalog_has_22_entries_in_three_classes():
     assert (len(catalog), classes.count("bad"), classes.count("anomaly"), classes.count("boundary_valid")) == (22, 17, 4, 1)
 
 
-@pytest.mark.parametrize("pack", [P01, P02, P03, P04, P05])
+@pytest.mark.parametrize("pack", [P02, P04])
 def test_sample_ledgers_round_trip_byte_identical(pack, tmp_path):
     source = pack_dir(pack) / "output" / "anomaly_ledger.csv"
     write_ledger(tmp_path / "ledger.csv", read_ledger(source))

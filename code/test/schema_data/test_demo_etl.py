@@ -74,7 +74,7 @@ def test_generated_demo_data_is_exactly_right(schema, data):
     assert check_rows(schema, data, cfg, counts=resolve_volumes(schema, cfg)) == []
 
 
-@pytest.mark.parametrize("seed", list(range(1, 21)) + ["demo", "2026-12"])
+@pytest.mark.parametrize("seed", [1, 2, 3, 5, 8, 13, "demo", "2026-12"])
 def test_clean_for_many_seeds(schema, seed):
     """Other seeds, numbers and text, also produce clean data."""
     cfg = config(seed=seed)

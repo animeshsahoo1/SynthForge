@@ -21,12 +21,12 @@ SAMPLES = sorted(ROOT.glob("docs/Data and FAQs/**/03_sample_packs"))
 
 
 @pytest.mark.skipif(not SAMPLES, reason="organisers' sample data not unzipped")
-@pytest.mark.parametrize("pack", ["P01", "P02", "P03", "P04", "P05"])
-def test_rebuilds_organiser_manifests(pack):
-    folder = next(SAMPLES[0].glob(pack + "_*"))
-    manifest = json.loads((folder / "output/manifest.json").read_text())
-    ledger = list(csv.DictReader(open(folder / "output/anomaly_ledger.csv", encoding="utf-8")))
-    assert expected_quality(ledger, manifest["record_counts"]) == manifest["expected_quality"]
+def test_rebuilds_organiser_manifests():
+    for pack in ("P01", "P02", "P03", "P04", "P05"):
+        folder = next(SAMPLES[0].glob(pack + "_*"))
+        manifest = json.loads((folder / "output/manifest.json").read_text())
+        ledger = list(csv.DictReader(open(folder / "output/anomaly_ledger.csv", encoding="utf-8")))
+        assert expected_quality(ledger, manifest["record_counts"]) == manifest["expected_quality"], pack
 
 
 def test_rules_by_hand():

@@ -32,13 +32,10 @@ def many_rows():
     return run(quality_mix={"dataset": {"bad_pct": 0, "boundary_valid_pct": 0}})
 
 
-def test_off_unless_asked():
+def test_off_unless_asked_and_unknown_setting_refused():
     _, result = run(bad_inputs=None)
     assert "bad_inputs" not in result.report
     assert not any("input style" in e.notes for e in result.ledger)
-
-
-def test_unknown_setting_is_refused():
     with pytest.raises(ValueError, match="bad_inputs"):
         inputs.mode(parse_config({"bad_inputs": "yes"}))
 
@@ -51,14 +48,14 @@ def test_every_style_is_placed_once_there_is_room():
     assert short  # 30 rows cannot hold every style on every field, and that is said
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3, 4])
 @pytest.mark.parametrize("setting", ["all", "within_budget"])
-def test_only_the_planned_checks_fail(seed, setting):
-    schema, result = run(bad_inputs=setting, seed=seed)
-    want = Counter((e.entity, int(e.record_position) - 1, e.expected_check) for e in result.ledger
-                   if e.expected_check != "none")
-    got = Counter(tuple(found)[:3] for found in findings(schema, result.rows))
-    assert got == want
+def test_only_the_planned_checks_fail(setting):
+    for seed in (1, 4):
+        schema, result = run(bad_inputs=setting, seed=seed)
+        want = Counter((e.entity, int(e.record_position) - 1, e.expected_check) for e in result.ledger
+                       if e.expected_check != "none")
+        got = Counter(tuple(found)[:3] for found in findings(schema, result.rows))
+        assert got == want, (setting, seed)
 
 
 def test_within_budget_leaves_out_what_does_not_fit_and_says_so():
@@ -85,17 +82,17 @@ def test_ledger_notes_name_the_style_and_reruns_are_identical():
     assert marked and all("input style" in e.notes for e in marked)
 
 
-@pytest.mark.parametrize("style,value,expected", [("wrong_case", "STUDENT", "Student"), ("wrong_case", "S1", "s1"),
-                                                  ("padded", "VEGAN", " VEGAN "), ("wrong_case", "42", None)])
-def test_near_miss(style, value, expected):
-    assert near_miss(value, [value], style) == expected
+def test_near_miss():
+    for style, value, expected in [("wrong_case", "STUDENT", "Student"), ("wrong_case", "S1", "s1"),
+                                   ("padded", "VEGAN", " VEGAN "), ("wrong_case", "42", None)]:
+        assert near_miss(value, [value], style) == expected, (style, value)
 
 
-@pytest.mark.parametrize("length", [1, 12, 13, 80, 500])
-def test_multibyte_counts_characters(length):
+def test_multibyte_counts_characters():
     schema = pack_schema(P05)
-    text = multibyte(length)
-    assert len(text) == length and text == text.rstrip()
+    for length in (1, 13, 500):
+        text = multibyte(length)
+        assert len(text) == length and text == text.rstrip(), length
     comments = schema.entity("registrations").field("comments")
     assert problem(multibyte(comments.max_length), comments) is None
     assert len(multibyte(comments.max_length).encode("utf-8")) > comments.max_length

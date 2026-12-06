@@ -26,16 +26,12 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("path", SCHEMAS, ids=lambda p: p.name)
-def test_canonical_schema_loads(path):
-    schema = Schema.model_validate(load(path))
-    assert schema.entities
-
-
-@pytest.mark.parametrize("path", CONFIGS, ids=lambda p: p.parent.parent.name)
-def test_generation_config_loads(path):
-    cfg = Config.model_validate(load(path))
-    assert cfg.seed is not None
+def test_every_sample_schema_and_config_loads():
+    """Each sample canonical schema and generation config loads into the model."""
+    for path in SCHEMAS:
+        assert Schema.model_validate(load(path)).entities, path.name
+    for path in CONFIGS:
+        assert Config.model_validate(load(path)).seed is not None, str(path)
 
 
 def _retail():

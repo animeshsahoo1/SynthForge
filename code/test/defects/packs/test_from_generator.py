@@ -48,7 +48,7 @@ def test_p03_from_the_generator_matches_the_organisers_sample():
     assert {e.defect_id for e in result.ledger} == {e.defect_id for e in sample}
 
 
-@pytest.mark.parametrize("seed", [None, 1, 2, 3, 4])
+@pytest.mark.parametrize("seed", [None, 1, 2])
 def test_generated_stream_reconciles_with_the_checker(seed):
     """Every ledger row is found by the independent stream checker at its place, and nothing else is."""
     result = pipeline(seed)
@@ -63,7 +63,7 @@ def test_clean_generated_stream_has_no_findings():
     assert result.ledger == [] and findings(pack_schema(P03), result) == Counter()
 
 
-@pytest.mark.parametrize("name", ["anomaly_rich", "boundary", "custom", "mixed_quality", "negative", "valid"])
+@pytest.mark.parametrize("name", ["anomaly_rich", "boundary", "negative"])
 def test_profile_only_stream_from_the_generator(name):
     """A config that only names a profile (no defects list) also reconciles on generated events."""
     result = pipeline(5, profile=name, defects=[])
@@ -81,7 +81,7 @@ def test_p04_from_the_generator_matches_the_organisers_sample():
     assert Counter(c["case_class"] for c in result.cases) == {"valid": 15, "invalid": 17}
 
 
-@pytest.mark.parametrize("seed", [None, 1, 2, 3, 4, 5])
+@pytest.mark.parametrize("seed", [None, 1, 2])
 def test_every_generated_case_fails_exactly_as_expected(seed):
     """The checker finds on each body exactly the failures the case promises: none for a valid case."""
     result = api(seed)

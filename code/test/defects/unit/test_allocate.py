@@ -50,12 +50,9 @@ def test_quality_mix_matches_expected_results(pack):
         assert got["allocated_boundary_rows"] == want["boundary_valid_rows"]
 
 
-def test_api_pack_counts_are_all_explicit():
+def test_api_and_pipeline_packs_use_explicit_counts():
     got = ours(run(P04, rows={}))
     assert got == table(expected(P04)["defect_allocation"])
-
-
-def test_pipeline_row_counts():
     got = ours(run(P03, rows={}))
     for want in expected(P03)["defect_allocation"]:
         if want["how"] == "count":
@@ -66,14 +63,11 @@ def test_valid_profile_allocates_nothing():
     assert run(P01).allocations == []
 
 
-def test_rounding_and_shares():
+def test_rounding_shares_and_precedence():
     assert [budget(6, 8), budget(80, 12), budget(193, 8), budget(193, 2)] == [0, 10, 15, 4]
     assert budget(5, 10) == 1  # 0.5 rounds up
     assert share(6, [1, 1, 1, 1, 1]) == [2, 1, 1, 1, 1]
     assert share(9, [2, 1, 1]) == [5, 2, 2]
-
-
-def test_precedence_and_validation():
     mix = {"dataset": {"bad_pct": 8}, "entities": {"orders": {"bad_pct": 12}}}
     prof = {"quality_mix": {"bad_pct": 1, "anomaly_pct": 2}}
     assert resolve(mix, prof, "orders", "bad") == (12, "entity")

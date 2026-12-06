@@ -23,12 +23,12 @@ def outcome(pack, seed):
             "shortfalls": len(shortfalls)}
 
 
-@pytest.mark.parametrize("pack", [P01, P02, P03, P04, P05])
 @pytest.mark.parametrize("seed", [None, 3])
-def test_text_and_real_dates_give_the_same_defects(pack, seed):
-    """Per pack and seed: the same number of ledger rows, the same defect and check mix, the same shortfalls."""
-    native.NATIVE = False
-    as_text = outcome(pack, seed)
-    native.NATIVE = True
-    as_objects = outcome(pack, seed)
-    assert as_objects == as_text
+def test_text_and_real_dates_give_the_same_defects(seed):
+    """Per pack (checked in a loop) and seed: same ledger rows, same defect and check mix, same shortfalls."""
+    for pack in (P01, P02, P03, P04, P05):
+        native.NATIVE = False
+        as_text = outcome(pack, seed)
+        native.NATIVE = True
+        as_objects = outcome(pack, seed)
+        assert as_objects == as_text, f"{pack} seed={seed}"

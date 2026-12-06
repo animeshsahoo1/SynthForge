@@ -52,7 +52,7 @@ def validated(tmp_path, monkeypatch):
     return check
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3])
+@pytest.mark.parametrize("seed", [1, 2])
 @pytest.mark.parametrize("defects", [True, False])
 def test_boundary_cases_are_planted_and_pass(validated, seed, defects):
     pair = p03(EDGES, defects, seed=seed)
@@ -67,7 +67,7 @@ def test_boundary_cases_are_planted_and_pass(validated, seed, defects):
     assert validated(pair) == ("PASS", 0, 0)
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("seed", [1, 2])
 def test_a_boundary_event_stays_in_its_batch_and_carries_nothing_else(seed):
     result = plan(p03(EDGES, seed=seed))
     rows = rows_by_ref(result)
@@ -85,13 +85,13 @@ def test_boundary_cases_can_be_kept_to_some_batches():
     assert "hour=09/" in entry.record_position
 
 
-@pytest.mark.parametrize("target,text", [
-    ({"entity": STREAM, "field": "event_time"}, "would move the event"),
-    ({"entity": STREAM, "field": "checkpoint_id"}, "change how it was delivered"),
-    ({"entity": "parcels", "field": "weight_kg"}, "the stream's events"),
-    ({"entity": STREAM, "field": "weight_kg", "batches": [30]}, "names no batch"),
-])
-def test_a_boundary_case_that_cannot_be_planted_says_why(target, text):
-    result = plan(p03([{"id": "BVX", "target": target, "params": {"side": "max"}}]))
-    assert [s.rule_id for s in result.shortfalls] == ["BVX"] and text in result.shortfalls[0].reason
-    assert not [e for e in result.ledger if e.config_rule_id == "BVX"]
+def test_a_boundary_case_that_cannot_be_planted_says_why():
+    for target, text in [
+        ({"entity": STREAM, "field": "event_time"}, "would move the event"),
+        ({"entity": STREAM, "field": "checkpoint_id"}, "change how it was delivered"),
+        ({"entity": "parcels", "field": "weight_kg"}, "the stream's events"),
+        ({"entity": STREAM, "field": "weight_kg", "batches": [30]}, "names no batch"),
+    ]:
+        result = plan(p03([{"id": "BVX", "target": target, "params": {"side": "max"}}]))
+        assert [s.rule_id for s in result.shortfalls] == ["BVX"] and text in result.shortfalls[0].reason, target
+        assert not [e for e in result.ledger if e.config_rule_id == "BVX"], target

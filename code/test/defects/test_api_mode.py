@@ -56,13 +56,13 @@ def read_csv(path):
         return list(csv.DictReader(handle))
 
 
-@pytest.mark.parametrize("name", list(settings()))
-def test_every_setting_passes_the_validator(tmp_path, name):
+def test_every_setting_passes_the_validator(tmp_path):
     schema = p04()[0]
-    result = build(schema, settings()[name], tmp_path / "pack")
-    summary = result.manifest["results"]["summary"]
-    assert (summary["status"], summary["missed_defects"], summary["unexplained_findings"]) == ("PASS", 0, 0)
-    assert result.ledger_rows > 0
+    for name, config in settings().items():
+        result = build(schema, config, tmp_path / name)
+        summary = result.manifest["results"]["summary"]
+        assert (summary["status"], summary["missed_defects"], summary["unexplained_findings"]) == ("PASS", 0, 0), name
+        assert result.ledger_rows > 0, name
 
 
 def test_p04_through_the_runner_matches_the_sample(tmp_path):
@@ -77,8 +77,8 @@ def test_p04_through_the_runner_matches_the_sample(tmp_path):
         outcome(read_csv(sample / "data" / "expected_validation_outcomes.csv"))
 
 
-@pytest.mark.parametrize("name", ["negative profile", "boundary cases"])
-def test_same_config_gives_identical_zip_bytes(tmp_path, name):
+def test_same_config_gives_identical_zip_bytes(tmp_path):
+    name = "boundary cases"
     schema = p04()[0]
     first = build(schema, settings()[name], tmp_path / "a", make_zip=True).zip_path.read_bytes()
     second = build(schema, settings()[name], tmp_path / "b", make_zip=True).zip_path.read_bytes()

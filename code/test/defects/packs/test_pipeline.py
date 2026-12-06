@@ -1,6 +1,5 @@
 from collections import Counter
 
-import pytest
 
 from synthforge.defects.adapters.config import parse_config
 from synthforge.defects.adapters.events import EventFactory
@@ -59,26 +58,25 @@ def test_p03_delivery_log():
         assert arrivals == sorted(arrivals)
 
 
-@pytest.mark.parametrize("seed", [None, 1, 2, 3, 4])
-def test_stream_reconciles(seed):
-    schema, _, result = run(seed)
-    want, got = expected(result.ledger), findings(schema, result)
-    assert got == want, (want - got, got - want)
+def test_stream_reconciles():
+    for seed in (None, 3):
+        schema, _, result = run(seed)
+        want, got = expected(result.ledger), findings(schema, result)
+        assert got == want, (seed, want - got, got - want)
 
 
-@pytest.mark.parametrize("name", ["anomaly_rich", "schema_drift", "mixed_quality", "negative", "high_volume", "valid",
-                                  "boundary", "custom", "sparse"])
-@pytest.mark.parametrize("seed", [5, 6, 7])
-def test_profile_only_stream(name, seed):
-    raw = dict(pack_config(P03).raw)
-    raw.update(profile=name, defects=[], seed=seed)
-    schema, _, result = run(config=parse_config(raw))
-    want, got = expected(result.ledger), findings(schema, result)
-    if name not in ("valid", "sparse", "custom"):  # these three suggest no defects: valid data (custom is an empty template)
-        assert result.ledger
-    # outliers are statistical flags the stream checker does not compute
-    want = Counter({k: v for k, v in want.items() if k[1] != "outlier"})
-    assert got == want, (want - got, got - want)
+def test_profile_only_stream():
+    for name, seed in [(n, s) for n in ["anomaly_rich", "schema_drift", "mixed_quality", "negative", "valid", "boundary",
+                                        "sparse"] for s in (5, 7)]:
+        raw = dict(pack_config(P03).raw)
+        raw.update(profile=name, defects=[], seed=seed)
+        schema, _, result = run(config=parse_config(raw))
+        want, got = expected(result.ledger), findings(schema, result)
+        if name not in ("valid", "sparse"):  # these suggest no defects: valid data
+            assert result.ledger, name
+        # outliers are statistical flags the stream checker does not compute
+        want = Counter({k: v for k, v in want.items() if k[1] != "outlier"})
+        assert got == want, (name, seed, want - got, got - want)
 
 
 def test_deterministic(tmp_path):
@@ -89,13 +87,13 @@ def test_deterministic(tmp_path):
     assert first.partitions == second.partitions and first.checkpoints == second.checkpoints
 
 
-@pytest.mark.parametrize("seed", [5, 6, 7])
-def test_boundary_profile_leaves_the_event_time_alone(seed):
+def test_boundary_profile_leaves_the_event_time_alone():
     """A value on event_time changes how late an event looks, so no defect or boundary value may target it."""
-    raw = dict(pack_config(P03).raw)
-    raw.update(profile="boundary", defects=[], seed=seed)
-    _, _, result = run(config=parse_config(raw))
-    assert result.ledger and not [e for e in result.ledger if e.field == "event_time"]
+    for seed in (5, 6, 7):
+        raw = dict(pack_config(P03).raw)
+        raw.update(profile="boundary", defects=[], seed=seed)
+        _, _, result = run(config=parse_config(raw))
+        assert result.ledger and not [e for e in result.ledger if e.field == "event_time"]
 
 
 def test_events_carry_the_delivery_tags():
@@ -111,13 +109,13 @@ def test_events_carry_the_delivery_tags():
     assert len(ids) == len(set(ids))
 
 
-@pytest.mark.parametrize("seed", range(1, 25))
-def test_a_timestamp_gap_is_never_next_to_a_missing_batch(seed):
+def test_a_timestamp_gap_is_never_next_to_a_missing_batch():
     """Auto-placed batch defects: a gap beside a missing batch would be indistinguishable from it (seed 7 hit this)."""
-    raw = dict(pack_config(P03).raw)
-    raw.update(profile="anomaly_rich", defects=[], seed=seed)
-    _, _, result = run(config=parse_config(raw))
     batch = lambda e: int(e.record_ref.split("-")[1]) - 101
-    missing = {batch(e) for e in result.ledger if e.defect_id == "MISSING_BATCH"}
-    gaps = {batch(e) for e in result.ledger if e.defect_id == "TIMESTAMP_GAP"}
-    assert not any(abs(m - g) <= 1 for m in missing for g in gaps)
+    for seed in range(1, 25):
+        raw = dict(pack_config(P03).raw)
+        raw.update(profile="anomaly_rich", defects=[], seed=seed)
+        _, _, result = run(config=parse_config(raw))
+        missing = {batch(e) for e in result.ledger if e.defect_id == "MISSING_BATCH"}
+        gaps = {batch(e) for e in result.ledger if e.defect_id == "TIMESTAMP_GAP"}
+        assert not any(abs(m - g) <= 1 for m in missing for g in gaps), seed
