@@ -49,6 +49,9 @@ def test_every_defect_is_planted_with_its_check_and_status():
             assert result.batches[0]["expected_status"] == status and len(result.batches[0]["items"]) == 26
         else:
             assert [c["expected_status"] for c in result.cases if c["case_class"] == "invalid"] == [status], defect_id
+    full = make_api_plan(SCHEMA, base_config("api"))
+    assert full.shortfalls == []
+    assert {e.defect_id for e in full.ledger} >= {d for d, *_ in CASES} | {"RESPONSE_CONTRACT_BREAK"}
 
 
 def test_written_pack_passes_the_validator(tmp_path):
@@ -68,13 +71,6 @@ def test_response_contract_break_both_variants(tmp_path):
         assert summary["status"] == "PASS" and summary["missed_defects"] == 0
 
 
-def test_requests_carry_what_the_defect_changed(tmp_path):
-    out, _ = pack(tmp_path, config_with("WRONG_CONTENT_TYPE", CASES[3][1]))
-    lines = [json.loads(l) for l in (out / "output" / "data" / "requests.jsonl").read_text(encoding="utf-8").splitlines()]
-    types = [l["request"]["headers"]["Content-Type"] for l in lines]
-    assert types.count("text/plain") == 1 and types.count("application/json") == len(types) - 1
-
-
 def test_malformed_body_is_text_that_is_not_json(tmp_path):
     out, _ = pack(tmp_path, config_with("MALFORMED_JSON", CASES[2][1]))
     lines = [json.loads(l) for l in (out / "output" / "data" / "requests.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -82,9 +78,6 @@ def test_malformed_body_is_text_that_is_not_json(tmp_path):
     assert len(bodies) == 1
     with pytest.raises(ValueError):
         json.loads(bodies[0])
-
-
-def test_every_malformed_variant_is_really_broken():
     from synthforge.runner.modes import malform
 
     for variant in ("trailing_comma", "truncated", "single_quotes", "unquoted_key"):
@@ -118,6 +111,8 @@ def test_validator_misses_a_defect_that_was_repaired(tmp_path):
     cfg = config_with("WRONG_CONTENT_TYPE", CASES[3][1])
     out, _ = pack(tmp_path, cfg)
     path = out / "output" / "data" / "requests.jsonl"
+    types = [json.loads(l)["request"]["headers"]["Content-Type"] for l in path.read_text(encoding="utf-8").splitlines()]
+    assert types.count("text/plain") == 1 and types.count("application/json") == len(types) - 1
     path.write_text(path.read_text(encoding="utf-8").replace("text/plain", "application/json"), encoding="utf-8")
     summary = validate(out, SCHEMA, cfg, write=False)["summary"]
     assert summary["status"] == "FAIL" and summary["missed_defects"] == 1
@@ -144,10 +139,3 @@ def test_api_only_defects_are_refused_in_dataset_mode():
     cfg["defects"] = [{"id": "D01", "defect_id": "MALFORMED_JSON", "target": {"entity": "members"}, "count": 1}]
     plan = make_plan(schema, cfg)
     assert plan.ledger == [] and "API mode" in plan.report["shortfalls"][0]["reason"]
-
-
-def test_full_sample_config_passes():
-    cfg = base_config("api")
-    result = make_api_plan(SCHEMA, cfg)
-    assert result.shortfalls == []
-    assert {e.defect_id for e in result.ledger} >= {d for d, *_ in CASES} | {"RESPONSE_CONTRACT_BREAK"}

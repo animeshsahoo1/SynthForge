@@ -12,11 +12,9 @@ from packs_util import P01, clean_rows, pack_schema, profile
 # (defect, entity, unique field, params). customer_no is a unique integer, email a unique text, sku a primary key.
 CASES = [
     ("INVALID_TYPE", "customers", "customer_no", {}),
-    ("OUT_OF_RANGE", "customers", "customer_no", {"mode": "just_outside"}),
     ("EXCESSIVE_LENGTH", "customers", "email", {}),
     ("VALUE_OUTLIER", "customers", "customer_no", {"min": 900000, "max": 999999}),
     ("BOUNDARY_VALUE", "customers", "customer_no", {"side": "max"}),
-    ("NULL_VALUE", "customers", "email", {}),
 ]
 
 

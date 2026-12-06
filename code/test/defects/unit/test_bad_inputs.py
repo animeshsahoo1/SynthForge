@@ -48,9 +48,8 @@ def test_every_style_is_placed_once_there_is_room():
     assert short  # 30 rows cannot hold every style on every field, and that is said
 
 
-@pytest.mark.parametrize("setting", ["all", "within_budget"])
-def test_only_the_planned_checks_fail(setting):
-    for seed in (1, 4):
+def test_only_the_planned_checks_fail():
+    for setting, seed in [("all", 1), ("within_budget", 4)]:
         schema, result = run(bad_inputs=setting, seed=seed)
         want = Counter((e.entity, int(e.record_position) - 1, e.expected_check) for e in result.ledger
                        if e.expected_check != "none")
@@ -84,11 +83,12 @@ def test_ledger_notes_name_the_style_and_reruns_are_identical():
 
 def test_near_miss():
     for style, value, expected in [("wrong_case", "STUDENT", "Student"), ("wrong_case", "S1", "s1"),
-                                   ("padded", "VEGAN", " VEGAN "), ("wrong_case", "42", None)]:
+                                   ("padded", "VEGAN", " VEGAN ")]:
         assert near_miss(value, [value], style) == expected, (style, value)
 
 
 def test_multibyte_counts_characters():
+    assert near_miss("42", ["42"], "wrong_case") is None
     schema = pack_schema(P05)
     for length in (1, 13, 500):
         text = multibyte(length)

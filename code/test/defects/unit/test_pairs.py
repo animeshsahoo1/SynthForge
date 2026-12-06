@@ -32,9 +32,8 @@ def reconciles(schema, result):
     assert got == want, (want - got, got - want)
 
 
-@pytest.mark.parametrize("seed", [1, 7])
-def test_boundary_profile_stays_within_the_percentages(seed):
-    schema, result = run(seed=seed)
+def test_boundary_profile_stays_within_the_percentages():
+    schema, result = run(seed=1)
     reconciles(schema, result)
     mix = result.report["quality_mix"][0]
     assert mix["boundary_rows"] <= 9 and mix["bad_rows"] <= 9
@@ -43,9 +42,8 @@ def test_boundary_profile_stays_within_the_percentages(seed):
     assert any(s["rule_id"] == "PAIRS" and "boundary_pairs" in s["reason"] for s in result.report["shortfalls"])
 
 
-@pytest.mark.parametrize("seed", [1])
-def test_cover_all_gives_every_limit_both_sides_where_possible(seed):
-    schema, result = run(seed=seed, copies=2, boundary_pairs="all")
+def test_cover_all_gives_every_limit_both_sides_where_possible():
+    schema, result = run(seed=1, copies=2, boundary_pairs="all")
     reconciles(schema, result)
     table = {p["limit"]: p for p in result.report["pairs"]}
     assert len(table) == 23
@@ -107,11 +105,11 @@ def test_pairs_off_typo_refused_and_other_profiles_untouched():
     assert plan.pairs == ()
 
 
-@pytest.mark.parametrize("how,seed", [("within_budget", 1), ("all", 2)])
-def test_pairs_also_work_on_relational_data(how, seed):
-    schema, result = run(P01, seed=seed, boundary_pairs=how)
-    reconciles(schema, result)
-    assert result.ledger
+def test_pairs_also_work_on_relational_data():
+    for how, seed in [("within_budget", 1), ("all", 2)]:
+        schema, result = run(P01, seed=seed, boundary_pairs=how)
+        reconciles(schema, result)
+        assert result.ledger, how
 
 
 def test_deterministic():

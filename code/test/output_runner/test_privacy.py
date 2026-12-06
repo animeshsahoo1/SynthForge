@@ -122,19 +122,22 @@ def test_checksum_helpers():
     assert iban_ok(IBAN) and not iban_ok("XX" + IBAN[2:]) and not iban_ok(IBAN + "1")
 
 
-@pytest.mark.parametrize("value,what", [
+CASES = [
     ("BQXPK4821M", "PAN"),
     (pretty(AADHAAR), "Aadhaar"),
     ("+91 98201 47365", "mobile"),
     (GSTIN, "GSTIN"),
     (IBAN, "IBAN"),
     ("ravi.k@okaxis", "UPI"),
-])
-def test_indian_identifiers_blocked(value, what):
-    r = check_upload(schema_with(value), "s.json")
-    msgs = [i.message for i in r.issues if i.severity == "block"]
-    assert not r.ok and any(what in m for m in msgs), r.issues
-    assert all(value not in m for m in msgs)                         # value never echoed back
+]
+
+
+def test_indian_identifiers_blocked():
+    for value, what in CASES:
+        r = check_upload(schema_with(value), "s.json")
+        msgs = [i.message for i in r.issues if i.severity == "block"]
+        assert not r.ok and any(what in m for m in msgs), (what, r.issues)
+        assert all(value not in m for m in msgs), what                         # value never echoed back
 
 
 def test_plain_aadhaar_needs_the_word_on_its_line():

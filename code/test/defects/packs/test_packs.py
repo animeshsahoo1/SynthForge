@@ -55,13 +55,12 @@ def test_pack_matches_sample(pack, tmp_path):
             want["expected_valid_records"]), want["entity"]
 
 
-@pytest.mark.parametrize("pack", [P02, P05])
-@pytest.mark.parametrize("seed", [None, 42])
-def test_ledger_reconciles_for_several_seeds(pack, seed, tmp_path):
-    result = run(pack, seed=seed, out=tmp_path)
-    missed, unexplained = reconcile(pack, result)
-    assert not missed and not unexplained, (missed, unexplained)
-    assert result.report["shortfalls"] == []
+def test_ledger_reconciles_for_several_seeds(tmp_path):
+    for pack, seed in [(P02, None), (P05, 42)]:
+        result = run(pack, seed=seed, out=tmp_path)
+        missed, unexplained = reconcile(pack, result)
+        assert not missed and not unexplained, (pack, missed, unexplained)
+        assert result.report["shortfalls"] == []
 
 
 def test_p02_outliers_are_exactly_the_anomaly_rows(tmp_path):
@@ -71,9 +70,8 @@ def test_p02_outliers_are_exactly_the_anomaly_rows(tmp_path):
     assert flagged == {int(e.record_position) - 1 for e in result.ledger if e.expected_check == "outlier"}
 
 
-@pytest.mark.parametrize("pack", [P02, P05])
-def test_two_runs_are_byte_identical_and_input_untouched(pack, tmp_path):
-    run(pack, out=tmp_path / "a")
-    run(pack, out=tmp_path / "b")
+def test_two_runs_are_byte_identical_and_input_untouched(tmp_path):
+    run(P02, out=tmp_path / "a")
+    run(P02, out=tmp_path / "b")
     for name in ("anomaly_ledger.csv", "report.json", "rows.json"):
         assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes()

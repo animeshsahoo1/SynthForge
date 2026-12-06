@@ -129,7 +129,7 @@ def test_zero_per_day_gives_empty_entity_and_seed_changes_rows():
     assert a != b
 
 
-@pytest.mark.parametrize("ps,msg", [
+CASES = [
     ({"field": "at", "start": "2026-01-01", "end": "2026-01-02", "per_day": 1}, "entity.field"),
     ({"field": "t.at", "start": "2026-02-01", "end": "2026-01-01", "per_day": 1}, "after end"),
     ({"field": "t.at", "per_day": 1}, "ISO dates"),
@@ -137,10 +137,13 @@ def test_zero_per_day_gives_empty_entity_and_seed_changes_rows():
     ({"field": "t.at", "start": "2026-01-01", "end": "2026-01-02", "per_day": {"min": 5, "max": 2}}, "per_day"),
     ({"field": "t.amount", "start": "2026-01-01", "end": "2026-01-02", "per_day": 1}, "date or timestamp"),
     ({"field": "zz.at", "start": "2026-01-01", "end": "2026-01-02", "per_day": 1}, "no such entity"),
-])
-def test_bad_period_settings_are_refused(ps, msg):
-    with pytest.raises(ConfigError, match=msg):
-        list(generate(EVENTS, config({}, period_seeding=ps), "t"))
+]
+
+
+def test_bad_period_settings_are_refused():
+    for ps, msg in CASES:
+        with pytest.raises(ConfigError, match=msg):
+            list(generate(EVENTS, config({}, period_seeding=ps), "t"))
 
 
 def test_period_entity_with_volume_is_refused():

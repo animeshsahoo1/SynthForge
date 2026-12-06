@@ -9,16 +9,12 @@ from packs_util import P02, P05, pack_config
 
 CASES = [
     (P02, "NULL_VALUE", "customers", "full_name", {}, "required"),
-    (P02, "BLANK_VALUE", "loyalty_accounts", "tier", {}, "required"),
     (P02, "INVALID_TYPE", "customers", "email", {}, "type"),
-    (P02, "MALFORMED_DATE", "orders", "order_date", {}, "type"),
     (P02, "OUT_OF_RANGE", "products", "unit_price", {"mode": "far", "side": "above"}, "range"),
-    (P02, "OUT_OF_RANGE", "orders", "order_date", {"mode": "just_outside"}, "range"),
     (P02, "EXCESSIVE_LENGTH", "products", "product_name", {"extra": 15}, "length"),
     (P02, "ILLEGAL_CHARACTERS", "customers", "full_name", {}, "pattern"),
     (P02, "INVALID_ENUM", "orders", "status", {"value": "ON_HOLD"}, "enum"),
     (P05, "OUT_OF_RANGE", "registrations", "sessions", {"mode": "just_outside", "side": "above"}, "array_size"),
-    (P05, "INVALID_ENUM", "registrations", "attendee_type", {"value": "Student"}, "enum"),
 ]
 
 

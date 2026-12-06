@@ -147,26 +147,29 @@ def test_pipeline_without_drift_schema_still_reports_drift(pack):
     assert len(drift) == 80
 
 
-@pytest.mark.parametrize("content", [None, "", "{broken", "[1]\n", "{}\n"])
-def test_pipeline_broken_log_fails_cleanly(pack, content):
+def test_pipeline_broken_log_fails_cleanly(pack):
     arguments = pack("P03")
     log = arguments[0] / "data" / "_checkpoints.jsonl"
-    if content is None:
-        log.unlink()
-    else:
-        log.write_text(content)
-    report = validate(*arguments, write=False)
-    json.dumps(report)
-    assert report["summary"]["status"] == "FAIL"
+    original = log.read_bytes()
+    for content in [None, "", "{broken", "[1]\n", "{}\n"]:
+        if content is None:
+            log.unlink()
+        else:
+            log.write_text(content)
+        report = validate(*arguments, write=False)
+        json.dumps(report)
+        assert report["summary"]["status"] == "FAIL", repr(content)
+        log.write_bytes(original)
 
 
-@pytest.mark.parametrize("junk", [None, "x", 10 ** 30, []])
-def test_pipeline_junk_values_never_crash(pack, junk):
+def test_pipeline_junk_values_never_crash(pack):
     arguments = pack("P03")
     path = arguments[0] / "data" / HOUR0
-    rows = [json.loads(line) for line in path.read_text().splitlines()]
-    for index, row in enumerate(rows):
-        keys = list(row)
-        row[keys[index % len(keys)]] = junk
-    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    json.dumps(validate(*arguments, write=False))
+    original = path.read_text()
+    for junk in [None, "x", 10 ** 30, []]:
+        rows = [json.loads(line) for line in original.splitlines()]
+        for index, row in enumerate(rows):
+            keys = list(row)
+            row[keys[index % len(keys)]] = junk
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        json.dumps(validate(*arguments, write=False))

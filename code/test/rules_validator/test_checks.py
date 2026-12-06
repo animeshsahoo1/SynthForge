@@ -87,7 +87,7 @@ def field_check(field, value):
     return [check for _, check, _ in out]
 
 
-@pytest.mark.parametrize("field, value, expected", [
+CASES = [
     ({"type": "string", "required": True}, None, ["required"]),
     ({"type": "category", "enum": ["A"]}, "B", ["enum"]),
     ({"type": "string", "min_length": 2}, "a", ["length"]),
@@ -100,9 +100,12 @@ def field_check(field, value):
     ({"type": "decimal", "max": 999.99}, "1000.00", ["range"]),
     ({"type": "date", "min": "2026-01-01"}, "2025-12-31", ["range"]),
     ({"type": "timestamp", "max": "2026-01-01T00:00:00Z"}, "2026-01-01T00:00:01Z", ["range"]),
-])
-def test_check_value(field, value, expected):
-    assert field_check(field, value) == expected
+]
+
+
+def test_check_value():
+    for field, value, expected in CASES:
+        assert field_check(field, value) == expected, (field, value)
 
 
 # validate_records

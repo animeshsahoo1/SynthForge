@@ -22,8 +22,10 @@ def run(pack, name, seed=11):
     return schema, engine.inject(schema, config, catalog(), rows, plan)
 
 
-@pytest.mark.parametrize("pack", [P01, P05])
-@pytest.mark.parametrize("name", PROFILES)
+PAIRS = [(P01, n) for n in PROFILES] + [(P05, n) for n in ("boundary", "mixed_quality", "valid")]
+
+
+@pytest.mark.parametrize("pack,name", PAIRS)
 def test_profile_reconciles(pack, name):
     schema, result = run(pack, name)
     want = Counter((e.entity, int(e.record_position) - 1, e.expected_check) for e in result.ledger

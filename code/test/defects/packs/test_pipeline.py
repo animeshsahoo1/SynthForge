@@ -96,7 +96,7 @@ def test_boundary_profile_leaves_the_event_time_alone():
         assert result.ledger and not [e for e in result.ledger if e.field == "event_time"]
 
 
-def test_events_carry_the_delivery_tags():
+def test_events_carry_the_delivery_tags():  # (kept separate)
     """Every delivered event has _batch (its batch index), _position (its line in the partition file) and an _row_id equal
     to the ledger's file:line, unique across the stream. Nothing of the generator's tags is left."""
     _, _, result = run()
