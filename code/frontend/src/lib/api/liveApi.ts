@@ -8,7 +8,7 @@ import { ApiError } from './errors';
 import { apiConfig } from './config';
 import { CanonicalSchemaZ, CatalogZ, ProfileZ, QualityReportZ } from '../types';
 import { MODES } from './fixtureApi';
-import type { CleanPreview, ConfigImportResult, ConfigSummary, ConfigVersionInfo, DefectPreview, FileContent, ImportResult, RerunResult, RunComparison, RunHandle, RunResults, RunStatus, SaveConfigResult, SavedConfig, SynthForgeApi } from './contract';
+import type { CleanPreview, ConfigImportResult, ConfigSummary, ConfigVersionInfo, DefectPreview, FileContent, ImportResult, DbLoadResult, DbTestResult, DeliveryStatus, RerunResult, RunComparison, RunHandle, RunResults, RunStatus, SaveConfigResult, SavedConfig, SynthForgeApi } from './contract';
 
 /** One place for every endpoint path. */
 export const routes = {
@@ -30,6 +30,12 @@ export const routes = {
   configImport: () => '/configs/import',
   rerun: (id: string) => `/runs/${encodeURIComponent(id)}/rerun`,
   compare: (a: string, b: string) => `/runs/${encodeURIComponent(a)}/compare/${encodeURIComponent(b)}`,
+  dbTest: () => '/db/test',
+  load: (id: string) => `/runs/${encodeURIComponent(id)}/load`,
+  deliverTest: () => '/deliver/test',
+  deliver: (id: string) => `/runs/${encodeURIComponent(id)}/deliver`,
+  delivery: (id: string) => `/deliveries/${encodeURIComponent(id)}`,
+  deliveryCancel: (id: string) => `/deliveries/${encodeURIComponent(id)}/cancel`,
   runFile: (id: string, file: string) => `/runs/${encodeURIComponent(id)}/files/${encodeURIComponent(file)}`,
 } as const;
 
@@ -106,6 +112,12 @@ export const liveApi: SynthForgeApi = {
   importConfig: (text) => json<ConfigImportResult>('POST', routes.configImport(), { text }),
   rerun: (h, seed) => json<RerunResult>('POST', routes.rerun(h.runId), seed ? { seed } : {}),
   compareRuns: (a, b) => json<RunComparison>('GET', routes.compare(a, b)),
+  testDatabase: (target) => json<DbTestResult>('POST', routes.dbTest(), { target }),
+  loadRun: (h, target) => json<DbLoadResult>('POST', routes.load(h.runId), { target }),
+  testDelivery: (target) => json<{ ok: boolean; message: string }>('POST', routes.deliverTest(), { target }),
+  startDelivery: (h, target) => json<{ deliveryId: string }>('POST', routes.deliver(h.runId), { target }),
+  getDelivery: (id) => json<DeliveryStatus>('GET', routes.delivery(id)),
+  cancelDelivery: async (id) => { await json('POST', routes.deliveryCancel(id), {}); },
   getFile: async (h, _mode, fileId): Promise<FileContent> => {
     const res = await request('GET', routes.runFile(h.runId, fileId));
     const type = res.headers.get('content-type') ?? '';

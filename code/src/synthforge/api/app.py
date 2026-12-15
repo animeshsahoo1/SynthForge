@@ -26,6 +26,7 @@ from .report import ui_report
 from .jobs import Jobs
 from .paths import data_dir
 from .results import file_table, mime, output_dir, read_ledger, results
+from . import dbload, deliver
 from .samples import MODES, SampleMissing, base_config, sample_schema
 from .scenario import build_config, catalog, main_entity, profiles, scenario_from_config, volumes
 
@@ -143,6 +144,7 @@ def _run_guard(fn, *args):
 def create_app(store_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="SynthForge", version="1.0.0")
     jobs = Jobs()
+    deliveries = deliver.Deliveries()
     store = ConfigStore(store_dir or STORE_DIR)
     api = APIRouter(prefix="/api")
 
@@ -253,6 +255,54 @@ def create_app(store_dir: Path | None = None) -> FastAPI:
     def _ui_report(job, report):
         manifest = json.loads((output_dir(job) / "manifest.json").read_text(encoding="utf-8"))
         return ui_report(report, job.config, job.schema, read_ledger(job), manifest)
+
+    # -- load into a database (step 9) --------------------------------------------------------------
+    @api.post("/db/test")
+    def db_test(body: dict):
+        try:
+            return dbload.test_connection(body.get("target") or {})
+        except dbload.LoadError as exc:
+            raise ApiProblem(400, "database", str(exc))
+
+    @api.post("/runs/{run_id}/load")
+    def run_load(run_id: str, body: dict):
+        job = _finished(run_id)
+        try:
+            return dbload.load_run(body.get("target") or {}, job.id, output_dir(job), job.schema)
+        except dbload.LoadError as exc:
+            raise ApiProblem(400, "database", str(exc))
+
+    # -- deliver (step 9, pipeline and API modes) -------------------------------------------------
+    @api.post("/deliver/test")
+    def deliver_test(body: dict):
+        try:
+            return deliver.test_target(body.get("target") or {})
+        except deliver.DeliveryError as exc:
+            raise ApiProblem(400, "delivery", str(exc))
+
+    @api.post("/runs/{run_id}/deliver")
+    def run_deliver(run_id: str, body: dict):
+        job = _finished(run_id)
+        try:
+            d = deliver.start(deliveries, body.get("target") or {}, job.mode, job.id, output_dir(job), job.schema)
+        except deliver.DeliveryError as exc:
+            raise ApiProblem(400, "delivery", str(exc))
+        return {"deliveryId": d.id}
+
+    def _delivery(delivery_id: str):
+        d = deliveries.get(delivery_id)
+        if d is None:
+            raise ApiProblem(404, "delivery-not-found", f"No delivery {delivery_id!r}.")
+        return d
+
+    @api.get("/deliveries/{delivery_id}")
+    def delivery_status(delivery_id: str):
+        return _delivery(delivery_id).status()
+
+    @api.post("/deliveries/{delivery_id}/cancel")
+    def delivery_cancel(delivery_id: str):
+        _delivery(delivery_id).cancel.set()
+        return {}
 
     @api.get("/runs/{run_id}")
     def run_results(run_id: str):

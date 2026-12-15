@@ -9,6 +9,8 @@ const base = (size = 16): SVGProps<SVGSVGElement> => ({
 const mk = (d: React.ReactNode) => ({ size, ...rest }: P) => <svg {...base(size)} {...rest}>{d}</svg>;
 
 export const IconCheck = mk(<path d="M20 6 9 17l-5-5" />);
+export const IconSearch = mk(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>);
+export const IconBook = mk(<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" /><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" /><path d="M8 7h8M8 11h6" /></>);
 export const IconX = mk(<path d="M18 6 6 18M6 6l12 12" />);
 export const IconAlert = mk(<><path d="M12 3 2 21h20L12 3Z" /><path d="M12 10v5M12 18h.01" /></>);
 export const IconInfo = mk(<><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" /></>);
@@ -43,6 +45,19 @@ export function ClassGlyph({ cls, size = 12, title }: { cls: RecordClass; size?:
   return (
     <svg width={size} height={size} viewBox="0 0 12 12" fill={color} role="img" aria-label={label} style={{ flex: 'none' }}>
       <title>{label}</title>{shape}
+    </svg>
+  );
+}
+
+/** Brand mark: three ledger sheets with the answer key on top (same idea as the 3D object on Start). */
+export function LogoMark({ size = 28, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden focusable={false} className={className} style={{ flex: 'none' }}>
+      <rect width="32" height="32" rx="8" fill="var(--primary)" />
+      <path d="M7 22.5 16 26l9-3.5-9-3.5-9 3.5Z" fill="var(--primary-ink)" opacity=".38" />
+      <path d="M7 18 16 21.5l9-3.5-9-3.5L7 18Z" fill="var(--primary-ink)" opacity=".66" />
+      <path d="M7 13.5 16 17l9-3.5L16 10l-9 3.5Z" fill="var(--brand)" />
+      <path d="m12.6 13.4 2.2 1.3 4.6-3" fill="none" stroke="var(--primary-ink)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

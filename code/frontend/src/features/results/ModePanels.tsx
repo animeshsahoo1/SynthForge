@@ -22,7 +22,7 @@ export function LedgerPanel({ ledger }: { ledger: LedgerRow[] }) {
         <table className="w-full min-w-[44rem] table-fixed text-left text-[13px] leading-5">
           <colgroup><col className="w-24" /><col className="w-20" /><col className="w-40" /><col /><col /><col className="w-40" /></colgroup>
           <caption className="sr-only">Anomaly ledger</caption>
-          <thead className="sticky top-0 bg-surface text-xs uppercase text-muted"><tr><th className="py-1.5 pr-3 font-medium">Class</th><th className="pr-3 font-medium">Ledger</th><th className="pr-3 font-medium">Defect</th><th className="pr-3 font-medium">Where</th><th className="pr-3 font-medium">Original → injected</th><th className="font-medium">Expected check</th></tr></thead>
+          <thead className="sticky top-0 bg-surface text-xs text-muted"><tr><th className="py-1.5 pr-3 font-medium">Class</th><th className="pr-3 font-medium">Ledger</th><th className="pr-3 font-medium">Defect</th><th className="pr-3 font-medium">Where</th><th className="pr-3 font-medium">Original → injected</th><th className="font-medium">Expected check</th></tr></thead>
           <tbody>{rows.map((l) => (
             <tr key={l.ledger_id} className="border-t border-line/60 align-top">
               <td className="py-1.5 pr-3"><span className="inline-flex items-center gap-1" style={{ color: CLASSES[cls(l.case_class)].colorVar }}><ClassGlyph cls={cls(l.case_class)} size={11} />{CLASSES[cls(l.case_class)].label}</span></td>
@@ -57,7 +57,7 @@ export function BoundaryPairs({ ledger }: { ledger: LedgerRow[] }) {
       <p className="mb-2 text-xs text-muted">Each limit is tested from both sides. Just inside must pass, just outside must fail.</p>
       <table className="w-full min-w-[34rem] text-left text-sm">
         <caption className="sr-only">Boundary pairs per field</caption>
-        <thead className="border-b border-line text-xs uppercase text-muted"><tr><th className="py-1.5 pr-3">Field</th><th className="pr-3"><span className="inline-flex items-center gap-1" style={{ color: CLASSES.boundary_valid.colorVar }}><ClassGlyph cls="boundary_valid" size={11} />Just inside (must pass)</span></th><th><span className="inline-flex items-center gap-1" style={{ color: CLASSES.bad.colorVar }}><ClassGlyph cls="bad" size={11} />Just outside (must fail)</span></th></tr></thead>
+        <thead className="border-b border-line text-xs text-muted"><tr><th className="py-1.5 pr-3">Field</th><th className="pr-3"><span className="inline-flex items-center gap-1" style={{ color: CLASSES.boundary_valid.colorVar }}><ClassGlyph cls="boundary_valid" size={11} />Just inside (must pass)</span></th><th><span className="inline-flex items-center gap-1" style={{ color: CLASSES.bad.colorVar }}><ClassGlyph cls="bad" size={11} />Just outside (must fail)</span></th></tr></thead>
         <tbody>{pairs.map(([k, v]) => (
           <tr key={k} className="border-b border-line/60 align-top"><td className="py-1.5 pr-3 font-mono text-xs">{k}</td>
             <td className="pr-3 font-mono text-xs">{v.inside.map((l) => l.injected_value).join(', ') || '—'}</td>

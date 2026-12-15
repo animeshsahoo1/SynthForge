@@ -45,10 +45,10 @@ export function DataTable({ table, filter = 'all', caption }: DataTableProps) {
   const from = rows.length ? page * PAGE + 1 : 0;
   return (
     <div>
-      <div className="max-h-[32rem] overflow-auto rounded-md border border-line">
+      <div className="max-h-[24rem] overflow-auto rounded-lg border border-line">
         <table className="w-full min-w-max border-collapse text-left text-[13px]">
           <caption className="sr-only">{caption ?? `${table.entity} records`}</caption>
-          <thead className="sticky top-0 z-10 bg-surface-2 text-xs uppercase text-muted">
+          <thead className="sticky top-0 z-10 bg-surface-2 text-xs text-muted">
             <tr>
               <th scope="col" className="px-2 py-2">#</th>
               {table.columns.map((c) => <th scope="col" key={c} className="whitespace-nowrap px-2 py-2 font-medium">{c}</th>)}

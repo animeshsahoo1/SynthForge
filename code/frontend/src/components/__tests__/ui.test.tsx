@@ -84,10 +84,10 @@ describe('Stepper', () => {
   it('lists all eight steps, marks current, locks future steps', () => {
     render(<Stepper current="scenario" status={status('scenario')} onNavigate={() => {}} blockedReason={{ generate: 'Finish the scenario' }} />);
     const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(8);
+    expect(items).toHaveLength(9);
     expect(screen.getByRole('button', { name: /Scenario/ })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('button', { name: /Generate/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Step 4 of 8: Scenario')).toBeInTheDocument();
+    expect(screen.getByText('Step 4 of 9: Scenario')).toBeInTheDocument();
   });
   it('navigates to available steps but not blocked ones', async () => {
     const nav = vi.fn();

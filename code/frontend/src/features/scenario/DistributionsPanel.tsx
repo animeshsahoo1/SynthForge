@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRowCap } from '@/components/useRowCap';
 import { PanelCard } from '@/app/StepFrame';
 import { Badge, Button, Dialog, Input, Select } from '@/components/ui';
 import { IconPlus, IconTrash } from '@/components/icons';
@@ -7,27 +8,31 @@ import { DIST_LABEL, describeDistribution, distributionProblem, freshRule, isNum
 import type { CanonicalSchema } from '@/lib/types';
 
 const num = (v: string): number | undefined => (v.trim() === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
+const VISIBLE = 5;
 const show = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 
 /** Per-field value distributions (requirement 5): uniform, normal, weighted, sequential and skewed. */
 export function DistributionsPanel({ schema, value, onChange }: { schema: CanonicalSchema; value: DistributionRule[]; onChange: (v: DistributionRule[]) => void }) {
   const [editing, setEditing] = useState<{ replace?: string; rule: DistributionRule } | null>(null);
+  const rows = useRowCap(value.length, VISIBLE);
   const free = targets(schema).filter((t) => kindsFor(t.field).length > 0 && !value.some((d) => resolveKey(schema, d.key)?.key === t.key));
   const add = () => { const t = free[0]; if (t) setEditing({ rule: freshRule(t, kindsFor(t.field)[0]!) }); };
   return (
-    <PanelCard title="Distributions" aside={<Button size="sm" onClick={add} disabled={free.length === 0} title={free.length ? undefined : 'Every field that can take a distribution has one'}><IconPlus /> Add distribution</Button>}>
+    <PanelCard title={`Distributions${value.length ? ` (${value.length})` : ''}`} aside={<Button size="sm" onClick={add} disabled={free.length === 0} title={free.length ? undefined : 'Every field that can take a distribution has one'}><IconPlus /> Add distribution</Button>}>
       {value.length === 0 ? (
         <p className="text-sm text-muted">No distributions: every field is spread evenly over its own range. Add one to shape a field, for example most orders in one status, or amounts around an average.</p>
       ) : (
-        <ul className="space-y-1.5 text-sm">
+        <>
+        <div ref={rows.box} style={rows.boxProps.style} className={rows.boxProps.className}>
+        <ul className="divide-y divide-line border-y border-line text-[13px]">
           {value.map((d) => {
             const problem = distributionProblem(d, schema);
             return (
-              <li key={d.key} className="flex flex-wrap items-start gap-2">
-                <span className="font-mono">{d.key}</span>
-                <Badge>{d.type}</Badge>
-                <span className="min-w-0 flex-1 text-muted">{describeDistribution(d)}{problem && <span role="alert" className="ml-1 text-bad">▲ {problem}</span>}</span>
-                <span className="whitespace-nowrap">
+              <li key={d.key} data-row className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,15rem)_6.5rem_minmax(0,1fr)_auto]">
+                <span className="truncate font-mono text-[12.5px]" title={d.key}>{d.key}</span>
+                <span><Badge>{d.type}</Badge></span>
+                <span className="col-span-2 min-w-0 text-muted sm:col-span-1 sm:truncate" title={describeDistribution(d)}>{describeDistribution(d)}{problem && <span role="alert" className="ml-1 text-bad">▲ {problem}</span>}</span>
+                <span className="col-start-2 row-start-1 flex justify-end whitespace-nowrap sm:col-start-auto sm:row-start-auto">
                   {d.type !== 'optional_parent' && <Button size="sm" variant="ghost" aria-label={`Edit distribution ${d.key}`} onClick={() => setEditing({ replace: d.key, rule: d })}>Edit</Button>}
                   <Button size="sm" variant="ghost" aria-label={`Remove distribution ${d.key}`} onClick={() => onChange(value.filter((x) => x.key !== d.key))}><IconTrash /></Button>
                 </span>
@@ -35,6 +40,9 @@ export function DistributionsPanel({ schema, value, onChange }: { schema: Canoni
             );
           })}
         </ul>
+        </div>
+        {rows.capped && <p className="mt-2 text-right text-xs font-medium text-muted">Showing {VISIBLE} of {value.length} · scroll for more</p>}
+        </>
       )}
       {editing && (
         <DistributionEditor key={editing.replace ?? 'new'} schema={schema} initial={editing.rule} isNew={!editing.replace}

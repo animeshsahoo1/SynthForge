@@ -215,6 +215,37 @@ export interface RunComparison {
   files: { path: string; a: string | null; b: string | null; same: boolean }[];
 }
 
+/** Where step 9 loads the tables. The password is sent for one request and never stored. */
+export type DbTarget =
+  | { kind: 'postgres'; url?: string; host?: string; port?: number; database?: string; user?: string; password?: string; sslmode?: string }
+  | { kind: 'sqlite'; path: string };
+export interface DbTestResult { ok: boolean; server: string; database: string; user?: string; canCreateSchema?: boolean; message?: string | null }
+export interface DbLoadTable { entity: string; rows: number; loaded: number; refused: number; reasons: string[] }
+export interface DbLoadResult {
+  kind: 'postgres' | 'sqlite'; runId: string; database: string; schema: string | null; tables: DbLoadTable[];
+  refused: number; notes: string[]; query: string | null; elapsedMs: number;
+}
+
+/** Step 9 for pipeline and API runs: where the run is delivered. Secrets are sent for one request and never stored. */
+export type DeliveryTarget =
+  | { kind: 'folder'; path: string }
+  | { kind: 's3'; bucket: string; prefix?: string; endpoint?: string; region?: string; accessKey?: string; secretKey?: string }
+  | { kind: 'kafka'; bootstrap: string; topic: string; checkpointsTopic?: string; delayMs?: number; security?: string; mechanism?: string; username?: string; password?: string }
+  | { kind: 'http'; baseUrl: string; headers?: { name: string; value: string }[]; timeoutMs?: number; includeBatch?: boolean; verifyTls?: boolean };
+export type ReplayVerdict = 'pass' | 'accepted-bad' | 'rejected-good' | 'server-error' | 'other-status' | 'no-answer';
+export interface ReplayCase {
+  caseId: string; class: string; method: string; path: string; expected: number; actual: number | null; verdict: ReplayVerdict;
+  ms: number; expectedErrors: string; rules: string; response: string; error: string | null;
+}
+export type DeliveryResult =
+  | { kind: 'folder' | 's3'; location: string; files: number; bytes: number }
+  | { kind: 'kafka'; location: string; topic: string; checkpointsTopic: string | null; messages: number; batches: { ingestDate: string; hour: number; events: number }[]; gaps: string[] }
+  | { kind: 'http'; location: string; cases: ReplayCase[]; counts: Partial<Record<ReplayVerdict, number>>; passed: number; total: number };
+export interface DeliveryStatus {
+  deliveryId: string; kind: DeliveryTarget['kind']; runId: string; state: 'running' | 'succeeded' | 'failed' | 'cancelled';
+  done: number; total: number; message: string | null; elapsedMs: number; result: DeliveryResult | null;
+}
+
 export interface SynthForgeApi {
   readonly source: DataSource;
   listModes(): Promise<ModeInfo[]>;
@@ -241,4 +272,10 @@ export interface SynthForgeApi {
   importConfig(text: string): Promise<ConfigImportResult>;
   rerun(handle: RunHandle, seed?: string): Promise<RerunResult>;
   compareRuns(a: string, b: string): Promise<RunComparison>;
+  testDatabase(target: DbTarget): Promise<DbTestResult>;
+  loadRun(handle: RunHandle, target: DbTarget): Promise<DbLoadResult>;
+  testDelivery(target: DeliveryTarget): Promise<{ ok: boolean; message: string }>;
+  startDelivery(handle: RunHandle, target: DeliveryTarget): Promise<{ deliveryId: string }>;
+  getDelivery(id: string): Promise<DeliveryStatus>;
+  cancelDelivery(id: string): Promise<void>;
 }

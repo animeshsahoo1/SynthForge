@@ -25,12 +25,12 @@ export function Designer({ schema, issues, onChange }: Props) {
         <h2 className="font-semibold">Schema designer</h2>
         <Button size="sm" onClick={() => { const s = addEntity(schema); onChange(s); setActive(s.entities[s.entities.length - 1]!.name); }}><IconPlus /> Add entity</Button>
       </div>
-      <div role="tablist" aria-label="Entities" className="flex gap-1 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="Entities" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-surface-3/80 p-1">
         {schema.entities.map((e) => {
           const bad = issues.some((i) => i.entity === e.name);
           return (
             <button key={e.name} role="tab" aria-selected={e.name === entity.name} onClick={() => setActive(e.name)}
-              className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${e.name === entity.name ? 'border-brand' : 'border-transparent text-muted hover:text-ink'}`}>
+              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 ${e.name === entity.name ? 'bg-surface text-ink shadow-sf-sm' : 'text-muted hover:text-ink'}`}>
               {e.name}{bad && <span className="ml-1 text-bad" aria-label="has errors">▲</span>}
             </button>
           );
@@ -46,7 +46,7 @@ export function Designer({ schema, issues, onChange }: Props) {
         <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
           <colgroup><col className="w-14" /><col className="w-[30%]" /><col className="w-24" /><col className="w-16" /><col /><col className="w-28" /></colgroup>
           <caption className="sr-only">Fields of {entity.name}</caption>
-          <thead className="border-b border-line text-xs uppercase text-muted"><tr><th className="px-2 py-2 font-medium">Key</th><th className="px-2 font-medium">Name</th><th className="px-2 font-medium">Type</th><th className="px-2 font-medium">Req.</th><th className="px-2 font-medium">Constraints</th><th className="px-2"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead className="border-b border-line text-xs text-muted"><tr><th className="px-2 py-2 font-medium">Key</th><th className="px-2 font-medium">Name</th><th className="px-2 font-medium">Type</th><th className="px-2 font-medium">Req.</th><th className="px-2 font-medium">Constraints</th><th className="px-2"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {entity.fields.map((f, i) => {
               const errs = errFor(f.name);

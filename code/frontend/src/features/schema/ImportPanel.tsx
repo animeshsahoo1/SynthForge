@@ -81,10 +81,10 @@ export function ImportPanel({ mode, onSchema }: { mode: ModeId; onSchema: (s: Ca
       <div
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files); }}
-        className={`grid place-items-center rounded-lg border-2 border-dashed px-4 py-6 text-center ${drag ? 'border-primary bg-surface-2' : 'border-line'}`}
+        className={`grid place-items-center rounded-xl border border-dashed px-4 py-7 text-center transition-colors duration-150 ${drag ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface-2/50'}`}
       >
-        <IconUpload size={22} />
-        <p className="mt-1 text-sm">Drop a file here or</p>
+        <span className="grid size-10 place-items-center rounded-xl bg-surface text-muted shadow-sf-sm"><IconUpload size={18} /></span>
+        <p className="mt-3 text-sm">Drop a file here or</p>
         <Button className="mt-2" size="sm" loading={imp.isPending} onClick={() => input.current?.click()}>Choose file</Button>
         <input ref={input} type="file" accept={fmt.accept} className="sr-only" aria-label="Schema file" tabIndex={-1} onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
         <p className="mt-2 text-xs text-muted">{fmt.label} · up to 1 MB</p>

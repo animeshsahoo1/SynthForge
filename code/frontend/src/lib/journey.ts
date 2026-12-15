@@ -1,7 +1,7 @@
-/** The mandatory eight-step journey. Order, paths and feedback edges are fixed by the team. */
+/** The journey: eight steps fixed by the team, plus step 9 (Load) to put the generated tables into a database. */
 export type StepId =
   | 'start' | 'schema' | 'clean-preview' | 'scenario'
-  | 'defect-preview' | 'generate' | 'results' | 'validate';
+  | 'defect-preview' | 'generate' | 'results' | 'validate' | 'load';
 
 export interface Step {
   id: StepId;
@@ -20,6 +20,7 @@ export const STEPS: readonly Step[] = [
   { id: 'generate', n: 6, label: 'Generate', path: '/generate', summary: 'Generation progress' },
   { id: 'results', n: 7, label: 'Results', path: '/results', summary: 'Data, metrics, downloads' },
   { id: 'validate', n: 8, label: 'Validate', path: '/validate', summary: 'Quality report and validation' },
+  { id: 'load', n: 9, label: 'Deliver', path: '/deliver', summary: 'Send the data where it is used' },
 ] as const;
 
 export interface FeedbackEdge { from: StepId; to: StepId; label: string }

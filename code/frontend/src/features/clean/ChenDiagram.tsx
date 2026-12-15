@@ -55,7 +55,7 @@ export function ChenDiagram({ schema, counts }: { schema: CanonicalSchema; count
       </div>
       <div
         ref={box} data-testid="chen-viewport"
-        className="relative h-[28rem] touch-none overflow-hidden rounded-md border border-line bg-surface-2/40"
+        className="relative h-[22rem] touch-none overflow-hidden rounded-md border border-line bg-surface-2/40"
         onPointerDown={(e) => { if ((e.target as Element).closest('[data-entity]')) { drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; return; } (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; }}
         onPointerMove={(e) => { const d = drag.current; if (!d || !(e.buttons & 1)) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true; if (d.moved) setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy })); }}
         onPointerUp={() => { setTimeout(() => { drag.current = null; }); }}

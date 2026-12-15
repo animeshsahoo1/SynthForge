@@ -16,6 +16,8 @@ export interface Draft {
   runDone: boolean;
   /** the saved configuration this draft was opened from or last saved as (null: never saved) */
   config?: { id: string; name: string; version: number } | null;
+  /** step 9: where this run's tables were last loaded (schema or file); only counts for the same run */
+  loaded?: { runId: string; where: string } | null;
 }
 
 export const EMPTY_DRAFT: Draft = { mode: null, schema: null, schemaSource: null, scenario: null, cleanConfirmed: false, defectsConfirmed: false, run: null, runDone: false, config: null };
@@ -33,6 +35,7 @@ export type DraftAction =
   | { type: 'runDone'; value: boolean }
   | { type: 'loadConfig'; config: SavedConfig }
   | { type: 'setConfigRef'; config: Draft['config'] }
+  | { type: 'setLoaded'; loaded: Draft['loaded'] }
   | { type: 'reset' };
 
 export function draftReducer(d: Draft, a: DraftAction): Draft {
@@ -55,6 +58,7 @@ export function draftReducer(d: Draft, a: DraftAction): Draft {
     case 'loadConfig': // a saved configuration brings its own schema and scenario: start at the Scenario step
       return { ...EMPTY_DRAFT, mode: a.config.mode, schema: a.config.schema, schemaSource: { kind: 'upload', name: a.config.name }, scenario: a.config.scenario, cleanConfirmed: true, config: { id: a.config.id, name: a.config.name, version: a.config.version } };
     case 'setConfigRef': return { ...d, config: a.config };
+    case 'setLoaded': return { ...d, loaded: a.loaded };
     case 'reset': return EMPTY_DRAFT;
   }
 }
@@ -73,6 +77,7 @@ export function stepCheck(id: StepId, d: Draft): StepCheck {
     case 'generate': if (!d.run) r.push('Start the generation.'); else if (!d.runDone) r.push('Generation has not finished.'); break;
     case 'results': if (!d.runDone) r.push('No completed run yet.'); break;
     case 'validate': if (!d.runDone) r.push('No completed run yet.'); break;
+    case 'load': if (!d.loaded || d.loaded.runId !== d.run?.runId) r.push('Nothing loaded yet (optional).'); break;
   }
   return { ok: r.length === 0, reasons: r };
 }

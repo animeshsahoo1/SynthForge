@@ -24,7 +24,7 @@ await page.goto(`${BASE}#/start`);
 await step('stepper: eight steps with markers, current step has aria-current', async () => {
   await page.getByRole('radio', { name: /Relational ETL/ }).click(T);
   const li = page.getByRole('navigation', { name: 'Journey progress' }).locator('li');
-  if ((await li.count()) !== 8) throw new Error('not 8 steps');
+  if ((await li.count()) !== 9) throw new Error('not 9 steps');
   await page.getByRole('navigation', { name: 'Journey progress' }).locator('[aria-current=step]').waitFor(T);
   await page.screenshot({ path: join(SHOTS, 'focused-stepper.png'), clip: { x: 0, y: 0, width: 1280, height: 200 } });
 });

@@ -53,9 +53,9 @@ export function SchemaPage() {
               <Designer schema={schema} issues={issues} onChange={(s) => dispatch({ type: 'patchSchema', schema: s })} />
               <RelationshipsPanel schema={schema} onChange={(s) => dispatch({ type: 'patchSchema', schema: s })} />
               <RulesPanel schema={schema} onChange={(s) => dispatch({ type: 'patchSchema', schema: s })} />
-              <details className="rounded-lg border border-line bg-surface p-3">
-                <summary className="cursor-pointer font-medium">Canonical JSON (read-only mirror)</summary>
-                <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto rounded bg-surface-2 p-3 font-mono text-xs">{json}</pre>
+              <details className="sf-card px-5 py-4">
+                <summary className="cursor-pointer text-[15px] font-semibold tracking-tight">Canonical JSON (read-only mirror)</summary>
+                <pre tabIndex={0} className="mt-3 max-h-80 overflow-auto rounded-lg bg-surface-2 p-4 font-mono text-xs leading-relaxed">{json}</pre>
               </details>
             </>
           )}

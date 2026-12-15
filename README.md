@@ -12,6 +12,8 @@ Our core innovation is **synthetic test data with an answer key**.
 
 - [Problem](#problem)
 - [Solution](#solution)
+- [Deliver: where the data goes](#deliver-where-the-data-goes)
+- [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [How to run](#how-to-run)
 - [Inputs: schemas and configs](#inputs-schemas-and-configs)
@@ -72,21 +74,19 @@ The frontend supports four testing environments, mapped to three internal backen
 
 ### Key Features
 
-- Schema import and interactive schema design.
-- Interactive Chen-notation Entity Relationship diagrams.
-- Expandable entity attributes and relationship cardinalities.
-- Configurable generation volumes and deterministic seeds.
-- Generation profiles and entity-level quality overrides.
-- Mode-aware defect selection.
-- Shared defect catalog containing organizer-defined and additional API-specific defects.
-- Clean and defective data previews.
+- Schema import (canonical JSON, SQL DDL) and an interactive schema designer.
+- Interactive Chen-notation Entity Relationship diagrams with expandable attributes and cardinalities.
+- Configurable volumes, deterministic seeds, value distributions and date windows.
+- Generation profiles plus per-entity quality overrides, with a live budget that shows exactly how many deliberate rows each table gets.
+- Mode-aware defect rules, and a searchable defect catalog drawer to browse the shared catalog and add any defect that fits the schema.
+- Clean and defective data previews; defect previews show every row ("All rows") or only the planted ones.
 - Configurable business rules and relational constraints.
-- Anomaly ledger for defect traceability.
-- Multi-format output generation.
-- Downloadable ZIP test packs.
-- Independent validation and quality reporting.
-- Responsive frontend with light and dark themes.
-- Configurable frontend API integration.
+- Anomaly ledger (the answer key) for defect traceability.
+- Multi-format output and downloadable ZIP test packs with a SHA-256 manifest.
+- Independent validation with precision, recall, a planted-coverage figure and per-entity reconciliation.
+- **Step 9, Deliver:** load tables into PostgreSQL or SQLite, drop pipeline batches into a folder or S3 bucket, replay them to Kafka, or replay API requests against your own API and see which bad requests it accepts.
+- Saved, versioned configurations and reproducible reruns with checksum comparison.
+- Responsive, accessible frontend with light and dark themes.
 
 ### Additional Backend Capabilities
 
@@ -106,8 +106,11 @@ The frontend supports four testing environments, mapped to three internal backen
 4. **Scenario:** Configure generation volume, seed, profiles, quality distributions and defect rules.
 5. **Defect Preview:** Review selected defects and highlighted anomalous values.
 6. **Generate:** Execute the generation scenario and monitor progress.
-7. **Results:** Review generated datasets and download the output pack.
+7. **Results:** Review generated datasets, the answer-key ledger and the manifest, and download files or the whole pack.
 8. **Validate:** Compare expected defects against detected findings and inspect the quality report.
+9. **Deliver (optional):** Send the run where it is used: a database, a landing zone, a Kafka topic or your API. See [Deliver: where the data goes](#deliver-where-the-data-goes).
+
+Back-edges let you fix earlier choices without losing work: Clean Preview → Schema, Defect Preview → Scenario and Validate → Scenario.
 
 ### Core Innovation — Closed-Loop Validation
 
@@ -127,6 +130,64 @@ The reconciliation process identifies:
 A successful reconciliation requires zero missed defects and zero unexplained findings.
 
 This approach enables transparent, reproducible and measurable testing.
+
+## Deliver: where the data goes
+
+A test pack is only useful once it reaches the system under test. Step 9 sends a finished run to the place its user would actually use it, and the options depend on the mode, because each mode serves a different tester:
+
+| Mode | Who uses it | Destinations |
+|---|---|---|
+| Relational ETL | Data engineers testing ETL jobs and data-quality checks | **PostgreSQL** (new schema per load) or a new **SQLite** file |
+| Web Forms | QA testing form validation and its backing store | **PostgreSQL** or **SQLite**, as above |
+| Pipeline Events | Engineers testing ingestion pipelines | **Landing zone** (server folder or S3 / S3-compatible bucket) or **Kafka replay** |
+| API Payloads | QA engineers testing an API | **Replay** every request against your API and report what it got wrong |
+
+Every destination is new or separate, so nothing that already exists is overwritten, and passwords, keys and header values are used for that one request only: never stored, logged or returned.
+
+### Databases (Relational ETL, Web Forms)
+
+- **PostgreSQL**: connect with fields (host, port, database, user, password, SSL mode) or a connection URL, and press *Test connection* first. Each load goes into a brand-new schema, `synthforge_<run id>` (then `_2`, `_3` …), in one transaction, so a failure leaves nothing behind.
+- **SQLite**: a new database file on the server machine; an existing file is never overwritten.
+- The tables, keys and constraints are the same as the downloadable PostgreSQL script. Planted rows that the database itself enforces (duplicate keys, missing required values, over-long text, impossible dates) are refused one by one and kept with the database's reason in `_synthforge_rejected_rows`. Foreign keys are added `NOT VALID`, so orphan rows stay in the tables for your checks to find.
+- Connect any SQL client (for example Beekeeper Studio or DBeaver) and run `SET search_path TO synthforge_<run id>;`.
+
+### Pipeline events
+
+- **Landing zone**: the hourly batches are copied in their `ingest_date=…/hour=…/part-00000.jsonl` layout, with `_checkpoints.jsonl`, into `<folder>/<run id>/` or `s3://<bucket>/<prefix>/<run id>/`. S3 works with AWS or any S3-compatible store (set the endpoint, for example MinIO). Leave the keys empty to use the server's own AWS credentials.
+- **Kafka replay**: batches are published in time order with an optional delay between them (2000 ms plays one hour every 2 seconds). Each message is one event exactly as written, keyed by its id, with headers `synthforge-run`, `ingest-date`, `hour` and `checkpoint-id`. Checkpoint records follow each batch on a separate topic, keyed by stream so they stay in order. SASL (PLAIN, SCRAM) and SSL are supported.
+- The planted pipeline problems arrive as they would in production: the missing hour is never sent, duplicates are sent twice, late events come in a later batch, and the volume spike is visible in the per-hour chart.
+
+### API payloads
+
+- Enter your API's base URL and any headers it needs (for example `Authorization`). Every generated request, including the two batch requests, is sent exactly as generated, deliberately malformed JSON included. Redirects are not followed.
+- The report compares the status your API returned with the expected status from the answer key (`expected_validation_outcomes.csv`) for every case: **pass**, **bad request accepted**, **good request refused**, **server error**, **different status** or **no answer**, with the planted problem for each case and what your API answered.
+
+### Endpoints
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/db/test` | Check a PostgreSQL connection or SQLite path |
+| `POST /api/runs/{id}/load` | Load a finished run into PostgreSQL or SQLite |
+| `POST /api/deliver/test` | Check a folder, bucket, Kafka cluster or API |
+| `POST /api/runs/{id}/deliver` | Start a delivery (folder, S3, Kafka, HTTP replay); returns `deliveryId` |
+| `GET /api/deliveries/{id}` | Progress and result of a delivery |
+| `POST /api/deliveries/{id}/cancel` | Stop a running delivery |
+
+Implementation: [`dbload.py`](./code/src/synthforge/api/dbload.py) and [`deliver.py`](./code/src/synthforge/api/deliver.py). Local services to try them against: [Optional local targets for step 9](#7-optional-local-targets-for-step-9-deliver).
+
+## Screenshots
+
+A full Relational ETL walkthrough is recorded in [showcase/synthforge-etl-walkthrough.mp4](./showcase/synthforge-etl-walkthrough.mp4).
+
+| | |
+|---|---|
+| ![Start: choose a mode](./showcase/01-start-choose-mode.png) **1 Start:** choose the kind of test data. | ![Schema designer](./showcase/02-schema-designer.png) **2 Schema:** import or design the schema. |
+| ![New relationship](./showcase/03-schema-new-relationship.png) Adding a relationship. | ![New rule](./showcase/04-schema-new-rule.png) Adding a business rule. |
+| ![Clean preview](./showcase/05-clean-preview.png) **3 Clean Preview:** valid sample records. | ![ER diagram](./showcase/06-clean-er-diagram.png) Interactive Chen-notation ER diagram. |
+| ![Scenario](./showcase/07-scenario.png) **4 Scenario:** profile, volumes, distributions, defect rules, budget. | ![Defect preview](./showcase/08-defect-preview.png) **5 Defect Preview:** planted defects marked where they land. |
+| ![Generate](./showcase/09-generate-running.png) **6 Generate:** live progress by stage. | ![Results](./showcase/10-results.png) **7 Results:** data, answer key, downloads. |
+| ![Validate](./showcase/11-validate.png) **8 Validate:** verdict, planted coverage, precision and recall. | ![Deliver to PostgreSQL](./showcase/12-deliver-postgres.png) **9 Deliver:** connect to PostgreSQL. |
+| ![Loaded into SQLite](./showcase/13-deliver-sqlite-loaded.png) Loaded: rows per table and the rows the database refused. | |
 
 ## Architecture
 
@@ -201,6 +262,10 @@ flowchart TD
     FS -->|Stored ledger| RC
     QR --> FS
     FS --> API
+
+    API --> DLV["Delivery (step 9)"]
+    FS -->|Run files| DLV
+    DLV --> EXT[("User systems: PostgreSQL / SQLite, folder / S3, Kafka, the user's API")]
 ```
 
 ### Module Responsibilities
@@ -212,25 +277,26 @@ flowchart TD
 | Module 3 — Output and Runner | Execution modes, streaming writers, privacy gate, manifests, checksums and ZIP packaging. |
 | Module 4 — Rules and Validator | Business-rule enforcement, independent validation, reconciliation and quality reporting. |
 | Module 5 — Frontend and Application | Interactive UI, schema designer, scenario builder, previews, API integration, results and application packaging. |
+| Service layer (`code/src/synthforge/api/`) | FastAPI endpoints, background runs with progress and cancel, previews, results, saved configurations, and step 9 delivery (`dbload.py`, `deliver.py`). |
 
 ### Frontend Architecture
 
-The frontend is implemented using React 18, TypeScript, Vite and Tailwind CSS.
+The frontend is implemented using React 18, TypeScript, Vite 8, Tailwind CSS 4 and TanStack Query.
 
 Its responsibilities include:
 
-- Guided eight-step workflow.
-- Reusable UI components.
+- Guided nine-step workflow with a persistent journey timeline, step gating that says what is missing, and back-edges that keep your work.
 - Interactive Chen-notation ER diagrams.
-- Schema and scenario configuration.
+- Schema and scenario configuration: profiles, per-entity overrides, distributions, defect rules and a searchable defect catalog drawer.
 - Mode-aware defect compatibility.
-- Responsive tables and data previews.
-- Generation progress visualization.
-- Results and quality-report presentation.
-- Configurable API adapter.
-- Temporary organizer sample-data support for isolated frontend testing.
+- Responsive tables and data previews with highlighted planted values.
+- Generation progress, results, quality-report and reconciliation presentation.
+- Step 9 delivery panels per mode, with live progress and cancel.
+- A single API adapter (`src/lib/api/`) that talks to the backend; a fixture adapter with the organizer sample packs is kept for offline unit tests.
 
-Fixture mode is explicitly distinguished from live backend output. Fixture previews must not be interpreted as independently generated or validated results.
+**Layout and design.** A dark journey rail on the left (the nine steps as a vertical timeline, the mode and the controls) becomes a top bar on narrow screens. Each step has a compact header and a sticky Back / Continue bar. Light and dark themes; one violet accent marks where you are, and the four record-class colours (valid ●, bad ▲, anomaly ◆, boundary ■) are used only for meaning, always with a glyph. Long lists show their first rows and scroll (defect rules, distributions, downloads). Fonts (Instrument Serif, Geist, Geist Mono) are bundled, so the UI makes no network calls except to `/api`.
+
+**Data mode.** `npm run dev` runs in live mode against the backend (set in `code/frontend/.env.development`). Fixture mode (`VITE_API_MODE=fixture`) uses bundled organizer samples, is labelled on every screen, and must not be read as generated or validated output.
 
 Frontend documentation is available in [code/frontend/HANDOVER.md](./code/frontend/HANDOVER.md).
 
@@ -410,9 +476,64 @@ Open:
 
 http://localhost:5173/#/start
 
-For live API integration and fixture-mode configuration, refer to [Frontend Handover Documentation](./code/frontend/HANDOVER.md).
+`npm run dev` runs in **live mode**: it calls the backend through a proxy from `/api` to `http://localhost:8080`, so start the backend (step 5) first; without it, screens show "Cannot reach the server". To work on the UI without a backend, use the bundled organizer samples instead:
 
-### 7. Run backend tests
+```bash
+VITE_API_MODE=fixture npm run dev
+```
+
+The backend serves its own built copy of the UI at http://localhost:8080 (from `code/src/synthforge/api/static/`). After changing the UI, rebuild that copy in live mode:
+
+```bash
+cd code/frontend
+VITE_API_MODE=live npx vite build --outDir ../src/synthforge/api/static --emptyOutDir
+```
+
+More detail: [Frontend README](./code/frontend/README.md) and [Frontend Handover Documentation](./code/frontend/HANDOVER.md).
+
+### 7. Optional: local targets for step 9 (Deliver)
+
+Step 9 needs something to deliver to. These containers listen on `127.0.0.1` only and use uncommon host ports, so they do not clash with services you already run; change the left-hand port if it is taken. Pick your own passwords.
+
+PostgreSQL (Relational ETL and Web Forms):
+
+```bash
+docker run -d --name synthforge-postgres --restart unless-stopped \
+  -e POSTGRES_USER=synthforge -e POSTGRES_PASSWORD=<choose-a-password> -e POSTGRES_DB=synthforge \
+  -p 127.0.0.1:55433:5432 -v synthforge-pgdata:/var/lib/postgresql/data postgres:16-alpine
+```
+
+In step 9 (or Beekeeper Studio, DBeaver, psql): host `localhost`, port `55433`, database `synthforge`, user `synthforge`, or the URL `postgresql://synthforge:<password>@localhost:55433/synthforge`.
+
+Kafka (Pipeline Events):
+
+```bash
+docker run -d --rm --name synthforge-kafka -p 127.0.0.1:59092:9092 \
+  -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller \
+  -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 \
+  -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:59092 \
+  -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+  -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+  -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+  apache/kafka-native:3.9.0
+```
+
+In step 9: bootstrap servers `127.0.0.1:59092`. The advertised listener must match the host port, or clients cannot reconnect after the first request.
+
+S3-compatible bucket (Pipeline Events):
+
+```bash
+docker run -d --rm --name synthforge-minio -p 127.0.0.1:59000:9000 \
+  -e MINIO_ROOT_USER=synthforge -e MINIO_ROOT_PASSWORD=<choose-a-password> minio/minio server /data
+```
+
+Create a bucket (for example with the MinIO console or `aws s3 mb`), then in step 9: endpoint `http://127.0.0.1:59000`, region `us-east-1`, and the user and password above as access and secret key.
+
+API Payloads: point the replay at your API's base URL, for example `http://localhost:8000`.
+
+Stop a container with `docker stop <name>`; `docker rm -f synthforge-postgres && docker volume rm synthforge-pgdata` removes the database and its data.
+
+### 8. Run backend tests
 
 From the repository root, with the Python environment and module path configured:
 
@@ -420,7 +541,7 @@ From the repository root, with the Python environment and module path configured
 python -m pytest -q code/test
 ```
 
-### 8. Run frontend tests
+### 9. Run frontend tests
 
 ```bash
 cd code/frontend
@@ -429,13 +550,13 @@ npx tsc --noEmit
 npm run build
 ```
 
-### 9. Run pre-flight validation
+### 10. Run pre-flight validation
 
 ```bash
 python -m synthforge.planner.preflight samples/configs/form_workshop_signup.json
 ```
 
-### 10. Generate a sample test pack
+### 11. Generate a sample test pack
 
 ```bash
 python scripts/make_pack.py samples/configs/form_workshop_signup.json --out out
@@ -447,7 +568,7 @@ Generate the organizer sample packs:
 python scripts/make_pack.py --out out
 ```
 
-### 11. Run evaluation
+### 12. Run evaluation
 
 ```bash
 python scripts/evaluate.py
@@ -455,7 +576,7 @@ python scripts/evaluate.py
 
 The evaluation report is available in [docs/EVALUATION.md](./docs/EVALUATION.md).
 
-### 12. Additional command-line tools
+### 13. Additional command-line tools
 
 | Command | Purpose |
 |---|---|
@@ -466,7 +587,7 @@ The evaluation report is available in [docs/EVALUATION.md](./docs/EVALUATION.md)
 
 The configuration store additionally supports list, versions, show, clone, diff, export, import and rerun operations.
 
-### 13. Submission self-check
+### 14. Submission self-check
 
 Navigate to:
 
@@ -757,22 +878,19 @@ Refer to:
 
 ### Frontend Testing
 
-The latest reported frontend testing results are:
+Last full frontend test run (15 December 2026, after the UI redesign and before step 9 was added):
 
 | Test | Result |
 |---|---|
-| Unit and component tests | 162/162 passed |
-| Test files | 20/20 passed |
-| Playwright end-to-end regression steps | 194/194 passed |
-| Focused browser checks | 8/8 passed |
-| TypeScript compilation | Passed |
-| Production build | Passed |
-| Four generation modes | Tested |
-| Eight additional API defect options | Available in tested API schema |
-| Horizontal overflow | None reported in tested workflow |
-| Browser console errors | None reported in tested workflow |
+| Unit and component tests (Vitest, 27 files) | 251/251 passed |
+| Real-browser regression (`npm run e2e`, all four modes, 360 / 768 / 1440 px, theme) | 94/94 steps passed |
+| Focused browser checks (`npm run e2e:focused`) | 8/8 passed |
+| TypeScript compilation and production build | Passed |
+| Browser console errors and page-level horizontal overflow | None |
 
-These frontend results were obtained using built-in sample data. They establish frontend behavior and regression coverage, not independent verification of live backend generation or defect-detection accuracy.
+These suites use the built-in sample data, so they establish UI behaviour, not live generation or detection accuracy. Step 9 changed the journey from eight to nine steps; the three assertions that counted steps were updated, but the suites have not been re-run since.
+
+Step 9 was verified by hand in a real browser against the live backend: PostgreSQL 16 (load into a new schema, refused rows recorded with their reasons), SQLite, a server folder, an S3-compatible server, a Kafka 3.9 broker (messages, keys, headers and checkpoints read back), and HTTP replay against a mock API.
 
 ### Quality Metrics
 
@@ -818,11 +936,14 @@ Operational time savings should be measured against an equivalent manual test-da
 - `MISSING_FIELD` cannot be represented directly in fixed-column formats such as CSV or XLSX. JSON or JSONL should be used for missing-field scenarios.
 - Pipeline mode writes JSONL output.
 - Parquet generation is not implemented in the supplied backend documentation.
-- API mode generates payloads and expected responses; it does not invoke a live external API.
+- API mode generates payloads and expected responses. Calling a real API is optional (step 9 replay) and only reports status codes; it does not compare response bodies with the response contract yet.
+- Step 9 database loading uses PostgreSQL's strict types, so planted type, length and key defects are refused by the database (and recorded in `_synthforge_rejected_rows`) rather than stored; SQLite keeps most of them. Database loading is available for Relational ETL and Web Forms, landing zone and Kafka for Pipeline Events, and replay for API Payloads.
+- Kafka keeps order only within a partition: events (keyed by id) are spread across partitions, checkpoints (keyed by stream) stay in order.
+- Deliveries run on the backend, so folder and SQLite paths are paths on the server machine, and every host the backend connects to must be reachable from it.
 - Derived-sum rules require appropriate parent-child volume configuration.
 - Cyclic business rules may not be simultaneously satisfiable.
 - Statistical outlier checks may flag otherwise clean records when thresholds are overly restrictive.
-- Fixture-mode frontend results are not equivalent to live backend generation or validation.
+- Fixture-mode frontend results are not equivalent to live backend generation or validation; step 9 is not available in fixture mode.
 - Final integrated-system testing is required to confirm API compatibility and end-to-end behavior.
 - Defect availability must be verified against the final runtime catalog because earlier documentation describes a different catalog revision.
 
@@ -830,27 +951,27 @@ Operational time savings should be measured against an equivalent manual test-da
 
 ### Frontend
 
-- React 18
-- TypeScript
-- Vite
-- Tailwind CSS
-- React Hook Form
-- Zod
-- TanStack Table
-- Recharts
-- Interactive Chen-notation ER diagrams
+- React 18 and TypeScript
+- Vite 8
+- Tailwind CSS 4 (CSS-first design tokens)
+- TanStack Query (server state, polling)
+- React Router (hash router)
+- Zod (response validation)
+- Interactive Chen-notation ER diagrams (dependency-free SVG)
+- Fonts bundled from npm: Instrument Serif, Geist, Geist Mono
 - 21st.dev-inspired UI components
 
 ### Backend
 
 - Python 3.12
-- FastAPI
-- Uvicorn
+- FastAPI and Uvicorn
 - Pydantic v2
 - Faker
 - SQLGlot
 - PyYAML
-- OpenPyXL
+- OpenPyXL and PyArrow
+- HTTPX (API replay)
+- Step 9 drivers: psycopg 3 (PostgreSQL), boto3 (S3), confluent-kafka (Kafka)
 
 ### Core Processing
 
@@ -868,7 +989,7 @@ Operational time savings should be measured against an equivalent manual test-da
 - File-based artifact storage.
 - Persistent Docker volume.
 - No external application database required.
-- SQLite and PostgreSQL supported as output targets.
+- SQLite and PostgreSQL supported as output formats and as step 9 load targets; S3-compatible storage and Kafka as step 9 delivery targets.
 
 ### Testing
 
@@ -939,11 +1060,18 @@ Refer to [docs/PRIVACY.md](./docs/PRIVACY.md).
 - Offline-compatible testing is supported.
 - The application exposes a health-check endpoint for deployment verification.
 
+### Delivery (step 9)
+
+- Passwords, access keys and header values are sent with one request, used for that delivery only, and never stored in the browser, a saved configuration, the server or the logs. Error messages are scrubbed of them.
+- Deliveries never overwrite: a new schema per PostgreSQL load, a new SQLite file, a new `<run id>` folder or S3 prefix. API replay does not follow redirects.
+- Deliveries run on the backend, which connects to whatever host or writes to whatever path the user enters. That is intended on a developer machine. On a shared or public deployment, restrict the allowed folders, hosts and ports (for example with a network policy), because an open delivery endpoint could be used to reach internal services.
+- Use separate, least-privilege credentials for test targets (a database user that can only create schemas in a test database, a bucket or topic dedicated to test data).
+
 ### Intentional Defects
 
 Generated datasets and SQL scripts may contain deliberately invalid values or broken constraints.
 
-These outputs are intended for controlled testing environments and should not be loaded into production systems.
+These outputs are intended for controlled testing environments. Point step 9 at test databases, buckets, topics and APIs only, never at production systems.
 
 ## Team
 

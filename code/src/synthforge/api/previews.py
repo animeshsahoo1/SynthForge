@@ -39,14 +39,19 @@ def _small(schema: Mapping, config: Mapping) -> tuple[dict, list[str]]:
     return cfg, notes
 
 
+def _has_flags(table: Mapping) -> bool:
+    """A defect preview lists an entity only if something was planted in it; its table still carries the
+    first rows as well as the flagged ones, so the UI can show flagged rows in context ("All rows")."""
+    return any(r["flags"] or r["rowFlags"] for r in table["rows"])
+
 def _dataset(schema, config, defects: bool):
     cfg, notes = _small(schema, config)
     plan = make_plan(schema, cfg)
     tables, found = [], []
     for name in _order(schema):
         rows = plan.rows[name] if defects else plan.clean_rows[name]
-        table, loose = build_table(name, rows, plan.ledger if defects else [], _pk(schema, name), only_flagged=defects)
-        if not defects or table["rows"]:
+        table, loose = build_table(name, rows, plan.ledger if defects else [], _pk(schema, name), only_flagged=False)
+        if not defects or _has_flags(table):
             tables.append(table)
         found += loose
     if defects:
@@ -89,10 +94,10 @@ def _api(schema, config, defects: bool):
         mine = [c for c in cases if c["entity"] == entity]
         rows = [c["body"] if isinstance(c["body"], Mapping) else {"body": str(c["body"])} for c in mine]
         extra = [{"case_id": c["case_id"], "expected_status": str(c.get("expected_status", ""))} for c in mine]
-        table, loose = build_table(entity, rows, ledger if defects else [], ["case_id"], only_flagged=defects, extra=extra)
+        table, loose = build_table(entity, rows, ledger if defects else [], ["case_id"], only_flagged=False, extra=extra)
         for r in table["rows"]:
             r["position"] = r["position"]
-        if not defects or table["rows"]:
+        if not defects or _has_flags(table):
             tables.append(table)
         found += loose
     return tables, found, ledger, [NOTE, "API mode: each invalid request carries exactly one defect and an expected status."]
@@ -111,9 +116,9 @@ def _pipeline(schema, config, defects: bool):
                 continue
             rows.append(event)
             extra.append({"batch": rel.split("/")[-2] if "/" in rel else rel})
-    table, loose = build_table(entity, rows, ledger if defects else [], [key] if key else [], only_flagged=defects,
+    table, loose = build_table(entity, rows, ledger if defects else [], [key] if key else [], only_flagged=False,
                                extra=extra)
-    return [table] if (not defects or table["rows"]) else [], loose, ledger, [
+    return [table] if (not defects or _has_flags(table)) else [], loose, ledger, [
         NOTE, "Pipeline mode: batch-level defects (a missing batch, a volume spike) have no row, so they are listed as findings."]
 
 

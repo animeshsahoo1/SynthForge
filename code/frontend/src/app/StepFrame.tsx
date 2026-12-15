@@ -34,21 +34,29 @@ export function StepFrame({ id, children, proceed, nextLabel, onNext, hideNext, 
       if (next) nav(next.path);
     } finally { setBusy(false); }
   };
+  const num = String(step.n).padStart(2, '0');
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-5">
-      <header className="mb-6">
-        <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-muted">
-          <span className="size-1.5 rounded-full bg-brand" aria-hidden />Step {step.n} of {STEPS.length}
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight" tabIndex={-1} id="step-heading">{step.label}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{step.summary}</p>
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-5 sm:px-8 sm:pt-7 lg:px-10">
+      <header className="relative mb-5 flex items-end justify-between gap-6 border-b border-line pb-4">
+        <div className="min-w-0">
+          <p className="sf-eyebrow">
+            <span className="text-brand">Step {num}</span><span className="text-faint"> / {String(STEPS.length).padStart(2, '0')}</span>
+            <span className="sr-only">Step {step.n} of {STEPS.length}</span>
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h1 className="text-[34px] leading-none sm:text-[40px]" tabIndex={-1} id="step-heading">{step.label}</h1>
+            <p className="text-[15px] text-muted">{step.summary}</p>
+          </div>
+        </div>
+        <span aria-hidden className="sf-display sf-outline-num pointer-events-none -mb-1.5 hidden select-none text-[64px] leading-[0.8] sm:block">{num}</span>
       </header>
-      <div className="space-y-4">{children}</div>
-      <footer className="mt-8 border-t border-line pt-4">
+      <div className="flex-1 space-y-4">{children}</div>
+      <footer className="sf-actionbar relative bottom-0 z-20 -mx-5 mt-6 border-t border-line px-5 py-2.5 sm:sticky sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
         {!check.ok && !hideNext && (
-          <div id="next-reasons" role="status" className="mb-3 rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-[13px] text-warn">
-            <strong>To continue:</strong>
-            <ul className="ml-4 list-disc">{check.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+          <div id="next-reasons" role="status" className="mb-2.5 flex items-start gap-2 text-[13px] text-warn">
+            <span aria-hidden className="mt-[6px] inline-block size-1.5 flex-none rotate-45 bg-warn-fill" />
+            <div><strong className="font-semibold">To continue:</strong>{' '}
+            <ul className="inline">{check.reasons.map((r, i) => <li key={r} className="inline">{i > 0 && <span aria-hidden className="text-faint"> · </span>}{r}</li>)}</ul></div>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
@@ -71,9 +79,9 @@ export function StepFrame({ id, children, proceed, nextLabel, onNext, hideNext, 
 
 export function PanelCard({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <Card>
-      <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-semibold">{title}</h2>{aside}</div>
-      {children}
+    <Card className="p-0">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line px-4 py-2 sm:px-5"><h2 className="text-[14px] font-semibold tracking-tight">{title}</h2>{aside}</div>
+      <div className="p-4 sm:p-5">{children}</div>
     </Card>
   );
 }

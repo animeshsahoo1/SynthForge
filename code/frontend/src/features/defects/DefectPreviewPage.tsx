@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StepFrame, PanelCard } from '@/app/StepFrame';
-import { Badge, Card, Select, Skeleton, Tabs, TabPanel } from '@/components/ui';
+import { Badge, Select, Skeleton, Tabs, TabPanel } from '@/components/ui';
 import { EmptyState, ErrorState } from '@/components/feedback';
 import { ClassGlyph } from '@/components/icons';
 import { ClassLegend, DataTable } from '@/components/DataTable';
@@ -70,22 +70,22 @@ export function DefectPreviewPage() {
       proceed={{ ok: !!data, reasons: q.isError ? ['The defect preview could not be loaded.'] : ['Wait for the defect preview to load.'] }}
       onNext={() => dispatch({ type: 'confirmDefects', value: true })}
     >
-      <Card className="flex flex-wrap items-center gap-3">
-        <p className="min-w-0 flex-1 text-sm">The planted defects, marked where they land. Check that they are what you meant to plant. If not, change the scenario and look again.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 max-w-3xl flex-1 text-[15px] text-muted">The planted defects, marked where they land. Check that they are what you meant to plant. If not, change the scenario and look again.</p>
         {data && <Badge tone={data.source === 'fixture' ? 'warn' : 'info'}>{data.source === 'fixture' ? 'Fixture sample' : 'Live preview'}</Badge>}
-      </Card>
+      </div>
 
       {q.isPending && <div aria-busy="true" className="space-y-2"><Skeleton className="h-16" label="Loading defect preview" /><Skeleton className="h-64" /></div>}
       {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
 
       {data && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Planted counts">
+          <div className="sf-card grid overflow-hidden sm:grid-cols-3" role="group" aria-label="Planted counts">
             {CLS.map((c) => (
-              <Card key={c} className="flex items-center gap-3">
-                <span className="grid size-9 place-items-center rounded-md" style={{ background: CLASSES[c].bgVar, color: CLASSES[c].colorVar }}><ClassGlyph cls={c as RecordClass} size={18} /></span>
-                <div><p className="text-2xl font-semibold tabular-nums">{data.counts[c]}</p><p className="text-xs text-muted">{CLASSES[c].label}: {CLASSES[c].meaning}</p></div>
-              </Card>
+              <div key={c} className="flex items-center gap-3 px-4 py-3 [box-shadow:-1px_0_0_var(--line),0_-1px_0_var(--line)]">
+                <span className="grid size-10 flex-none place-items-center rounded-xl" style={{ background: CLASSES[c].bgVar, color: CLASSES[c].colorVar }}><ClassGlyph cls={c as RecordClass} size={16} /></span>
+                <div className="min-w-0"><p className="sf-display text-[30px] leading-[0.95] tabular-nums">{data.counts[c]}</p><p className="mt-1.5 text-xs text-muted"><span className="font-medium text-ink">{CLASSES[c].label}:</span> {CLASSES[c].meaning}</p></div>
+              </div>
             ))}
           </div>
 
@@ -120,7 +120,7 @@ export function DefectPreviewPage() {
               <div className="max-h-72 overflow-auto">
                 <table className="w-full min-w-[32rem] text-left text-sm">
                   <caption className="sr-only">Findings without a row</caption>
-                  <thead className="sticky top-0 bg-surface text-xs uppercase text-muted"><tr><th className="py-1.5 pr-3">Class</th><th className="pr-3">Defect</th><th className="pr-3">Where</th><th>What happens</th></tr></thead>
+                  <thead className="sticky top-0 bg-surface text-xs text-muted"><tr><th className="py-1.5 pr-3">Class</th><th className="pr-3">Defect</th><th className="pr-3">Where</th><th>What happens</th></tr></thead>
                   <tbody>{findings.map((f) => (
                     <tr key={f.ledgerId} className="border-t border-line/60 align-top">
                       <td className="py-1.5 pr-3"><span className="inline-flex items-center gap-1" style={{ color: CLASSES[f.class].colorVar }}><ClassGlyph cls={f.class} size={12} />{CLASSES[f.class].label}</span></td>

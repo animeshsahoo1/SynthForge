@@ -7,7 +7,8 @@ import { IconCheck } from '@/components/icons';
 import { api, type RunStage } from '@/lib/api';
 import { useDraft } from '@/state/draft';
 
-const tone = (s: RunStage['state']) => ({ pending: 'text-muted', active: 'text-ink font-semibold', done: 'text-ok', failed: 'text-bad font-semibold' }[s]);
+const tone = (s: RunStage['state']) => ({ pending: 'text-faint', active: 'text-ink font-medium', done: 'text-ink', failed: 'text-bad font-medium' }[s]);
+const bar = (s: RunStage['state']) => ({ pending: 'scale-x-0 bg-primary', active: 'scale-x-50 bg-brand', done: 'scale-x-100 bg-primary', failed: 'scale-x-100 bg-bad' }[s]);
 const mark = (s: RunStage['state']) => ({ pending: '○', active: '◐', done: '✓', failed: '✕' }[s]);
 
 export function GeneratePage() {
@@ -37,11 +38,11 @@ export function GeneratePage() {
 
   return (
     <StepFrame id="generate" nextLabel="View results" proceed={{ ok: s?.state === 'succeeded', reasons: !run ? ['Start the generation.'] : running ? ['Generation is still running.'] : s?.state === 'failed' ? ['The run failed. Start it again.'] : s?.state === 'cancelled' ? ['The run was cancelled. Start it again.'] : ['Waiting for the run status.'] }}>
-      <Card className="space-y-3">
+      <Card className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">{run ? `Run ${run.runId}` : 'Ready to generate'}</h2>
-            <p className="text-[13px] text-muted">{total.toLocaleString()} rows across {Object.keys(draft.scenario!.volume).length} entities · seed {draft.scenario!.seed} · {draft.scenario!.formats.join(', ')}</p>
+            <h2 className="sf-display text-[24px] leading-tight">{run ? <>Run <span className="font-mono text-[16px] tracking-tight">{run.runId}</span></> : 'Ready to generate'}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">{total.toLocaleString()} rows across {Object.keys(draft.scenario!.volume).length} entities · seed {draft.scenario!.seed} · {draft.scenario!.formats.join(', ')}</p>
           </div>
           {s?.simulated && <Badge tone="warn">Simulated progress (fixture mode)</Badge>}
           {!running && <Button variant="primary" loading={start.isPending} onClick={() => { dispatch({ type: 'runDone', value: false }); start.mutate(); }}>{run ? 'Run again' : 'Start generation'}</Button>}
@@ -51,17 +52,26 @@ export function GeneratePage() {
         {status.isError && <ErrorState error={status.error} onRetry={() => status.refetch()} />}
         {s && (
           <>
-            <div role="progressbar" aria-label="Generation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-3 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
+            <div className="flex items-end justify-between gap-3">
+              <p aria-hidden className="sf-display text-[56px] leading-[0.85] tabular-nums">{pct}<span className="text-[26px] text-muted">%</span></p>
+              <p aria-hidden className="pb-1 text-right font-mono text-xs text-muted">{s.rowsDone.toLocaleString()} / {s.rowsTotal.toLocaleString()} rows<span className="block">{(s.elapsedMs / 1000).toFixed(1)} s</span></p>
             </div>
-            <p id="run-status" aria-live="polite" role="status" className="text-sm">
+            <div role="progressbar" aria-label="Generation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-surface-3">
+              <div className={`sf-bar h-full w-full rounded-full ${s.state === 'failed' ? 'bg-bad' : s.state === 'succeeded' ? 'bg-ok' : 'bg-brand'} ${running ? 'sf-running' : ''}`} style={{ transform: `scaleX(${pct / 100})` }} />
+            </div>
+            <p id="run-status" aria-live="polite" role="status" className={running ? 'sr-only' : 'text-sm'}>
               {s.state === 'running' && `${pct}% · ${s.rowsDone.toLocaleString()} of ${s.rowsTotal.toLocaleString()} rows · ${(s.elapsedMs / 1000).toFixed(1)} s`}
               {s.state === 'succeeded' && <span className="inline-flex items-center gap-1 text-ok"><IconCheck size={14} /> Finished in {(s.elapsedMs / 1000).toFixed(1)} s.</span>}
               {s.state === 'failed' && <span className="text-bad">Failed: {s.message ?? 'unknown error'}</span>}
               {s.state === 'cancelled' && <span className="text-warn">Cancelled.</span>}
             </p>
-            <ol aria-label="Stages" className="grid gap-1 sm:grid-cols-5">
-              {s.stages.map((st) => <li key={st.id} className={`rounded border border-line px-2 py-1.5 text-sm ${tone(st.state)}`}><span aria-hidden>{mark(st.state)} </span>{st.label}<span className="sr-only"> ({st.state})</span></li>)}
+            <ol aria-label="Stages" className="grid gap-3 sm:grid-cols-5">
+              {s.stages.map((st, i) => (
+                <li key={st.id} className={`text-[13px] ${tone(st.state)}`}>
+                  <span aria-hidden className="block h-[3px] overflow-hidden rounded-full bg-surface-3"><span className={`sf-seg block h-full rounded-full ${bar(st.state)}`} /></span>
+                  <span className="mt-2 flex items-center gap-1.5"><span aria-hidden className="font-mono text-[11px] text-faint">{String(i + 1).padStart(2, '0')}</span><span aria-hidden className={st.state === 'done' ? 'text-ok' : st.state === 'failed' ? 'text-bad' : st.state === 'active' ? 'text-brand' : ''}>{mark(st.state)}</span>{st.label}<span className="sr-only"> ({st.state})</span></span>
+                </li>
+              ))}
             </ol>
           </>
         )}

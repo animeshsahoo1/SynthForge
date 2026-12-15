@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Badge, Button, Card, Checkbox, Dialog, Input, Select } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, Dialog, Select } from '@/components/ui';
 import { IconPlus, IconTrash } from '@/components/icons';
 import type { CanonicalSchema, Relationship } from '@/lib/types';
 import { relationshipProblem } from '@/lib/validation';
 import { nextId, removeRelationship, saveRelationship } from './schemaOps';
 
 const CARDINALITY = [
-  { id: 'one_to_many', label: 'One to many (one parent row, many child rows)' },
-  { id: 'one_to_one', label: 'One to one (at most one child row per parent)' },
+  { id: 'one_to_many', label: '1 → many' },
+  { id: 'one_to_one', label: '1 → 1' },
 ];
 
 /** Keys, cardinality and optional parent between two entities (requirement 4). */
@@ -50,43 +50,56 @@ export function RelationshipsPanel({ schema, onChange }: { schema: CanonicalSche
   );
 }
 
-function KeyPicker({ legend, fields, value, onChange }: { legend: string; fields: string[]; value: string[]; onChange: (v: string[]) => void }) {
+/** Best guess at the keys: the parent's primary key (or its first *_id / id field), and same-named fields in the child. */
+function guessKeys(schema: CanonicalSchema, parent: string, child: string, parentKey?: string[]) {
+  const fieldsOf = (n: string) => schema.entities.find((e) => e.name === n)?.fields.map((f) => f.name) ?? [];
+  const pf = fieldsOf(parent), cf = fieldsOf(child);
+  const pk = parentKey?.length ? parentKey : schema.entities.find((e) => e.name === parent)?.primary_key?.length
+    ? [...schema.entities.find((e) => e.name === parent)!.primary_key!]
+    : [pf.find((f) => f === 'id' || f.endsWith('_id'))].filter((f): f is string => !!f);
+  const ck = pk.every((k) => cf.includes(k)) ? [...pk] : [];
+  return { parent_key: pk, child_key: ck };
+}
+
+/** A key field picker; a composite key shows as one joined option so it survives editing. */
+function KeySelect({ label, fields, value, onChange }: { label: string; fields: string[]; value: string[]; onChange: (v: string[]) => void }) {
+  const joined = value.join(' + ');
   return (
-    <fieldset className="rounded-md border border-line p-2">
-      <legend className="px-1 text-[13px] font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-x-4">
-        {fields.map((f) => (
-          <Checkbox key={f} label={f} checked={value.includes(f)}
-            onChange={(e) => onChange(fields.filter((x) => (x === f ? e.target.checked : value.includes(x))))} />
-        ))}
-      </div>
-    </fieldset>
+    <Select label={label} value={joined} onChange={(e) => onChange(e.target.value ? e.target.value.split(' + ') : [])}>
+      <option value="">Choose a field</option>
+      {value.length > 1 && <option value={joined}>{joined}</option>}
+      {fields.map((f) => <option key={f} value={f}>{f}</option>)}
+    </Select>
   );
 }
 
 function RelationshipEditor({ schema, initial, isNew, onSave, onClose }: { schema: CanonicalSchema; initial: Relationship; isNew: boolean; onSave: (r: Relationship) => void; onClose: () => void }) {
-  const [r, setR] = useState<Relationship>(initial);
+  const [r, setR] = useState<Relationship>(() => (isNew ? { ...initial, ...guessKeys(schema, initial.parent, initial.child) } : initial));
+  const names = schema.entities.map((e) => e.name);
   const namesOf = (entity: string) => schema.entities.find((e) => e.name === entity)?.fields.map((f) => f.name) ?? [];
-  const taken = schema.relationships.filter((x) => x.relationship_id !== initial.relationship_id).some((x) => x.relationship_id === r.relationship_id);
-  const problem = taken ? 'This id is already used.' : relationshipProblem(r, schema);
-  const pickEntity = (side: 'parent' | 'child', name: string) => {
-    const entity = schema.entities.find((e) => e.name === name);
-    setR((x) => ({ ...x, [side]: name, [`${side}_key`]: side === 'parent' ? [...(entity?.primary_key ?? [])] : [] }));
-  };
+  const problem = relationshipProblem(r, schema);
+  const pickEntity = (side: 'parent' | 'child', name: string) => setR((x) => {
+    const next = { ...x, [side]: name };
+    return { ...next, ...guessKeys(schema, next.parent, next.child, side === 'child' ? x.parent_key : undefined) };
+  });
+  const entityOptions = names.map((n) => <option key={n}>{n}</option>);
   return (
     <Dialog wide open onClose={onClose} title={isNew ? 'New relationship' : `Edit relationship ${initial.relationship_id}`}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!!problem} onClick={() => onSave({ ...r, description: r.description || `${r.child} rows belong to a ${r.parent}.` })}>Save relationship</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Input label="Id" value={r.relationship_id} onChange={(e) => setR({ ...r, relationship_id: e.target.value.trim() })} required />
-        <Select label="Cardinality" value={r.cardinality} onChange={(e) => setR({ ...r, cardinality: e.target.value })}>{CARDINALITY.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>
-        <Select label="Parent entity (the one side)" value={r.parent} onChange={(e) => pickEntity('parent', e.target.value)}>{schema.entities.map((e) => <option key={e.name}>{e.name}</option>)}</Select>
-        <Select label="Child entity (holds the foreign key)" value={r.child} onChange={(e) => pickEntity('child', e.target.value)}>{schema.entities.map((e) => <option key={e.name}>{e.name}</option>)}</Select>
-        <KeyPicker legend={`Key in ${r.parent} (usually its primary key)`} fields={namesOf(r.parent)} value={r.parent_key ?? []} onChange={(v) => setR({ ...r, parent_key: v })} />
-        <KeyPicker legend={`Foreign key in ${r.child}`} fields={namesOf(r.child)} value={r.child_key ?? []} onChange={(v) => setR({ ...r, child_key: v })} />
-        <Checkbox className="sm:col-span-2" label="Optional parent" hint="A child may have no parent (its foreign key can be empty)." checked={!!r.optional_parent} onChange={(e) => setR({ ...r, optional_parent: e.target.checked })} />
-        <Input className="sm:col-span-2" label="Description" value={r.description ?? ''} onChange={(e) => setR({ ...r, description: e.target.value })} />
+      <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-[1fr_7.5rem_1fr]">
+        <Select label="Parent" value={r.parent} onChange={(e) => pickEntity('parent', e.target.value)}>{entityOptions}</Select>
+        <Select label="Type" value={r.cardinality} onChange={(e) => setR({ ...r, cardinality: e.target.value })}>
+          {CARDINALITY.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </Select>
+        <Select label="Child" value={r.child} onChange={(e) => pickEntity('child', e.target.value)}>{entityOptions}</Select>
+        <KeySelect label={`${r.parent} key`} fields={namesOf(r.parent)} value={r.parent_key ?? []} onChange={(v) => setR({ ...r, parent_key: v })} />
+        <div className="hidden items-end justify-center pb-2.5 text-muted sm:flex" aria-hidden>=</div>
+        <KeySelect label={`${r.child} key`} fields={namesOf(r.child)} value={r.child_key ?? []} onChange={(v) => setR({ ...r, child_key: v })} />
       </div>
-      {problem && <p role="alert" className="mt-3 rounded-md bg-bad-bg px-3 py-2 text-[13px] text-bad">{problem}</p>}
+      <div className="mt-4 flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <Checkbox label="Parent is optional" checked={!!r.optional_parent} onChange={(e) => setR({ ...r, optional_parent: e.target.checked })} />
+        {problem && <p role="alert" className="text-[13px] text-muted">{problem.charAt(0).toUpperCase() + problem.slice(1)}</p>}
+      </div>
     </Dialog>
   );
 }

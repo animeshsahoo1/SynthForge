@@ -99,10 +99,12 @@ describe('Schema step', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add relationship' }));
     const dlg = await screen.findByRole('dialog', { name: 'New relationship' });
     const save = within(dlg).getByRole('button', { name: 'Save relationship' });
-    expect(save).toBeDisabled();                                                            // no foreign key chosen yet
+    expect(save).toBeEnabled();                                                             // keys guessed: id = id
+    await userEvent.selectOptions(within(dlg).getAllByRole('combobox')[4]!, '');            // clear the child key
+    expect(save).toBeDisabled();
     expect(within(dlg).getByRole('alert')).toHaveTextContent(/key fields/);
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: 'id', checked: false }));
-    await waitFor(() => expect(save).toBeEnabled());                                        // one key each side
+    await userEvent.selectOptions(within(dlg).getAllByRole('combobox')[4]!, 'id');
+    await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
     expect(await screen.findByRole('button', { name: 'Edit relationship REL01' })).toBeInTheDocument();
     expect(screen.getByText(/1 relationships/)).toBeInTheDocument();
@@ -117,12 +119,12 @@ describe('Schema step', () => {
     const before = Number(/(\d+) rules/.exec(document.body.textContent ?? '')![1]);
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     const dlg = await screen.findByRole('dialog', { name: 'New rule' });
-    await userEvent.selectOptions(within(dlg).getByLabelText('Entity the rule applies to'), 'orders');
+    await userEvent.selectOptions(within(dlg).getByLabelText('Entity'), 'orders');
     const save = within(dlg).getByRole('button', { name: 'Save rule' });
     expect(save).toBeDisabled();
-    expect(within(dlg).getByRole('alert')).toHaveTextContent(/choose the left field/);
-    await userEvent.selectOptions(within(dlg).getByLabelText('Left field'), 'shipped_date');
-    await userEvent.selectOptions(within(dlg).getByLabelText('Right field'), 'order_date');
+    expect(within(dlg).getByRole('alert')).toHaveTextContent(/hoose the left field/);
+    await userEvent.selectOptions(within(dlg).getByLabelText('Field'), 'shipped_date');
+    await userEvent.selectOptions(within(dlg).getByLabelText('Than field'), 'order_date');
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
     expect(await screen.findByText('shipped_date is on or after / at least order_date.')).toBeInTheDocument();
@@ -137,7 +139,7 @@ describe('Schema step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     const dlg = await screen.findByRole('dialog', { name: 'New rule' });
     for (const kind of ['derived_product', 'derived_sum', 'conditional_required', 'min_age', 'max_duration_minutes']) {
-      await userEvent.selectOptions(within(dlg).getByLabelText('Kind of rule'), kind);
+      await userEvent.selectOptions(within(dlg).getByLabelText('Rule'), kind);
       expect(within(dlg).getByRole('button', { name: 'Save rule' })).toBeDisabled();
       expect(within(dlg).getByRole('alert')).toBeInTheDocument();
     }

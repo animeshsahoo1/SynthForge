@@ -23,7 +23,7 @@ describe('shell and journey', () => {
     renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Start' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Journey progress' });
-    expect(nav.querySelectorAll('li')).toHaveLength(8);
+    expect(nav.querySelectorAll('li')).toHaveLength(9);
   });
 
   it('labels fixture data and the fictional-data guarantee', async () => {

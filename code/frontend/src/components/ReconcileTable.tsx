@@ -21,7 +21,7 @@ export function ReconcileTable({ rows, title = 'Requested versus injected', note
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <caption className="sr-only">Requested, injected, detected, shortfall, missed and unexplained defect rows per entity</caption>
-          <thead className="border-b border-line text-xs uppercase text-muted">
+          <thead className="border-b border-line text-xs text-muted">
             <tr><th className="py-2 pr-3 font-medium">Entity</th>{['Requested', 'Injected', 'Detected', 'Shortfall', 'Missed', 'Unexplained'].map((h) => <th key={h} className="px-2 text-right font-medium">{h}</th>)}</tr>
           </thead>
           <tbody>

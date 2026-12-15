@@ -1,6 +1,6 @@
 # API integration guide (for the backend)
 
-The UI is written against `SynthForgeApi` in `src/lib/api/contract.ts`. `src/lib/api/liveApi.ts` implements it over HTTP with the endpoints below. **These endpoints are proposed, not agreed**: change `liveApi.ts` (one file) if the real ones differ. Select it with `VITE_API_MODE=live` (base URL `VITE_API_BASE_URL`, timeout `VITE_API_TIMEOUT_MS`; see HANDOVER.md). In dev, Vite proxies `/api` to `http://localhost:8080`; in production FastAPI serves the built `dist/` and `/api` on the same origin.
+The UI is written against `SynthForgeApi` in `src/lib/api/contract.ts`. `src/lib/api/liveApi.ts` implements it over HTTP with the endpoints below, all implemented by the backend in `code/src/synthforge/api/app.py`. Live mode is the default for `npm run dev` (`.env.development`); builds select it with `VITE_API_MODE=live` (base URL `VITE_API_BASE_URL`, timeout `VITE_API_TIMEOUT_MS`; see HANDOVER.md). In dev, Vite proxies `/api` to `http://localhost:8080`; in production FastAPI serves the built UI from `code/src/synthforge/api/static/` and `/api` on the same origin.
 
 Conventions: JSON; errors use HTTP status plus `{ "error": { "code": string, "message": string, "details"?: any } }`; the ledger sentinels `<null>` and `<absent>` pass through unchanged.
 
@@ -11,13 +11,30 @@ Conventions: JSON; errors use HTTP status plus `{ "error": { "code": string, "me
 | `GET /api/catalog` | | `{ catalog_version, defects: DefectSpec[], profiles: Profile[] }` |
 | `POST /api/schemas/import` | `{ name, text, format: "canonical_json" \| "sql_ddl" }` | `{ ok: true, schema, warnings[] }` or `{ ok: false, rejection: { code, message, location?, rule } }`. Rejections are a normal 200 result, not an HTTP error. `rule` is one of `definitions-only`, `no-credentials`, `no-confidential-labels`, `upload-size-limit`, or a parse rule. |
 | `POST /api/preview/clean` | `{ mode, schema, scenario }` | `CleanPreview` (valid rows only) |
-| `POST /api/preview/defects` | same | `DefectPreview`: tables with per-cell `CellFlag`, `findings[]` for defects with no row, `counts` |
+| `POST /api/preview/defects` | same | `DefectPreview`: tables with per-cell `CellFlag` (each table carries the first 100 rows plus every flagged row, so the UI can show "All rows" or only flagged ones; entities with nothing planted are left out), `findings[]` for defects with no row, `counts` |
 | `POST /api/runs` | same | `RunHandle { runId, startedAt }` |
 | `GET /api/runs/{id}/status` | | `RunStatus` (`state`, `progress` 0..1, `stages[]`, `rowsDone`, `rowsTotal`, `elapsedMs`, `simulated: false`) |
 | `POST /api/runs/{id}/cancel` | `{}` | 204 or `{}` |
 | `GET /api/runs/{id}` | | `RunResults` (summary, manifest, files, tables with flags, ledger, inventory, `zipUrl?`) |
 | `GET /api/runs/{id}/report` | | `QualityReport` (same keys as the organizer `quality_report.json`) |
 | `GET /api/runs/{id}/files/{fileId}` | | `FileContent { filename, mime, content }` |
+| `POST /api/runs/{id}/rerun` | `{ seed? }` | `RerunResult { runId, startedAt, rerunOf, varied }` |
+| `GET /api/runs/{a}/compare/{b}` | | `RunComparison` (SHA-256 per file, `identical`) |
+| `GET /api/configs` | | `{ configs: ConfigSummary[] }` |
+| `POST /api/configs` | `{ id?, name, mode, schema, scenario, note? }` | `SaveConfigResult` (new configuration, or a new version of `id`) |
+| `GET /api/configs/{id}?version=` | | `SavedConfig` |
+| `GET /api/configs/{id}/versions` | | `{ versions: ConfigVersionInfo[] }` |
+| `POST /api/configs/{id}/clone` | `{ name?, version? }` | `SaveConfigResult` |
+| `DELETE /api/configs/{id}` | | empty |
+| `POST /api/configs/import` | `{ text }` | `ConfigImportResult` |
+| `POST /api/db/test` | `{ target: DbTarget }` | `DbTestResult { ok, server, database, user?, canCreateSchema?, message? }`; 400 with a readable message if it cannot connect |
+| `POST /api/runs/{id}/load` | `{ target: DbTarget }` | `DbLoadResult { kind, database, schema, tables[{ entity, rows, loaded, refused, reasons[] }], refused, notes[], query, elapsedMs }` |
+| `POST /api/deliver/test` | `{ target: DeliveryTarget }` | `{ ok, message }`; 400 with a readable message if unreachable |
+| `POST /api/runs/{id}/deliver` | `{ target: DeliveryTarget }` | `{ deliveryId }`; 400 if the target does not fit the run's mode |
+| `GET /api/deliveries/{id}` | | `DeliveryStatus { state, done, total, message, elapsedMs, result }` (poll every 500 ms while `running`) |
+| `POST /api/deliveries/{id}/cancel` | `{}` | `{}` |
+
+Step 9 targets (`contract.ts`): `DbTarget` is `{ kind: 'postgres', url? or host/port/database/user/password/sslmode }` or `{ kind: 'sqlite', path }`. `DeliveryTarget` is `folder { path }`, `s3 { bucket, prefix?, endpoint?, region?, accessKey?, secretKey? }`, `kafka { bootstrap, topic, checkpointsTopic?, delayMs?, security?, mechanism?, username?, password? }` (Pipeline Events) or `http { baseUrl, headers?[{ name, value }], timeoutMs?, includeBatch?, verifyTls? }` (API Payloads). Secrets travel with the one request and are never stored or echoed back.
 
 ## Shapes the UI relies on
 
@@ -27,6 +44,6 @@ Conventions: JSON; errors use HTTP status plus `{ "error": { "code": string, "me
 - **Privacy.** The UI pre-checks uploads, but the server gate is authoritative and must return the rule and location for refusals.
 - **Quality report.** Keys as in the sample: `summary`, `volume`, `defects_by_type`, `checks`, `referential_integrity`, `rule_conformance`, `batch_findings?`, `reproducibility`.
 
-## Not yet covered (needs backend work)
+## Not yet covered
 
-Reproducibility rerun with SHA-256 comparison, a whole-pack ZIP (`zipUrl`), custom-rule preview, performance figures, and saved configurations.
+Custom-rule preview, performance figures, and comparing replayed API response bodies with the response contract (step 9 compares status codes).

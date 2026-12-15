@@ -350,6 +350,12 @@ export const fixtureApi: SynthForgeApi = {
   },
   async rerun(): Promise<never> { throw new ApiError('server', 'Rerunning needs the backend; the demo mode only replays the organisers sample packs.', 'fixture-mode'); },
   async compareRuns(): Promise<never> { throw new ApiError('server', 'Comparing runs needs the backend.', 'fixture-mode'); },
+  async testDatabase(): Promise<never> { throw new ApiError('server', 'Loading into a database needs the backend; the demo mode has no real run to load.', 'fixture-mode'); },
+  async testDelivery(): Promise<never> { throw new ApiError('server', 'Delivering a run needs the backend; the demo mode has no real run.', 'fixture-mode'); },
+  async startDelivery(): Promise<never> { throw new ApiError('server', 'Delivering a run needs the backend; the demo mode has no real run.', 'fixture-mode'); },
+  async getDelivery(): Promise<never> { throw new ApiError('server', 'Delivering a run needs the backend; the demo mode has no real run.', 'fixture-mode'); },
+  async cancelDelivery(): Promise<never> { throw new ApiError('server', 'Delivering a run needs the backend; the demo mode has no real run.', 'fixture-mode'); },
+  async loadRun(): Promise<never> { throw new ApiError('server', 'Loading into a database needs the backend; the demo mode has no real run to load.', 'fixture-mode'); },
   async getQualityReport(_h, mode) { return reportOf(mode); },
 
   async getResults(h, mode): Promise<RunResults> {

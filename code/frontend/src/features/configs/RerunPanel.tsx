@@ -46,7 +46,7 @@ export function RerunPanel() {
           </p>
           <details className="mt-2"><summary className="cursor-pointer text-sm">Show the files and their hashes</summary>
             <table className="mt-2 w-full text-xs"><caption className="sr-only">SHA-256 of each file in the two runs</caption>
-              <thead className="text-left uppercase text-muted"><tr><th>File</th><th>First run</th><th>Second run</th><th>Same</th></tr></thead>
+              <thead className="text-left text-muted"><tr><th>File</th><th>First run</th><th>Second run</th><th>Same</th></tr></thead>
               <tbody>{r.files.map((f) => (
                 <tr key={f.path} className="border-t border-line/60"><td className="py-1 font-mono">{f.path}</td><td className="font-mono">{f.a?.slice(0, 12) ?? '—'}</td><td className="font-mono">{f.b?.slice(0, 12) ?? '—'}</td><td>{f.same ? 'yes' : 'no'}</td></tr>
               ))}</tbody>

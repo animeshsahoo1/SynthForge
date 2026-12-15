@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StepFrame, PanelCard } from '@/app/StepFrame';
-import { Badge, Card, Skeleton } from '@/components/ui';
+import { Badge, Skeleton, StatStrip } from '@/components/ui';
 import { EmptyState, ErrorState } from '@/components/feedback';
-import { IconCheck } from '@/components/icons';
+import { IconAlert, IconCheck } from '@/components/icons';
 import { api } from '@/lib/api';
 import type { QualityReport } from '@/lib/types';
 import { ReconcileTable, type ReconcileRow } from '@/components/ReconcileTable';
@@ -19,7 +19,7 @@ function Table({ caption, head, children }: { caption: string; head: string[]; c
     <div className="overflow-x-auto">
       <table className="w-full min-w-[34rem] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-line text-xs uppercase text-muted"><tr>{head.map((h) => <th key={h} scope="col" className="py-1.5 pr-3 font-medium">{h}</th>)}</tr></thead>
+        <thead className="border-b border-line text-xs text-muted"><tr>{head.map((h) => <th key={h} scope="col" className="py-2 pr-3 font-medium">{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>
     </div>
@@ -41,22 +41,23 @@ export function ValidatePage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {r && s && (
         <>
-          <Card className={`flex flex-wrap items-center gap-3 border-2 ${pass ? 'border-ok/50' : 'border-bad/50'}`}>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-semibold">{pass ? 'Found everything that was planted, flagged nothing that was not.' : 'The checks and the answer key disagree.'}</h2>
-              <p className="text-[13px] text-muted">Report status: <span className="font-mono">{s.status}</span> · {s.missed_defects} missed · {s.unexplained_findings} unexplained</p>
+          <section aria-label="Verdict" className="relative overflow-hidden rounded-[16px] bg-primary p-5 text-primary-ink shadow-[0_24px_48px_-24px_rgb(20_15_40/.6)] sm:px-6">
+            <span aria-hidden className={`absolute -right-24 -top-24 size-72 rounded-full blur-3xl ${pass ? 'bg-ok/30' : 'bg-bad/30'}`} />
+            <div className="relative flex flex-wrap items-start justify-between gap-4">
+              <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-xs font-medium ${pass ? 'bg-ok-bg text-ok' : 'bg-bad-bg text-bad'}`}>
+                <span aria-hidden>{pass ? <IconCheck size={13} strokeWidth={3} /> : <IconAlert size={13} />}</span>{pass ? 'Answer key matched' : 'Answer key mismatch'}
+              </p>
+              {api.source === 'fixture' ? <Badge tone="warn">Organizer sample report (fixture), not a live validation</Badge> : <Badge tone="ok">Live validation of this run</Badge>}
             </div>
-            {api.source === 'fixture' ? <Badge tone="warn">Organizer sample report (fixture), not a live validation</Badge> : <Badge tone="ok">Live validation of this run</Badge>}
-          </Card>
+            <h2 className="sf-display relative mt-3 max-w-3xl text-[26px] leading-[1.05] sm:text-[30px]">{pass ? 'Found everything that was planted, flagged nothing that was not.' : 'The checks and the answer key disagree.'}</h2>
+            <p className="relative mt-2 text-[13px] text-primary-ink/65">Report status: <span className="font-mono text-primary-ink">{s.status}</span> · {s.missed_defects} missed · {s.unexplained_findings} unexplained</p>
+          </section>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Summary">
-            {([['Records', s.total_records], ['Validity rate', `${(s.validity_rate * 100).toFixed(2)}%`], ['Planted (ledger)', s.ledger_entries], ['Checks failed or flagged', s.checks_failed_or_flagged]] as const).map(([k, v]) => (
-              <Card key={k}><p className="text-xs uppercase tracking-wide text-muted">{k}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{typeof v === 'number' ? v.toLocaleString() : v}</p></Card>
-            ))}
-          </div>
+          <StatStrip label="Summary" items={([['Records', s.total_records], ['Validity rate', `${(s.validity_rate * 100).toFixed(2)}%`], ['Planted (ledger)', s.ledger_entries], ['Checks failed or flagged', s.checks_failed_or_flagged]] as const).map(([k, v]) => ({ label: k, value: typeof v === 'number' ? v.toLocaleString() : v }))} />
 
           <ReconPanel report={r} />
 
+          <div className="grid items-start gap-4 xl:grid-cols-2">
           <PanelCard title="Planted versus caught">
             {r.defects_by_type.length === 0 ? <EmptyState title="No defects were planted">There is nothing to catch.</EmptyState> : (
               <Table caption="Defects planted and detected per type" head={['Defect', 'Requested', 'Injected', 'Detected', 'Result']}>
@@ -71,14 +72,17 @@ export function ValidatePage() {
             </Table>
           </PanelCard>
 
+          </div>
+
           {r.checks.length > 0 && (
             <PanelCard title={`Checks (${r.checks.length})`}>
-              <div className="max-h-96 overflow-auto"><Table caption="Validator checks" head={['Entity', 'Check', 'Class', 'Expected', 'Actual', 'Result']}>
+              <div className="max-h-72 overflow-auto"><Table caption="Validator checks" head={['Entity', 'Check', 'Class', 'Expected', 'Actual', 'Result']}>
                 {r.checks.map((c, i) => <tr key={i} className="border-b border-line/60"><td className="py-1.5 pr-3 font-mono text-xs">{c.entity}</td><td className="pr-3">{c.check}</td><td className="pr-3">{c.class}</td><td className="pr-3 tabular-nums">{c.expected}</td><td className="pr-3 tabular-nums">{c.actual}</td><td><Ok ok={c.match} /></td></tr>)}
               </Table></div>
             </PanelCard>
           )}
 
+          <div className="grid items-start gap-4 xl:grid-cols-2">
           {r.referential_integrity.length > 0 && (
             <PanelCard title="Referential integrity">
               <Table caption="Relationship integrity" head={['Relationship', 'Parent → child', 'Cardinality', 'Expected violations', 'Found', 'Result']}>
@@ -95,6 +99,8 @@ export function ValidatePage() {
             </PanelCard>
           )}
 
+          </div>
+
           {r.batch_findings && r.batch_findings.length > 0 && (
             <PanelCard title={`Batch findings (${r.batch_findings.length})`}>
               <div className="max-h-80 overflow-auto"><Table caption="Batch findings" head={['Check', 'Where', 'Class', 'Detail']}>
@@ -103,6 +109,7 @@ export function ValidatePage() {
             </PanelCard>
           )}
 
+          <div className="grid items-start gap-4 xl:grid-cols-2">
           <PanelCard title="Reproducibility">
             <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
               <dt className="text-muted">Seed</dt><dd className="font-mono">{String(r.reproducibility?.seed ?? r.seed ?? draft.scenario?.seed)}</dd>
@@ -111,6 +118,7 @@ export function ValidatePage() {
           </PanelCard>
 
           <RerunPanel />
+          </div>
         </>
       )}
     </StepFrame>
@@ -130,14 +138,23 @@ function ReconPanel({ report }: { report: QualityReport }) {
       return { entity, requested: want[entity] ?? 0, injected, detected: cs.reduce((n, c) => n + Math.min(c.expected, c.actual), 0), missed: cs.reduce((n, c) => n + Math.max(0, c.expected - c.actual), 0), unexplained: cs.reduce((n, c) => n + Math.max(0, c.actual - c.expected), 0) };
     });
   }, [draft.schema, report, want]);
+  const requested = rows.reduce((n, r) => n + r.requested, 0);
+  const injected = rows.reduce((n, r) => n + r.injected, 0);
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="group" aria-label="Reconciliation metrics">
-        {([['True positives', m.tp], ['False positives', m.fp], ['False negatives', m.fn], ['Precision', pctText(m.precision)], ['Recall', pctText(m.recall)]] as const).map(([k, v]) => (
-          <Card key={k}><p className="text-xs uppercase tracking-wide text-muted">{k}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{v}</p></Card>
-        ))}
+      <div>
+      <StatStrip label="Reconciliation metrics" items={[
+        { label: 'Planted', value: requested > 0 ? <>{injected}<span className="text-[20px] text-muted"> / {requested}</span></> : injected,
+          note: requested > 0 ? (injected < requested ? `${pctText(injected / requested)} of requested · ${requested - injected} not planted` : 'all requested rows planted') : 'nothing requested',
+          tone: requested > 0 && injected < requested ? 'warn' : undefined },
+        { label: 'True positives', value: m.tp },
+        { label: 'False positives', value: m.fp, tone: m.fp > 0 ? 'bad' : undefined },
+        { label: 'False negatives', value: m.fn, tone: m.fn > 0 ? 'bad' : undefined },
+        { label: 'Precision', value: pctText(m.precision) },
+        { label: 'Recall', value: pctText(m.recall) },
+      ]} />
+      <p className="mt-2 px-1 text-xs text-muted"><strong className="font-medium text-ink">Planted</strong> is generator coverage: defect rows that made it into the data out of those requested (the shortfall column below says where and why). <strong className="font-medium text-ink">Precision and recall</strong> judge detection of the planted rows only: TP = planted rows the checks found, FN = planted rows missed, FP = findings no ledger entry explains. F1 {pctText(m.f1)}. n/a means nothing to measure.</p>
       </div>
-      <p className="-mt-2 text-xs text-muted">F1 {pctText(m.f1)} · TP = planted rows the checks found, FN = planted rows missed, FP = findings no ledger entry explains. Computed from this report; n/a means nothing to measure.</p>
       <ReconcileTable title="Requested, injected and detected per entity" rows={rows} note="Injected and Detected count expected versus actual findings of the failing and flagged checks for each entity (one row can trigger more than one check)." />
     </>
   );

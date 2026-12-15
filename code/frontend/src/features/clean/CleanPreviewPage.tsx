@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StepFrame, PanelCard } from '@/app/StepFrame';
-import { Badge, Card, Skeleton, Tabs, TabPanel } from '@/components/ui';
+import { Badge, Skeleton, Tabs, TabPanel } from '@/components/ui';
 import { EmptyState, ErrorState } from '@/components/feedback';
 import { ClassLegend, DataTable } from '@/components/DataTable';
 import { api } from '@/lib/api';
@@ -31,11 +31,11 @@ export function CleanPreviewPage() {
       proceed={{ ok: ready, reasons: q.isError || scError ? ['The preview could not be loaded.'] : ['Wait for the valid sample to load, then review it.'] }}
       onNext={() => { dispatch({ type: 'confirmClean', value: true }); }}
     >
-      <Card className="flex flex-wrap items-center gap-3">
-        <p className="min-w-0 flex-1 text-sm">Every record below follows the schema and its relationships. If something looks wrong, go back and fix the schema before choosing defects.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 max-w-3xl flex-1 text-[15px] text-muted">Every record below follows the schema and its relationships. If something looks wrong, go back and fix the schema before choosing defects.</p>
         <Badge tone="ok">All valid</Badge>
         {q.data && <Badge tone={q.data.source === 'fixture' ? 'warn' : 'info'}>{q.data.source === 'fixture' ? 'Fixture sample' : 'Live preview'}</Badge>}
-      </Card>
+      </div>
 
       {(q.isPending || scLoading) && !q.isError && !scError && (
         <div className="space-y-2" aria-busy="true"><Skeleton className="h-9 w-2/3" label="Loading valid sample" /><Skeleton className="h-64" /></div>
@@ -57,7 +57,7 @@ export function CleanPreviewPage() {
           {schema.relationships.length > 0 && <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[30rem] text-left text-sm">
               <caption className="sr-only">Relationships</caption>
-              <thead className="border-b border-line text-xs uppercase text-muted"><tr><th className="py-1.5 pr-3">Id</th><th className="pr-3">Parent</th><th className="pr-3">Child</th><th className="pr-3">Cardinality</th><th>Parent required</th></tr></thead>
+              <thead className="border-b border-line text-xs text-muted"><tr><th className="py-1.5 pr-3">Id</th><th className="pr-3">Parent</th><th className="pr-3">Child</th><th className="pr-3">Cardinality</th><th>Parent required</th></tr></thead>
               <tbody>{schema.relationships.map((r) => (
                 <tr key={r.relationship_id} className="border-b border-line/60"><td className="py-1.5 pr-3 font-mono">{r.relationship_id}</td><td className="pr-3">{r.parent}</td><td className="pr-3">{r.child}</td><td className="pr-3">{r.cardinality.replace(/_/g, ' ')}</td><td>{r.optional_parent ? 'Optional' : 'Required'}</td></tr>
               ))}</tbody>

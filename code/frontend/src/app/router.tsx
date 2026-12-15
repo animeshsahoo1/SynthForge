@@ -8,6 +8,7 @@ import { DefectPreviewPage } from '@/features/defects/DefectPreviewPage';
 import { GeneratePage } from '@/features/generate/GeneratePage';
 import { ResultsPage } from '@/features/results/ResultsPage';
 import { ValidatePage } from '@/features/validate/ValidatePage';
+import { LoadPage } from '@/features/load/LoadPage';
 import { Foundation } from '@/features/Foundation';
 import { AboutPage } from '@/features/AboutPage';
 
@@ -26,6 +27,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/generate', element: g('generate', <GeneratePage />) },
       { path: '/results', element: g('results', <ResultsPage />) },
       { path: '/validate', element: g('validate', <ValidatePage />) },
+      { path: '/deliver', element: g('load', <LoadPage />) },
       { path: '/about', element: <AboutPage /> },
       { path: '/foundation', element: <Foundation /> },
       { path: '*', element: <NotFound /> },
