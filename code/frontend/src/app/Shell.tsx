@@ -46,7 +46,7 @@ export function Shell() {
         </Link>
         <span className="flex-1 lg:hidden" />
         {onJourney && (
-          <div className="order-last w-full lg:order-none lg:mt-8 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-4">
+          <div className="order-last w-full lg:order-none lg:mt-8 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
             <Stepper current={step!.id} status={status} blockedReason={reasons} onNavigate={(id) => nav(stepById(id).path)} />
           </div>
         )}

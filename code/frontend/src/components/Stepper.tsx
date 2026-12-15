@@ -52,7 +52,7 @@ export function Stepper({ current, status, blockedReason, onNavigate }: StepperP
                 aria-current={here ? 'step' : undefined}
                 aria-disabled={blocked || undefined}
                 title={blocked ? reason ?? 'Complete the earlier steps first' : s.summary}
-                className={cx('sf-btn group relative flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left',
+                className={cx('sf-btn group relative flex w-full items-start gap-3 rounded-xl px-3 py-1.5 text-left',
                   here ? 'bg-surface-3/80 shadow-[inset_0_0_0_1px_var(--line-strong)]' : blocked ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface-2')}
               >
                 <span className={cx('relative z-10 mt-0.5 grid size-[26px] flex-none place-items-center rounded-full font-mono text-[11px] font-semibold transition-colors duration-150',
