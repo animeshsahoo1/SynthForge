@@ -876,6 +876,36 @@ Refer to:
 - [Evaluation Report](./docs/EVALUATION.md)
 - [Performance Report](./docs/PERFORMANCE.md)
 
+### ETL benchmarks
+
+Measured end to end through the web API, the way the app runs it: every figure includes generating the rows, planting the defects, writing every output format, validating and reconciling against the anomaly ledger.
+
+| Metric | Result |
+|---|---|
+| Rows per run (large ETL sample, 6 related tables) | **82,766** |
+| Throughput, generated and validated | **~1,500 rows/s** (median of 3 runs; range 1,258–1,742) |
+| Defect recall | **100%**: 8,512 planted defects, 0 missed (same in all 3 runs) |
+| Precision | **99.5%**: 45 unexplained findings out of 8,557 |
+| Defect preview latency, p50 | **78 ms** (median of 3 runs; range 64–176 ms) |
+| Small ETL sample (581 rows), start to finished report | 0.4–1.0 s |
+
+The 45 unexplained findings are why the large run's own report says **FAIL**: SynthForge only passes a run with zero missed defects *and* zero unexplained findings. The small sample passes with 100% recall and 100% precision.
+
+**How they were measured.** [`scripts/bench_etl_api.py`](./scripts/bench_etl_api.py) talks to a running backend over HTTP:
+
+1. Loads the ETL sample schema and scenario from `/api/samples/etl/...` (small, and `size=big` for the large one).
+2. **Preview latency:** one warm-up call, then 15 timed calls to `POST /api/preview/defects`; reports the median (p50) and p95.
+3. **Throughput:** starts a run with `POST /api/runs`, polls `/api/runs/{id}/status` every 50 ms until it ends, and divides the row count by the backend's own elapsed time for the run.
+4. **Recall and precision:** reads the run's report summary from `/api/runs/{id}/report`. Recall = (planted − missed) / planted. Precision = caught / (caught + unexplained findings).
+
+```bash
+PYTHONPATH=code/src python -m synthforge.api      # terminal 1: backend on :8080
+python scripts/bench_etl_api.py                     # terminal 2: small and big ETL samples
+python scripts/bench_etl_api.py --sizes big --json results.json
+```
+
+Machine: Windows 11 laptop, Intel Core Ultra 9 275HX, 32 GB RAM, Python 3.12.10, one backend process, no tuning, measured 15 December 2026. Other programs were running, which is why the three runs vary; expect different absolute numbers on other hardware. [`scripts/bench.py`](./scripts/bench.py) is the separate generator-only benchmark behind the [Performance Report](./docs/PERFORMANCE.md).
+
 ### Frontend Testing
 
 Last full frontend test run (15 December 2026, after the UI redesign and before step 9 was added):
